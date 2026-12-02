@@ -1,0 +1,9 @@
+// code shared by client and server
+// only erasable TypeScript here (no enums, namespaces or parameter properties)
+// the server runs these files directly with Node's built-in type stripping
+
+export interface HealthResponse {
+  ok: boolean;
+}
+
+export const GREETING = 'Selam';
