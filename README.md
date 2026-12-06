@@ -13,3 +13,4 @@ Bu repo o repo
 - [Eslint conf docs](https://eslint.org/docs/latest/use/getting-started#configuration)
 - [Vite docs](https://vite.dev/guide/)
 - [ky readme](https://github.com/sindresorhus/ky/blob/main/readme.md)
+- [Drizzle ORM docs](https://orm.drizzle.team/docs/get-started/postgresql-new)
