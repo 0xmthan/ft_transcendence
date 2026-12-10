@@ -6,8 +6,7 @@ WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY apps/client/package.json apps/client/
 COPY packages/shared/package.json packages/shared/
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter @ft/client... --store-dir /pnpm/store
+RUN pnpm install --frozen-lockfile --filter @ft/client...
 
 COPY packages/shared packages/shared
 COPY apps/client apps/client

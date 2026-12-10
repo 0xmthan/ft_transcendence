@@ -7,8 +7,7 @@ FROM base AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/server/package.json apps/server/
 COPY packages/shared/package.json packages/shared/
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --prod --filter @ft/server... --store-dir /pnpm/store
+RUN pnpm install --frozen-lockfile --prod --filter @ft/server...
 
 FROM node:26-alpine AS runtime
 ENV NODE_ENV=production PORT=3000
