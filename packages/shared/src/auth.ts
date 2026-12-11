@@ -1,0 +1,55 @@
+import * as zod from 'zod';
+
+// shared contract for auth inputs; these zod schemas actually run at runtime.
+// emailSchema and usernameSchema are internal helpers; signupSchema and loginSchema are exported for backend and frontend.
+
+const emailSchema = zod
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, 'Email is too long')
+  .pipe(zod.email('Invalid email address'));
+
+const usernameSchema = zod
+  .string()
+  .trim()
+  .min(3, 'Username must be at least 3 characters')
+  .max(20, 'Username must be at most 20 characters')
+  .regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, underscores, and hyphens');
+
+export const signupSchema = zod.object({
+  email: emailSchema,
+  username: usernameSchema,
+  password: zod
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128, 'Password must be at most 128 characters'),
+});
+
+export const loginSchema = zod.object({
+  email: emailSchema,
+  password: zod.string().min(1, 'Password is required').max(128, 'Password is too long'),
+});
+
+//for typesafety,these are not actually working in the code, like a bridge for frontend and backend.
+//this code does not validate the input, it just gives a type for it, backend does the validation.
+
+export type SignupInput = zod.infer<typeof signupSchema>;
+export type LoginInput = zod.infer<typeof loginSchema>;
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  username: string;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  user: AuthUser;
+}
+
+export interface ApiErrorResponse {
+  error: string;
+  code: string;
+  details?: Record<string, string[]>;
+}
