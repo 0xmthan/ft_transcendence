@@ -23,7 +23,8 @@ export const signupSchema = zod.object({
   password: zod
     .string()
     .min(8, 'Password must be at least 8 characters')
-    .max(128, 'Password must be at most 128 characters'),
+    .max(128, 'Password must be at most 128 characters')
+    .refine((password) => password.trim().length > 0, 'Password cannot be blank'),
 });
 
 export const loginSchema = zod.object({
