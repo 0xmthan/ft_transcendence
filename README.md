@@ -31,6 +31,17 @@ pnpm db:up   # dev database only
 pnpm dev     # client on http://localhost:5173, server on :3000
 ```
 
+## Project Management
+
+- **Communication:** a team WhatsApp group for day-to-day questions and quick decisions.
+- **Meetings:** twice a week, Monday and Thursday, 16:00–17:00 (Istanbul time). We go over what was done since the last meeting, blockers, and who takes which issue next.
+- **Meeting notes:** every meeting gets a note in [`docs/meetings/`](docs/meetings/), written from [`TEMPLATE.md`](docs/meetings/TEMPLATE.md).
+- **Task tracking:** GitHub Issues on a GitHub Project board with the columns Backlog → To do → In progress → In review → Done.
+  - Each member assigns an issue to themselves and moves its card to In progress when they start.
+  - Opening a pull request moves the card to In review.
+  - The Product Owner checks the issue's definition of done and closes it, which moves the card to Done.
+- **Code review:** `main` is protected; every change comes through a pull request approved by at least one other member (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+
 ## Resources
 
 - [Expressjs docs](https://expressjs.com/en/5x/starter/installing/)
