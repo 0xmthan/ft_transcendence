@@ -1,0 +1,42 @@
+import type { Request, Response } from 'express';
+import argon2 from 'argon2';
+import { eq } from 'drizzle-orm';
+import { loginSchema, type AuthResponse } from '@ft/shared';
+import { db } from '../../db/index.ts';
+import { users } from '../../db/schema.ts';
+import { setSessionCookie, signSessionToken } from '../jwt.ts';
+import { sendError, sendValidationError, toAuthUser } from './helpers.ts';
+
+//this handles the login route
+//safeParse validates req.body without throwing and normalizes email (trim + lowercase)
+//we select the full user row because argon2.verify needs passwordHash; toAuthUser strips it before sending
+//both missing user and wrong password return the same 401 message to prevent user enumeration
+//on success, it signs a session JWT, sets the httpOnly cookie, and returns 200 with the user
+export async function handleLogin(req: Request, res: Response): Promise<void> {
+  const parsed = loginSchema.safeParse(req.body);
+  if (parsed.success === false) {
+    sendValidationError(res, parsed.error.issues);
+    return;
+  }
+
+  const { email, password } = parsed.data;
+  const rows = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  const user = rows[0];
+
+  if (user === undefined) {
+    sendError(res, 401, 'Invalid email or password', 'INVALID_CREDENTIALS');
+    return;
+  }
+
+  const isPasswordValid = await argon2.verify(user.passwordHash, password);
+  if (isPasswordValid === false) {
+    sendError(res, 401, 'Invalid email or password', 'INVALID_CREDENTIALS');
+    return;
+  }
+
+  const token = await signSessionToken(user.id);
+  setSessionCookie(res, req, token);
+
+  const body: AuthResponse = { user: toAuthUser(user) };
+  res.status(200).json(body);
+}

@@ -1,12 +1,20 @@
 import './env.ts';
 import express, { type Express, type Request, type Response } from 'express';
+import cookieParser from 'cookie-parser';
 import { sql } from 'drizzle-orm';
 import { GREETING, type HealthResponse } from '@ft/shared';
+import { authRouter } from './auth/routes/index.ts';
 import { db } from './db/index.ts';
 import { runMigrations } from './db/migrate.ts';
+import { handleApiNotFound, handleServerError } from './middleware/errorHandler.ts';
 
 const app: Express = express();
 const port = Number(process.env.PORT ?? 3000);
+
+// trust nginx X-Forwarded-Proto so secure cookies activate automatically behind HTTPS
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '16kb' }));
+app.use(cookieParser());
 
 app.get('/api/msg', (req: Request, res: Response) => {
   res.send(GREETING + ' from server');
@@ -22,6 +30,10 @@ app.get('/api/health', async (req: Request, res: Response) => {
   const body: HealthResponse = { ok };
   res.send(body);
 });
+
+app.use('/api/auth', authRouter);
+app.use('/api', handleApiNotFound);
+app.use(handleServerError);
 
 // bring the schema up to date before taking requests; if this fails, crash so it's obvious
 // (in docker, restart policy retries; in dev, run `pnpm db:up` first)
