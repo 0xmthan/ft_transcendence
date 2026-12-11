@@ -7,3 +7,5 @@ export interface HealthResponse {
 }
 
 export const GREETING = 'Selam';
+
+export * from './auth.ts';
