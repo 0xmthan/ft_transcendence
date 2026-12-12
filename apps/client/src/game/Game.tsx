@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
-import { MainScene } from './scenes/MainScene.ts';
+import { MainScene, PLAYING } from './scenes/MainScene.ts';
 
-export default function Game() {
+export default function Game({ playing }: { playing: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const gameRef = useRef<Phaser.Game | null>(null);
 
   useEffect(() => {
     const game = new Phaser.Game({
@@ -13,9 +14,17 @@ export default function Game() {
       scale: { mode: Phaser.Scale.RESIZE },
       scene: [MainScene],
     });
+    gameRef.current = game;
 
-    return () => game.destroy(true);
+    return () => {
+      game.destroy(true);
+      gameRef.current = null;
+    };
   }, []);
+
+  useEffect(() => {
+    gameRef.current?.registry.set(PLAYING, playing);
+  }, [playing]);
 
   return <div ref={containerRef} style={{ position: 'fixed', inset: 0, overflow: 'hidden' }} />;
 }

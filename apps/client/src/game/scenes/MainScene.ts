@@ -5,11 +5,14 @@ import { Player } from '../entities/Player.ts';
 import { MoveInput } from '../input/MoveInput.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
 
+export const PLAYING = 'playing';
+
 // builds the world and wires the parts together
 export class MainScene extends Phaser.Scene {
   private player!: Player;
   private moveInput!: MoveInput;
   private followCamera!: FollowCamera;
+  private playing = false;
 
   constructor() {
     super('main');
@@ -25,10 +28,27 @@ export class MainScene extends Phaser.Scene {
 
     this.moveInput = new MoveInput(this);
     this.followCamera = new FollowCamera(this, this.player);
+
+    this.setPlaying(this.registry.get(PLAYING) === true);
+    const onChange = (_parent: unknown, value: unknown) => this.setPlaying(value === true);
+    this.registry.events.on(`changedata-${PLAYING}`, onChange);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.registry.events.off(`changedata-${PLAYING}`, onChange);
+    });
   }
 
   update(_time: number, delta: number) {
-    this.player.move(this.moveInput.direction(), delta);
+    if (this.playing) {
+      this.player.move(this.moveInput.direction(), delta);
+    }
     this.followCamera.update(delta);
+  }
+
+  // turning the keyboard manager off..
+  private setPlaying(playing: boolean) {
+    this.playing = playing;
+    const keyboard = this.input.keyboard!;
+    keyboard.manager.enabled = playing;
+    keyboard.resetKeys();
   }
 }
