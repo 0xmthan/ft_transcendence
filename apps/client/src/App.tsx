@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLogout, useMe } from './auth/useAuth.ts';
 import Game from './game/Game.tsx';
+import LegalModal, { LegalFooter } from './legal/LegalModal.tsx';
+import { useLegalPage } from './legal/useLegalPage.ts';
 import AuthPanel from './ui/AuthPanel.tsx';
 import { MenuButton, MenuScreen, TextButton } from './ui/Menu.tsx';
 
@@ -13,6 +15,7 @@ export default function App() {
   const logout = useLogout();
   const checking = me.isPending;
   const username = me.data?.username ?? null;
+  const legal = useLegalPage();
 
   const play = useCallback(() => {
     if (checking) return;
@@ -26,6 +29,7 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
+      if (legal.page !== null) return;
       if (event.key === 'Enter') {
         const target = event.target as HTMLElement;
         if (menuOpen && menu === 'main' && !target.closest('button, input')) {
@@ -46,7 +50,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen, menu, play]);
+  }, [menuOpen, menu, play, legal.page]);
 
   const topLeft =
     menu === 'auth' ? (
@@ -67,9 +71,9 @@ export default function App() {
 
   return (
     <>
-      <Game playing={!menuOpen} username={username} />
-      <div className="pointer-events-none fixed inset-0">
-        <MenuScreen open={menuOpen} topLeft={topLeft} topRight={topRight}>
+      <Game playing={!menuOpen && legal.page === null} username={username} />
+      <div className="pointer-events-none fixed inset-0" inert={legal.page !== null}>
+        <MenuScreen open={menuOpen} topLeft={topLeft} topRight={topRight} footer={<LegalFooter onOpen={legal.open} />}>
           {menu === 'main' && (
             <>
               <h1 className="mb-8 font-display text-5xl font-semibold tracking-wide">[isim?]</h1>
@@ -80,7 +84,7 @@ export default function App() {
               )}
             </>
           )}
-          {menu === 'auth' && <AuthPanel onLoggedIn={() => setMenu('main')} />}
+          {menu === 'auth' && <AuthPanel onLoggedIn={() => setMenu('main')} onOpenLegal={legal.open} />}
           {menu === 'pause' && (
             <>
               <MenuButton onClick={() => setMenuOpen(false)} hint="Esc">
@@ -91,6 +95,7 @@ export default function App() {
           )}
         </MenuScreen>
       </div>
+      {legal.page !== null && <LegalModal page={legal.page} onClose={legal.close} />}
     </>
   );
 }

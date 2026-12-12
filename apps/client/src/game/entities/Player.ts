@@ -22,7 +22,7 @@ export class Player {
         fontFamily: NAME_FONT_FAMILY,
         color: '#ffffff',
         stroke: '#000000',
-        strokeThickness: 4
+        strokeThickness: 4,
       })
       .setOrigin(0.5, 1)
       .setResolution(window.devicePixelRatio)

@@ -2,6 +2,8 @@ import { useState, type SubmitEvent } from 'react';
 import { loginSchema, signupSchema } from '@ft/shared';
 import { toFormErrors, type FormErrors } from '../auth/apiErrors.ts';
 import { useLogin, useSignup } from '../auth/useAuth.ts';
+import { LegalLinks } from '../legal/LegalModal.tsx';
+import type { LegalPage } from '../legal/useLegalPage.ts';
 import { MenuButton, TextButton } from './Menu.tsx';
 
 type Mode = 'login' | 'signup';
@@ -19,7 +21,13 @@ function issuesToFields(issues: { path: PropertyKey[]; message: string }[]): Rec
   return fields;
 }
 
-export default function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
+export default function AuthPanel({
+  onLoggedIn,
+  onOpenLegal,
+}: {
+  onLoggedIn: () => void;
+  onOpenLegal: (page: LegalPage) => void;
+}) {
   const [mode, setMode] = useState<Mode>('login');
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
@@ -96,6 +104,9 @@ export default function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
         <MenuButton type="submit" hint="Enter" disabled={pending}>
           {mode === 'login' ? 'Log in' : 'Sign up'}
         </MenuButton>
+      </div>
+      <div className="mt-2">
+        <LegalLinks onOpen={onOpenLegal} />
       </div>
     </form>
   );
