@@ -31,6 +31,19 @@ pnpm db:up   # dev database only
 pnpm dev     # client on http://localhost:5173, server on :3000
 ```
 
+## Team Information
+
+There are four of us, so everyone is a Developer and three members also hold one extra role, as the subject allows for a 4-person team. The full scope of each role and how it maps to our workflow is in [#20](https://github.com/0xmthan/ft_transcendence/issues/20).
+
+| Login | GitHub | Role(s) | Responsibilities |
+| --- | --- | --- | --- |
+| `rakman` | [@makrofaj67](https://github.com/makrofaj67) | Product Owner, Developer | Sets the product vision and scope, keeps the backlog ordered and decides feature priorities. Checks each finished issue against its definition of done before closing it, and tracks the subject and evaluation requirements. |
+| `mtaheri` | [@0xmthan](https://github.com/0xmthan) | Technical Lead / Architect, Developer | Defines the architecture (monorepo layout, services, data flow) and makes stack and library decisions. Keeps code quality standards (lint, types) and reviews critical pull requests. |
+| `esir` | [@Efeyamann](https://github.com/Efeyamann) | Project Manager / Scrum Master, Developer | Organizes meetings and planning, and keeps the team channel active. Follows the board, progress and deadlines, and raises blockers and delay risks early. |
+| `megul` | [@MehmetEminGUL](https://github.com/MehmetEminGUL) | Developer | Implements assigned features and modules, and tests and documents them. Reviews other members' pull requests. |
+
+As Developers, all four members write code for the issues they take, review each other's pull requests, test what they build and document their work.
+
 ## Project Management
 
 - **Communication:** a team WhatsApp group for day-to-day questions and quick decisions.
@@ -41,6 +54,39 @@ pnpm dev     # client on http://localhost:5173, server on :3000
   - Opening a pull request moves the card to In review.
   - The Product Owner checks the issue's definition of done and closes it, which moves the card to Done.
 - **Code review:** `main` is protected; every change comes through a pull request approved by at least one other member (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+
+## Technical Stack
+
+Everything is written in TypeScript.. The Architect made the final stack decisions in [#7](https://github.com/0xmthan/ft_transcendence/issues/7).
+
+### Frontend
+
+- **React 19:** a component model which fits the menus, profile and chat screens around the game.
+- **Vite:** fast dev server with hot reload, and it builds TypeScript and React without extra configuration.
+- **Phaser 4:** a 2D game framework that gives us the render loop, sprites, input and camera, so we write game logic instead of canvas plumbing.
+- **Tailwind CSS:** utility classes keep styling next to the markup and the UI consistent without writing separate CSS files.
+- **TanStack Query:** caches server data and handles loading and error states for API calls.
+- **ky:** a small `fetch` wrapper with JSON handling, timeouts and clear HTTP errors.
+
+### Backend
+
+- **Node.js 26:** same language as the frontend, and it runs TypeScript files directly, so the server needs no build step in development.
+- **Express 5:** a minimal, well-documented framework; we add only the middleware we need, and v5 handles errors thrown in async routes.
+- **Socket.io (planned):** real-time game state and chat over WebSockets, with reconnection and rooms built in.
+- **jose:** signs and verifies the JWT stored in an `httpOnly` session cookie, out of reach of page scripts.
+- **Zod:** request schemas in the shared package, so the client and server validate input with the same rules and share the types.
+
+### Database
+
+- **PostgreSQL 18:** a reliable relational database; users, friends, matches and achievements are related data that fit tables and foreign keys.
+- **Drizzle ORM:** the schema is written in TypeScript and queries are typed.
+
+### Infrastructure and tooling
+
+- **Docker Compose:** starts the database, server, client and nginx with one command, as the subject requires.
+- **nginx:** the single entry point: it sends `/api` to the server and everything else to the client, and it will terminate HTTPS.
+- **pnpm workspaces:** one repository for `client`, `server` and `shared`, with fast installs and a strict dependency tree.
+- **ESLint and Prettier:** catch mistakes and keep one code style across the team.
 
 ## Resources
 
