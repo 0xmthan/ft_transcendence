@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useLogout, useMe } from './auth/useAuth.ts';
 import Game from './game/Game.tsx';
 import AuthPanel from './ui/AuthPanel.tsx';
 import { MenuButton, MenuScreen, TextButton } from './ui/Menu.tsx';
@@ -8,16 +9,19 @@ type MenuKind = 'main' | 'auth' | 'pause';
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(true);
   const [menu, setMenu] = useState<MenuKind>('main');
-  // TODO placeholder #14
-  const [username, setUsername] = useState<string | null>(null);
+  const me = useMe();
+  const logout = useLogout();
+  const checking = me.isPending;
+  const username = me.data?.username ?? null;
 
   const play = useCallback(() => {
+    if (checking) return;
     if (username === null) {
       setMenu('auth');
     } else {
       setMenuOpen(false);
     }
-  }, [username]);
+  }, [checking, username]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -55,7 +59,7 @@ export default function App() {
     menu === 'main' && username !== null ? (
       <>
         <span className="text-sm text-white/60">{username}</span>
-        <TextButton active={false} onClick={() => setUsername(null)}>
+        <TextButton active={false} onClick={() => logout.mutate()}>
           Log out
         </TextButton>
       </>
@@ -63,25 +67,20 @@ export default function App() {
 
   return (
     <>
-      <Game playing={!menuOpen} />
+      <Game playing={!menuOpen} username={username} />
       <div className="pointer-events-none fixed inset-0">
         <MenuScreen open={menuOpen} topLeft={topLeft} topRight={topRight}>
           {menu === 'main' && (
             <>
               <h1 className="mb-8 font-display text-5xl font-semibold tracking-wide">[isim?]</h1>
-              <MenuButton onClick={play} hint="Enter">
-                {username === null ? 'Log in' : 'Play'}
-              </MenuButton>
+              {!checking && (
+                <MenuButton onClick={play} hint="Enter">
+                  {username === null ? 'Log in' : 'Play'}
+                </MenuButton>
+              )}
             </>
           )}
-          {menu === 'auth' && (
-            <AuthPanel
-              onLogin={(name) => {
-                setUsername(name);
-                setMenu('main');
-              }}
-            />
-          )}
+          {menu === 'auth' && <AuthPanel onLoggedIn={() => setMenu('main')} />}
           {menu === 'pause' && (
             <>
               <MenuButton onClick={() => setMenuOpen(false)} hint="Esc">

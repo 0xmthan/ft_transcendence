@@ -41,17 +41,20 @@ export function MenuButton({
   onClick,
   type = 'button',
   hint,
+  disabled = false,
   children,
 }: {
   onClick?: () => void;
   type?: 'button' | 'submit';
   hint?: string;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
     <button
       type={type}
-      className="flex w-full max-w-xs cursor-pointer items-center gap-4 rounded-md border border-white/10 bg-black h-14 px-8 text-left font-display text-base font-semibold tracking-[0.25em] text-white uppercase shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+      disabled={disabled}
+      className="flex w-full max-w-xs cursor-pointer items-center gap-4 rounded-md border border-white/10 bg-black h-14 px-8 text-left font-display text-base font-semibold tracking-[0.25em] text-white uppercase shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60"
       onClick={onClick}
     >
       <span className="[text-box:trim-both_cap_alphabetic]">{children}</span>

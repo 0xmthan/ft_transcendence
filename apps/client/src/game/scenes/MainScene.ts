@@ -6,6 +6,7 @@ import { MoveInput } from '../input/MoveInput.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
 
 export const PLAYING = 'playing';
+export const USERNAME = 'username';
 
 // builds the world and wires the parts together
 export class MainScene extends Phaser.Scene {
@@ -29,11 +30,16 @@ export class MainScene extends Phaser.Scene {
     this.moveInput = new MoveInput(this);
     this.followCamera = new FollowCamera(this, this.player);
 
-    this.setPlaying(this.registry.get(PLAYING) === true);
-    const onChange = (_parent: unknown, value: unknown) => this.setPlaying(value === true);
-    this.registry.events.on(`changedata-${PLAYING}`, onChange);
+    this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
+    this.watchRegistry(USERNAME, (value) => this.player.setName(typeof value === 'string' ? value : null));
+  }
+
+  private watchRegistry(key: string, apply: (value: unknown) => void) {
+    apply(this.registry.get(key));
+    const onChange = (_parent: unknown, value: unknown) => apply(value);
+    this.registry.events.on(`changedata-${key}`, onChange);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.registry.events.off(`changedata-${PLAYING}`, onChange);
+      this.registry.events.off(`changedata-${key}`, onChange);
     });
   }
 
