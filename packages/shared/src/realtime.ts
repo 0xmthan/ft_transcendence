@@ -45,3 +45,25 @@ export interface GameSnapshot {
   serverTime: number;
   players: PlayerState[];
 }
+
+export type RoomErrorCode = 'UNAUTHORIZED' | 'ROOM_NOT_FOUND' | 'ROOM_FULL' | 'INVALID_CODE' | 'ALREADY_IN_ROOM';
+
+// sent back through the socket.io ack callback of room:create and room:join
+export type RoomResult = { ok: true; code: string; players: PlayerState[] } | { ok: false; error: RoomErrorCode };
+
+// typed socket.io events: Server<ClientToServerEvents, ServerToClientEvents> and Socket<ServerToClientEvents, ClientToServerEvents>
+export interface ClientToServerEvents {
+  'room:create': (ack: (result: RoomResult) => void) => void;
+  'room:join': (code: string, ack: (result: RoomResult) => void) => void;
+  'room:leave': () => void;
+  input: (input: PlayerInput) => void;
+}
+
+export interface ServerToClientEvents {
+  state: (snapshot: GameSnapshot) => void;
+  'player:joined': (player: PlayerState) => void;
+  // reconnectDeadline is a server timestamp (ms); after it passes the player is removed from the room
+  'player:left': (payload: { userId: number; reconnectDeadline: number }) => void;
+  'player:rejoined': (payload: { userId: number }) => void;
+  'room:closed': (payload: { reason: 'timeout' | 'host_left' }) => void;
+}
