@@ -97,3 +97,4 @@ Everything is written in TypeScript.. The Architect made the final stack decisio
 - [Vite docs](https://vite.dev/guide/)
 - [ky readme](https://github.com/sindresorhus/ky/blob/main/readme.md)
 - [Drizzle ORM docs](https://orm.drizzle.team/docs/get-started/postgresql-new)
+- [Tailwindcss using-vite](https://tailwindcss.com/docs/installation/using-vite)
