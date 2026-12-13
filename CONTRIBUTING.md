@@ -40,9 +40,7 @@ update                    ❌
 ## Pull request
 
 - PR şablonunu doldur: ne değişti, nasıl test edilir, ilgili issue.
-- Açıklamada ilgili issue'ya bağlantı ver:
-  - PR issue'yu bitiriyorsa `Closes #12` yaz; merge olunca issue otomatik kapanır.
-  - Issue'nun sadece bir kısmını yapıyorsa ya da sadece ilgiliyse `#12` yaz; issue açık kalır.
+- Açıklamada ilgili issue'ya `#12` şeklinde bağlantı ver (`Closes #12` kullanma). PR merge olunca issue otomatik kapanmaz; Product Owner *Bitti sayılır* maddelerini doğruladıktan sonra issue'yu kapatır.
 - PR'ı küçük tut; bir PR tek bir işi yapsın.
 - PR açmadan önce kontrol et:
   ```sh

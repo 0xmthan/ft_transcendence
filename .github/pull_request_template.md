@@ -10,9 +10,9 @@
 
 ## İlgili issue
 
-<!-- Issue'yu bitiriyorsa: Closes #12 — sadece ilgiliyse: #12 -->
+<!-- Otomatik kapanmaması için `Closes #12` yerine `#12` yazın; merge sonrası PO doğrulayıp kapatır -->
 
-Closes #
+#
 
 ## Kontrol listesi
 
