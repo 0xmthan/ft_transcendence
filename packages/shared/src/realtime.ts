@@ -30,3 +30,18 @@ export const inputSchema = zod.object({
 });
 
 export type PlayerInput = zod.infer<typeof inputSchema>;
+
+// players are identified by their account id, not socket.id.. so a reconnecting player gets their slot back
+export interface PlayerState {
+  userId: number;
+  username: string;
+  x: number;
+  y: number;
+  connected: boolean;
+}
+
+export interface GameSnapshot {
+  tick: number;
+  serverTime: number;
+  players: PlayerState[];
+}
