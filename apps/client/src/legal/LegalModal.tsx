@@ -1,16 +1,34 @@
 import Modal from '../ui/Modal.tsx';
-import todo from '../ui/assets/todo.png';
+import { LEGAL_DOCUMENTS } from './legalContent.ts';
 import type { LegalPage } from './useLegalPage.ts';
 
-const TITLES: Record<LegalPage, string> = {
-  privacy: 'Privacy Policy',
-  terms: 'Terms of Service',
-};
-
 export default function LegalModal({ page, onClose }: { page: LegalPage; onClose: () => void }) {
+  const doc = LEGAL_DOCUMENTS[page];
   return (
-    <Modal title={TITLES[page]} onClose={onClose}>
-      <img src={todo} alt="" className="w-full rounded" />
+    <Modal title={doc.title} onClose={onClose}>
+      <div className="space-y-6 text-sm leading-relaxed text-white/75 select-text">
+        <div className="space-y-2 border-b border-white/10 pb-4">
+          <p className="text-xs tracking-wider text-white/40 uppercase">Last updated: {doc.updatedAt}</p>
+          <p>{doc.intro}</p>
+        </div>
+        {doc.sections.map((section) => (
+          <section key={section.heading} className="space-y-2">
+            <h3 className="font-display text-sm font-semibold tracking-[0.15em] text-white uppercase">
+              {section.heading}
+            </h3>
+            {section.paragraphs.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+            {section.items !== undefined && (
+              <ul className="list-disc space-y-1.5 pl-5 text-white/70">
+                {section.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
     </Modal>
   );
 }
@@ -33,7 +51,7 @@ function LegalLink({
         onOpen(page);
       }}
     >
-      {TITLES[page]}
+      {LEGAL_DOCUMENTS[page].title}
     </a>
   );
 }
