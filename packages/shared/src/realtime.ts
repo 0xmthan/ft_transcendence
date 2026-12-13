@@ -19,3 +19,14 @@ export const roomCodeSchema = zod
   .toUpperCase()
   .length(REALTIME.roomCodeLength, `Room code must be ${REALTIME.roomCodeLength} characters`)
   .regex(/^[A-HJKMNP-Z2-9]+$/, 'Room code contains invalid characters');
+
+// the client only sends which keys are held.. server owns positions and moves the players
+export const inputSchema = zod.object({
+  seq: zod.number().int().nonnegative(),
+  up: zod.boolean(),
+  down: zod.boolean(),
+  left: zod.boolean(),
+  right: zod.boolean(),
+});
+
+export type PlayerInput = zod.infer<typeof inputSchema>;
