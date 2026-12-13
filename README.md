@@ -2,12 +2,15 @@
 
 # ft_transcendence
 
-Bu repo o repo
-❤️
+## Description
+
+To be filled once the final product scope and game name are finalized in [#23](https://github.com/0xmthan/ft_transcendence/issues/23) (project goal, overview, and key features).
 
 ## Instructions
 
 ### Prerequisites
+
+Docker and Docker Compose (or Node.js 26 and pnpm for local development); HTTPS setup will be documented with [#10](https://github.com/0xmthan/ft_transcendence/issues/10).
 
 ### Run
 
@@ -88,6 +91,22 @@ Everything is written in TypeScript.. The Architect made the final stack decisio
 - **pnpm workspaces:** one repository for `client`, `server` and `shared`, with fast installs and a strict dependency tree.
 - **ESLint and Prettier:** catch mistakes and keep one code style across the team.
 
+## Database Schema
+
+To be filled with the table diagram, relations, and key fields as the schema grows (initial `users` table from [#11](https://github.com/0xmthan/ft_transcendence/issues/11)).
+
+## Features List
+
+To be filled with implemented features, short descriptions, and who worked on each as MVP and module issues are completed ([#23](https://github.com/0xmthan/ft_transcendence/issues/23)).
+
+## Modules
+
+To be filled with the chosen Major/Minor modules, point breakdown, justifications, implementation notes, and owners from [#23](https://github.com/0xmthan/ft_transcendence/issues/23).
+
+## Individual Contributions
+
+To be filled by each team member with their concrete features, modules, and challenges solved before evaluation.
+
 ## Resources
 
 - [Expressjs docs](https://expressjs.com/en/5x/starter/installing/)
@@ -98,3 +117,7 @@ Everything is written in TypeScript.. The Architect made the final stack decisio
 - [ky readme](https://github.com/sindresorhus/ky/blob/main/readme.md)
 - [Drizzle ORM docs](https://orm.drizzle.team/docs/get-started/postgresql-new)
 - [Tailwindcss using-vite](https://tailwindcss.com/docs/installation/using-vite)
+
+### AI Usage
+
+To be filled with a transparent summary of how AI tools were used across tasks and parts of the project before evaluation.
