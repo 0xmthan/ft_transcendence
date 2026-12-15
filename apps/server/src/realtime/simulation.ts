@@ -24,6 +24,8 @@ const SPAWN_POINTS: readonly SpawnPoint[] = [
 
 //interfaces wont generate any code, its just for tsc compile time check helpers?
 //and for improving the experience for programmer through lsp
+//but we must create interfaces if we want to use them as types
+//tldr: typedef in c c++
 export interface SpawnPoint {
   x: number;
   y: number;
