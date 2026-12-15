@@ -2,7 +2,7 @@ import type { Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
 import { REALTIME } from '@ft/shared';
 import { authenticateSocket, type GameSocketServer } from './auth.ts';
-import { createRoomManager, type RoomManager } from './rooms.ts';
+import { createRoomManager, type RoomManager } from './rooms/index.ts';
 
 //this registers event handlers for every client that connects to the websocket server
 //if the user was disconnected from a room within the grace period, we reattach their new socket to their old room
@@ -46,6 +46,8 @@ function registerSocketHandlers(socketServer: GameSocketServer, roomManager: Roo
 //after that we are controlling rooms via our roomManager, where each room has its own game loop, and we broadcast game states to all players in that room
 //we also keep track of userId to know which user is in which room
 //registerSocketHandlers is like sigaction in C, where we define a callback for each signal
+//createRoomManager runs once on startup (single roomManager for the whole server lifetime)
+//authenticateSocket is passed without () as a function reference, so socketServer calls it for every incoming client
 export function attachRealtime(httpServer: HttpServer): void {
   const socketServer: GameSocketServer = new SocketIOServer(httpServer, {
     path: REALTIME.path,
