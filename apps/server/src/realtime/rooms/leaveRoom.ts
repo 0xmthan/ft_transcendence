@@ -20,7 +20,11 @@ export function leaveRoom(roomList: RoomStore, clientSocket: ClientSocket): void
   }
 
   const player = room.players.get(userId);
-  if (player === undefined || player.socketId !== clientSocket.id) {
+  if (player === undefined) {
+    roomList.userIdToRoomCode.delete(userId);
+    return;
+  }
+  if (player.socketId !== clientSocket.id) {
     return;
   }
 

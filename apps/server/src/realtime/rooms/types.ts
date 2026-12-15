@@ -6,6 +6,7 @@ import type { RoomPlayer } from '../simulation.ts';
 export interface Room {
   code: string;
   hostUserId: number;
+  maxPlayers: number;
   players: Map<number, RoomPlayer>;
   tick: number;
   lastTickAt: number;

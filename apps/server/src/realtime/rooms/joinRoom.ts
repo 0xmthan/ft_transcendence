@@ -1,4 +1,4 @@
-import { REALTIME, roomCodeSchema, type RoomResult } from '@ft/shared';
+import { roomCodeSchema, type RoomResult } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { createPlayerState, pickSpawnPoint, type RoomPlayer } from '../simulation.ts';
 import { createRoomPlayer, getRoomPlayerStates } from './lifecycle.ts';
@@ -60,7 +60,7 @@ export function joinRoom(roomList: RoomStore, clientSocket: ClientSocket, rawCod
     return handleExistingPlayerJoin(room, existingPlayer, clientSocket);
   }
 
-  if (room.players.size >= REALTIME.maxPlayers) {
+  if (room.players.size >= room.maxPlayers) {
     return { ok: false, error: 'ROOM_FULL' };
   }
 
