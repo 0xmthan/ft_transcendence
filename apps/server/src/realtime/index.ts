@@ -1,0 +1,61 @@
+import type { Server as HttpServer } from 'node:http';
+import { Server as SocketIOServer } from 'socket.io';
+import { REALTIME } from '@ft/shared';
+import { authenticateSocket, type GameSocketServer } from './auth.ts';
+import { createRoomManager, type RoomManager } from './rooms.ts';
+
+//this registers event handlers for every client that connects to the websocket server
+//if the user was disconnected from a room within the grace period, we reattach their new socket to their old room
+//for every connected socket (new or reconnected), we listen to room actions, player inputs, and disconnect events
+function registerSocketHandlers(socketServer: GameSocketServer, roomManager: RoomManager): void {
+  socketServer.on('connection', (clientSocket) => {
+    if (roomManager.hasDisconnectedPlayer(clientSocket.data.userId) === true) {
+      roomManager.reconnectPlayer(clientSocket);
+    }
+
+    clientSocket.on('room:create', (ack) => {
+      const result = roomManager.createRoom(clientSocket);
+      if (typeof ack === 'function') {
+        ack(result);
+      }
+    });
+
+    clientSocket.on('room:join', (code, ack) => {
+      const result = roomManager.joinRoom(clientSocket, code);
+      if (typeof ack === 'function') {
+        ack(result);
+      }
+    });
+
+    clientSocket.on('room:leave', () => {
+      roomManager.leaveRoom(clientSocket);
+    });
+
+    clientSocket.on('input', (input) => {
+      roomManager.handleInput(clientSocket, input);
+    });
+
+    clientSocket.on('disconnect', () => {
+      roomManager.handleDisconnect(clientSocket);
+    });
+  });
+}
+
+//we are creating a new websocket server and attaching it to the http server, and defining our custom websocket path
+//each new connection will be authenticated using the authenticateSocket middleware
+//after that we are controlling rooms via our roomManager, where each room has its own game loop, and we broadcast game states to all players in that room
+//we also keep track of userId to know which user is in which room
+//registerSocketHandlers is like sigaction in C, where we define a callback for each signal
+export function attachRealtime(httpServer: HttpServer): void {
+  const socketServer: GameSocketServer = new SocketIOServer(httpServer, {
+    path: REALTIME.path,
+  });
+
+  socketServer.use(authenticateSocket);
+
+  const roomManager = createRoomManager(socketServer);
+  registerSocketHandlers(socketServer, roomManager);
+  httpServer.on('close', () => {
+    roomManager.dispose();
+  });
+}

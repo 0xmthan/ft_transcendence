@@ -1,4 +1,5 @@
 import './env.ts';
+import http from 'node:http';
 import express, { type Express, type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
 import { sql } from 'drizzle-orm';
@@ -7,6 +8,7 @@ import { authRouter } from './auth/routes/index.ts';
 import { db } from './db/index.ts';
 import { runMigrations } from './db/migrate.ts';
 import { handleApiNotFound, handleServerError } from './middleware/errorHandler.ts';
+import { attachRealtime } from './realtime/index.ts';
 
 const app: Express = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -39,6 +41,15 @@ app.use(handleServerError);
 // (in docker, restart policy retries; in dev, run `pnpm db:up` first)
 await runMigrations();
 
-app.listen(port, () => {
+//creating an http server that can handle http requests, when a http requests comes
+//it will be execute our app function as a callback
+const httpServer = http.createServer(app);
+
+//we are attaching a realtime server to the http server (its basically webscoket) with our rules.
+attachRealtime(httpServer);
+
+//now we are listening to the http server on the given port, in this port
+//we will be route ws and http requests
+httpServer.listen(port, () => {
   console.log(`listening on ${port}`);
 });
