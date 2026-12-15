@@ -45,11 +45,30 @@ await runMigrations();
 //it will be execute our app function as a callback
 const httpServer = http.createServer(app);
 
-//we are attaching a realtime server to the http server (its basically webscoket) with our rules.
-attachRealtime(httpServer);
+//we are attaching a realtime server to the http server (its basically websocket) with our rules.
+const closeRealtime = attachRealtime(httpServer);
 
 //now we are listening to the http server on the given port, in this port
 //we will be route ws and http requests
 httpServer.listen(port, () => {
   console.log(`listening on ${port}`);
 });
+
+//node runs as PID 1 inside docker, so without a SIGTERM handler docker compose down waits 10s then SIGKILLs it
+//SIGINT handles Ctrl+C in local dev; both clear active room loops/timers, drop sockets, and close http cleanly
+let isShuttingDown = false;
+
+function shutdown(): void {
+  if (isShuttingDown === true) {
+    return;
+  }
+  isShuttingDown = true;
+  closeRealtime();
+  httpServer.close(() => {
+    process.exit(0);
+  });
+  httpServer.closeIdleConnections();
+}
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

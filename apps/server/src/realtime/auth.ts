@@ -13,7 +13,7 @@ export interface SocketData {
 export type GameSocketServer = Server<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
 export type ClientSocket = Socket<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
 
-//extracting cookie value from cookie header can we use a library for this?
+//extracting cookie value from the raw cookie header without adding an extra dependency
 function readCookieValue(cookieHeader: string | undefined, cookieName: string): string | null {
   if (cookieHeader === undefined || cookieHeader.length === 0) {
     return null;

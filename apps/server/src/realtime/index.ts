@@ -4,6 +4,8 @@ import { REALTIME } from '@ft/shared';
 import { authenticateSocket, type GameSocketServer } from './auth.ts';
 import { createRoomManager, type RoomManager } from './rooms/index.ts';
 
+const MAX_SOCKET_PAYLOAD_BYTES = 16 * 1024;
+
 //this registers event handlers for every client that connects to the websocket server
 //if the user was disconnected from a room within the grace period, we reattach their new socket to their old room
 //for every connected socket (new or reconnected), we listen to room actions, player inputs, and disconnect events
@@ -14,9 +16,16 @@ function registerSocketHandlers(socketServer: GameSocketServer, roomManager: Roo
     }
 
     clientSocket.on('room:create', (ack) => {
-      const result = roomManager.createRoom(clientSocket);
-      if (typeof ack === 'function') {
-        ack(result);
+      try {
+        const result = roomManager.createRoom(clientSocket);
+        if (typeof ack === 'function') {
+          ack(result);
+        }
+      } catch (err) {
+        console.error('room:create error:', err);
+        if (typeof ack === 'function') {
+          ack({ ok: false, error: 'ROOM_FULL' });
+        }
       }
     });
 
@@ -48,9 +57,10 @@ function registerSocketHandlers(socketServer: GameSocketServer, roomManager: Roo
 //registerSocketHandlers is like sigaction in C, where we define a callback for each signal
 //createRoomManager runs once on startup (single roomManager for the whole server lifetime)
 //authenticateSocket is passed without () as a function reference, so socketServer calls it for every incoming client
-export function attachRealtime(httpServer: HttpServer): void {
+export function attachRealtime(httpServer: HttpServer): () => void {
   const socketServer: GameSocketServer = new SocketIOServer(httpServer, {
     path: REALTIME.path,
+    maxHttpBufferSize: MAX_SOCKET_PAYLOAD_BYTES,
   });
 
   socketServer.use(authenticateSocket);
@@ -60,4 +70,9 @@ export function attachRealtime(httpServer: HttpServer): void {
   httpServer.on('close', () => {
     roomManager.dispose();
   });
+
+  return () => {
+    roomManager.dispose();
+    socketServer.disconnectSockets(true);
+  };
 }
