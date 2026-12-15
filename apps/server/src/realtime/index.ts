@@ -9,7 +9,7 @@ import { createRoomManager, type RoomManager } from './rooms/index.ts';
 //for every connected socket (new or reconnected), we listen to room actions, player inputs, and disconnect events
 function registerSocketHandlers(socketServer: GameSocketServer, roomManager: RoomManager): void {
   socketServer.on('connection', (clientSocket) => {
-    if (roomManager.hasDisconnectedPlayer(clientSocket.data.userId) === true) {
+    if (roomManager.isPlayerDisconnected(clientSocket.data.userId) === true) {
       roomManager.reconnectPlayer(clientSocket);
     }
 

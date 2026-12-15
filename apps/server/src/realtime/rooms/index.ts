@@ -1,8 +1,10 @@
 import type { GameSocketServer } from '../auth.ts';
+import { createRoom } from './createRoom.ts';
 import { handleInput } from './input.ts';
+import { joinRoom } from './joinRoom.ts';
+import { leaveRoom } from './leaveRoom.ts';
 import { disposeAllRooms } from './lifecycle.ts';
-import { createRoom, joinRoom, leaveRoom } from './membership.ts';
-import { handleDisconnect, hasDisconnectedPlayer, reconnectPlayer } from './reconnect.ts';
+import { handleDisconnect, isPlayerDisconnected, reconnectPlayer } from './reconnect.ts';
 import type { Room, RoomManager, RoomStore } from './types.ts';
 
 export type { RoomManager } from './types.ts';
@@ -20,7 +22,7 @@ export function createRoomManager(socketServer: GameSocketServer): RoomManager {
   };
 
   return {
-    hasDisconnectedPlayer: (userId) => hasDisconnectedPlayer(roomList, userId),
+    isPlayerDisconnected: (userId) => isPlayerDisconnected(roomList, userId),
     reconnectPlayer: (clientSocket) => reconnectPlayer(roomList, clientSocket),
     createRoom: (clientSocket) => createRoom(roomList, clientSocket),
     joinRoom: (clientSocket, rawCode) => joinRoom(roomList, clientSocket, rawCode),
