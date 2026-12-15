@@ -1,0 +1,104 @@
+import { randomInt } from 'node:crypto';
+import { REALTIME, ROOM_CODE_ALPHABET, type RoomResult } from '@ft/shared';
+import type { ClientSocket } from '../auth.ts';
+import { buildGameSnapshot, pickSpawnPoint, stepPlayers, type RoomPlayer } from '../simulation.ts';
+import { createRoomPlayer, getRoomPlayerStates } from './lifecycle.ts';
+import type { Room, RoomStore } from './types.ts';
+
+const TICK_INTERVAL_MS = 1000 / REALTIME.tickRate;
+const MAX_DELTA_SECONDS = 0.1;
+const MAX_CODE_GENERATION_ATTEMPTS = 100;
+
+function tickRoom(store: RoomStore, room: Room): void {
+  const now = Date.now();
+  let deltaSeconds = (now - room.lastTickAt) / 1000;
+  room.lastTickAt = now;
+
+  if (deltaSeconds < 0) {
+    deltaSeconds = 0;
+  }
+  if (deltaSeconds > MAX_DELTA_SECONDS) {
+    deltaSeconds = MAX_DELTA_SECONDS;
+  }
+
+  stepPlayers(room.players, deltaSeconds);
+  room.tick = room.tick + 1;
+
+  const snapshot = buildGameSnapshot(room.tick, room.players);
+  store.socketServer.to(room.code).emit('state', snapshot);
+}
+
+//starts the 30hz room loop by calling tickRoom every TICK_INTERVAL_MS (~33ms)
+//each tick moves players with deltaSeconds (clamped to 0..0.1s), builds a snapshot and emits state to the room
+//stores the interval handle in room.tickInterval so we can stop it cleanly when the room closes
+function startRoomLoop(store: RoomStore, room: Room): void {
+  room.lastTickAt = Date.now();
+  room.tickInterval = setInterval(() => {
+    tickRoom(store, room);
+  }, TICK_INTERVAL_MS);
+}
+
+//core function to generate a random roomcode
+function generateRoomCode(): string {
+  let code = '';
+  let index = 0;
+  while (index < REALTIME.roomCodeLength) {
+    const alphabetIndex = randomInt(0, ROOM_CODE_ALPHABET.length);
+    code = code + ROOM_CODE_ALPHABET[alphabetIndex];
+    index = index + 1;
+  }
+  return code;
+}
+
+//we try to generate unique roomCode till 100 attempts, if none are unique, we throw an error
+//first unique one is returned
+function generateUniqueRoomCode(store: RoomStore): string {
+  let attempts = 0;
+  while (attempts < MAX_CODE_GENERATION_ATTEMPTS) {
+    const candidate = generateRoomCode();
+    if (store.roomCodeToRoom.has(candidate) === false) {
+      return candidate;
+    }
+    attempts = attempts + 1;
+  }
+  throw new Error('Failed to generate a unique room code');
+}
+
+//when a user clicks the create room button, we are checking if the user is already in a room
+//(maybe we could prevent it in frontend but lets tread safely)
+//after that we are creating a roomcode, players map for room, and a spawnpoint and a player object
+//the user created the room is hostplayer, so we set it. and we are storing all the info in rom, than push it to roomstore
+//
+export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): RoomResult {
+  const userId = clientSocket.data.userId;
+  if (roomList.userIdToRoomCode.has(userId) === true) {
+    return { ok: false, error: 'ALREADY_IN_ROOM' };
+  }
+
+  const roomCode = generateUniqueRoomCode(roomList);
+  const players = new Map<number, RoomPlayer>();
+  const spawn = pickSpawnPoint(players);
+  const hostPlayer = createRoomPlayer(clientSocket, spawn.x, spawn.y);
+
+  players.set(userId, hostPlayer);
+
+  const room: Room = {
+    code: roomCode,
+    hostUserId: userId,
+    players,
+    tick: 0,
+    lastTickAt: Date.now(),
+    tickInterval: null,
+  };
+
+  roomList.roomCodeToRoom.set(roomCode, room);
+  roomList.userIdToRoomCode.set(userId, roomCode);
+  void clientSocket.join(roomCode);
+  startRoomLoop(roomList, room);
+
+  return {
+    ok: true,
+    code: roomCode,
+    players: getRoomPlayerStates(room),
+  };
+}
