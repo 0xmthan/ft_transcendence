@@ -14,15 +14,27 @@ const MAX_PLAYER_Y = MAP_HEIGHT - PLAYER_SPRITE_HEIGHT / 2;
 
 const CAMPFIRE_X = MAP_WIDTH / 2;
 const CAMPFIRE_Y = MAP_HEIGHT / 2;
-const SPAWN_OFFSET_X = 50;
-const SPAWN_OFFSET_Y = 100;
+const SPAWN_RADIUS = 120;
+const SPAWN_SLOT_COUNT = 8;
 
-const SPAWN_POINTS: readonly SpawnPoint[] = [
-  { x: CAMPFIRE_X - SPAWN_OFFSET_X, y: CAMPFIRE_Y + SPAWN_OFFSET_Y },
-  { x: CAMPFIRE_X + SPAWN_OFFSET_X, y: CAMPFIRE_Y + SPAWN_OFFSET_Y },
-];
+//generates symmetric spawn points around the campfire on a circle of the given radius
+function createSpawnRing(slotCount: number, radius: number): SpawnPoint[] {
+  const points: SpawnPoint[] = [];
+  let index = 0;
+  while (index < slotCount) {
+    const angle = (index * 2 * Math.PI) / slotCount;
+    points.push({
+      x: Math.round(CAMPFIRE_X + Math.cos(angle) * radius),
+      y: Math.round(CAMPFIRE_Y + Math.sin(angle) * radius),
+    });
+    index = index + 1;
+  }
+  return points;
+}
 
-//interfaces wont generate any code, its just for tsc compile time check helpers?
+const SPAWN_POINTS: readonly SpawnPoint[] = createSpawnRing(SPAWN_SLOT_COUNT, SPAWN_RADIUS);
+
+//interfaces wont generate any code, they are just for tsc compile time checks
 //and for improving the experience for programmer through lsp
 //but we must create interfaces if we want to use them as types
 //tldr: typedef in c c++
@@ -131,6 +143,7 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
 
   while (index < playerList.length) {
     const player = playerList[index];
+    index = index + 1;
 
     if (player.connected === false) {
       continue;
@@ -163,8 +176,6 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
 
     player.x = clampValue(player.x + moveX * step, MIN_PLAYER_X, MAX_PLAYER_X);
     player.y = clampValue(player.y + moveY * step, MIN_PLAYER_Y, MAX_PLAYER_Y);
-
-    index++;
   }
 }
 
