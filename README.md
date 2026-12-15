@@ -10,7 +10,9 @@ To be filled once the final product scope and game name are finalized in [#23](h
 
 ### Prerequisites
 
-Docker and Docker Compose (or Node.js 26 and pnpm for local development); HTTPS setup will be documented with [#10](https://github.com/0xmthan/ft_transcendence/issues/10).
+Docker and Docker Compose (or Node.js 26 and pnpm for local development).
+
+When Docker is started for the first time, a self-signed certificate is generated for nginx. Browsers may display a warning when accessing the service via a self-signed certificate; you can safely ignore this warning. Ports 80 and 443 are used to provide access (an important exception: if Docker is run without root privileges, it cannot access ports 80 and 443. If you are operating in an environment without root access, change the `HTTP_PORT` and `HTTPS_PORT` environment variables to open, secure port values ​​that are higher than the threshold defined by the `net.ipv4.ip_unprivileged_port_start` parameter. Be sure to include these ports in the URL when accessing the application).
 
 ### Run
 
@@ -19,7 +21,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Then open http://localhost:8080. Settings (database credentials, port) are in `.env`; each variable is described in `.env.example`.
+Then open https://localhost (or https://localhost:<HTTPS_PORT> if you customized the port).
 
 Database data is kept in a Docker volume. `docker compose down` stops everything; `docker compose down -v` also deletes the database.
 
