@@ -11,7 +11,7 @@ export interface SocketData {
 }
 
 export type GameSocketServer = Server<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
-export type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
+export type ClientSocket = Socket<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
 
 //extracting cookie value from cookie header can we use a library for this?
 function readCookieValue(cookieHeader: string | undefined, cookieName: string): string | null {
@@ -68,7 +68,7 @@ async function findUserById(userId: number): Promise<SocketData | null> {
 
 //we check the session cookie (which holds our JWT) once per socket connection at handshake time
 //if the user drops and reconnects, a new socket opens, the browser sends the same session cookie again, and we resolve the same userId
-async function resolveSocketUser(socket: GameSocket): Promise<SocketData | null> {
+async function resolveSocketUser(socket: ClientSocket): Promise<SocketData | null> {
   const token = readCookieValue(socket.handshake.headers.cookie, SESSION_COOKIE_NAME);
   if (token === null) {
     return null;
@@ -88,7 +88,7 @@ async function resolveSocketUser(socket: GameSocket): Promise<SocketData | null>
 //user is already connected, dropped, reconnected or else. because when a client drops
 //their sockets are gone anyway. each user's (with resolving client's JWT) room assets and state
 //is stored with userId (resolved from JWT) not sockets
-export function authenticateSocket(socket: GameSocket, next: (err?: Error) => void): void {
+export function authenticateSocket(socket: ClientSocket, next: (err?: Error) => void): void {
   resolveSocketUser(socket)
     .then((user) => {
       if (user === null) {

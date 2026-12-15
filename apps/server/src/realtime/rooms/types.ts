@@ -1,5 +1,5 @@
 import type { RoomResult } from '@ft/shared';
-import type { GameSocket, GameSocketServer } from '../auth.ts';
+import type { ClientSocket, GameSocketServer } from '../auth.ts';
 import type { RoomPlayer } from '../simulation.ts';
 
 //typedefs
@@ -20,11 +20,11 @@ export interface RoomStore {
 
 export interface RoomManager {
   hasDisconnectedPlayer: (userId: number) => boolean;
-  reconnectPlayer: (clientSocket: GameSocket) => void;
-  createRoom: (clientSocket: GameSocket) => RoomResult;
-  joinRoom: (clientSocket: GameSocket, rawCode: unknown) => RoomResult;
-  leaveRoom: (clientSocket: GameSocket) => void;
-  handleInput: (clientSocket: GameSocket, rawInput: unknown) => void;
-  handleDisconnect: (clientSocket: GameSocket) => void;
+  reconnectPlayer: (clientSocket: ClientSocket) => void;
+  createRoom: (clientSocket: ClientSocket) => RoomResult;
+  joinRoom: (clientSocket: ClientSocket, rawCode: unknown) => RoomResult;
+  leaveRoom: (clientSocket: ClientSocket) => void;
+  handleInput: (clientSocket: ClientSocket, rawInput: unknown) => void;
+  handleDisconnect: (clientSocket: ClientSocket) => void;
   dispose: () => void;
 }
