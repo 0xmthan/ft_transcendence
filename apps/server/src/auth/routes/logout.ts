@@ -1,10 +1,24 @@
-import type { Request, Response } from 'express';
-import { clearSessionCookie } from '../jwt.ts';
+import type { Request, RequestHandler, Response } from 'express';
+import { SESSION_COOKIE_NAME, clearSessionCookie, verifySessionToken } from '../jwt.ts';
 
 //this handles the logout route
+//if a valid session cookie is present, it disconnects the user's open realtime sockets
 //it clears the session cookie
 //then sends a 200 response
-export function handleLogout(req: Request, res: Response): void {
-  clearSessionCookie(res, req);
-  res.status(200).json({ ok: true });
+export function createLogoutHandler(onLogout?: (userId: number) => void): RequestHandler {
+  return async (req: Request, res: Response): Promise<void> => {
+    const cookies: unknown = req.cookies;
+    if (typeof cookies === 'object' && cookies !== null && onLogout !== undefined) {
+      const token = (cookies as Record<string, unknown>)[SESSION_COOKIE_NAME];
+      if (typeof token === 'string' && token.length > 0) {
+        const userId = await verifySessionToken(token);
+        if (userId !== null) {
+          onLogout(userId);
+        }
+      }
+    }
+
+    clearSessionCookie(res, req);
+    res.status(200).json({ ok: true });
+  };
 }
