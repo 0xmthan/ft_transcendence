@@ -1,9 +1,7 @@
 import Phaser from 'phaser';
-import type { PlayerInput } from '@ft/shared';
+import type { HeldKeys } from '@ft/shared';
 
 type MoveKeys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
-
-export type HeldKeys = Omit<PlayerInput, 'seq'>;
 
 export const NO_KEYS: HeldKeys = { up: false, down: false, left: false, right: false };
 

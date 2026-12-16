@@ -1,16 +1,24 @@
 import Phaser from 'phaser';
-import type { GameSnapshot } from '@ft/shared';
+import { MAP, type GameSnapshot, type HeldKeys } from '@ft/shared';
+import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
-import { MAP, createGround } from '../world/Ground.ts';
+import { createGround } from '../world/Ground.ts';
 import { Campfire } from '../entities/Campfire.ts';
 import { Players } from '../entities/Players.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
+import { Interpolation } from '../net/Interpolation.ts';
+import { Prediction } from '../net/Prediction.ts';
+import { ServerClock } from '../net/ServerClock.ts';
 
 export const PLAYING = 'playing';
 // our user id while we are in a room, null otherwise
 export const SELF_ID = 'selfId';
+
+// no update for this long means the connection is stuck..
+// stop predicting instead of running ahead alone
+const STALLED_MS = 1000;
 
 // builds the world and wires the parts together
 export class MainScene extends Phaser.Scene {
@@ -19,6 +27,10 @@ export class MainScene extends Phaser.Scene {
   private moveInput!: MoveInput;
   private inputSender!: InputSender;
   private followCamera!: FollowCamera;
+  private readonly clock = new ServerClock();
+  private readonly prediction = new Prediction();
+  private readonly interpolation = new Interpolation();
+  private lastSnapshotAt = 0;
   private playing = false;
   private selfId: number | null = null;
 
@@ -63,13 +75,40 @@ export class MainScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     if (this.selfId !== null) {
-      this.inputSender.send(this.playing ? this.moveInput.held() : NO_KEYS);
+      this.applyKeys(this.playing ? this.moveInput.held() : NO_KEYS);
+      this.placePlayers(this.selfId);
     }
     this.followCamera.update(delta);
   }
 
+  // the same keys go to the server and to prediction
+  private applyKeys(keys: HeldKeys) {
+    const now = performance.now();
+    const stalled = !socket.connected || now - this.lastSnapshotAt > STALLED_MS;
+    this.prediction.update(stalled ? NO_KEYS : keys, now);
+    this.inputSender.send(keys);
+  }
+
+  private placePlayers(selfId: number) {
+    const now = performance.now();
+    for (const [userId, player] of this.players.entries()) {
+      const position = userId === selfId ? this.prediction.position : this.interpolation.position(userId, now);
+      if (position !== null) player.setPosition(position.x, position.y);
+    }
+  }
+
   private applySnapshot(snapshot: GameSnapshot) {
     if (this.selfId === null) return;
+    const now = performance.now();
+    this.lastSnapshotAt = now;
+    this.clock.sync(snapshot.serverTime, now);
+    const arrival = this.clock.toLocal(snapshot.serverTime);
+
+    const self = snapshot.players.find((state) => state.userId === this.selfId);
+    // the server had only seen the keys we sent a full round trip before this arrived
+    if (self !== undefined) this.prediction.correct(self, arrival - roundTripMs());
+    this.interpolation.add(snapshot.players, arrival);
+
     this.players.sync(snapshot.players, this.selfId);
     this.followCamera.follow(this.players.get(this.selfId) ?? this.campfire.body);
   }
@@ -78,6 +117,9 @@ export class MainScene extends Phaser.Scene {
     this.selfId = selfId;
     if (selfId !== null) return;
     this.players.clear();
+    this.prediction.reset();
+    this.interpolation.clear();
+    this.clock.reset();
     this.followCamera.follow(this.campfire.body);
   }
 
@@ -92,6 +134,6 @@ export class MainScene extends Phaser.Scene {
   // update() stops in a hidden tab, so without this the server would keep us walking
   private releaseKeys() {
     this.input.keyboard!.resetKeys();
-    if (this.selfId !== null) this.inputSender.send(NO_KEYS);
+    if (this.selfId !== null) this.applyKeys(NO_KEYS);
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { forgetPings, recordPing } from './latency.ts';
 import { socket } from './socket.ts';
 
 const PING_INTERVAL_MS = 2000;
@@ -16,7 +17,10 @@ export function usePing(connected: boolean): number | null {
       const sentAt = performance.now();
       socket.timeout(PING_TIMEOUT_MS).emit('ping', (error) => {
         if (stopped) return;
-        setPing(error ? null : Math.round(performance.now() - sentAt));
+        if (error) return setPing(null);
+        const ms = performance.now() - sentAt;
+        recordPing(ms);
+        setPing(Math.round(ms));
       });
     };
 
@@ -26,6 +30,7 @@ export function usePing(connected: boolean): number | null {
     return () => {
       stopped = true;
       window.clearInterval(timer);
+      forgetPings();
       setPing(null);
     };
   }, [connected]);

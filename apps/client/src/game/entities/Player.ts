@@ -1,8 +1,7 @@
 import Phaser from 'phaser';
+import { PLAYER } from '@ft/shared';
 import { color } from '../utils/color.ts';
 
-const WIDTH = 24;
-const HEIGHT = 44;
 const SELF_COLOR = '#4fc3f7';
 const OTHER_COLOR = '#81c784';
 const DISCONNECTED_ALPHA = 0.4;
@@ -10,13 +9,13 @@ const NAME_FONT_SIZE = '16px';
 const NAME_FONT_FAMILY = '"Inter Variable", sans-serif';
 const NAME_GAP = 6; // px between the top of the body and the name
 
-// only draws.. the server decides where the player is
+// only draws.. whoever owns it decides where the player is
 export class Player {
   private readonly body: Phaser.GameObjects.Rectangle;
   private readonly nameTag: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene, x: number, y: number, name: string, isSelf: boolean) {
-    this.body = scene.add.rectangle(x, y, WIDTH, HEIGHT, color(isSelf ? SELF_COLOR : OTHER_COLOR));
+    this.body = scene.add.rectangle(x, y, PLAYER.width, PLAYER.height, color(isSelf ? SELF_COLOR : OTHER_COLOR));
     this.nameTag = scene.add
       .text(x, y, name, {
         fontSize: NAME_FONT_SIZE,
@@ -44,7 +43,7 @@ export class Player {
 
   setPosition(x: number, y: number) {
     this.body.setPosition(x, y);
-    this.nameTag.setPosition(x, y - HEIGHT / 2 - NAME_GAP);
+    this.nameTag.setPosition(x, y - PLAYER.height / 2 - NAME_GAP);
   }
 
   setConnected(connected: boolean) {

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { PlayerState } from '@ft/shared';
 import { Player } from './Player.ts';
 
-// everyone in the room, drawn where the server says they are
+// the players in the room.. the scene moves them every frame
 export class Players {
   private readonly scene: Phaser.Scene;
   private readonly byId = new Map<number, Player>();
@@ -15,6 +15,10 @@ export class Players {
     return this.byId.get(userId);
   }
 
+  entries() {
+    return this.byId.entries();
+  }
+
   sync(states: PlayerState[], selfId: number) {
     for (const state of states) {
       let player = this.byId.get(state.userId);
@@ -22,7 +26,6 @@ export class Players {
         player = new Player(this.scene, state.x, state.y, state.username, state.userId === selfId);
         this.byId.set(state.userId, player);
       }
-      player.setPosition(state.x, state.y);
       player.setConnected(state.connected);
     }
 

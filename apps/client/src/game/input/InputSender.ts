@@ -1,5 +1,6 @@
+import type { HeldKeys } from '@ft/shared';
 import { socket } from '../../realtime/socket.ts';
-import { NO_KEYS, type HeldKeys } from './MoveInput.ts';
+import { NO_KEYS } from './MoveInput.ts';
 
 // the server forgets held keys when we reconnect, so they are repeated while held
 const REPEAT_MS = 250;

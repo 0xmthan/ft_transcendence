@@ -1,11 +1,6 @@
 import Phaser from 'phaser';
+import { MAP } from '@ft/shared';
 import { color } from '../utils/color.ts';
-
-// shared.. player and camera use it for their bounds
-export const MAP = {
-  width: 2000,
-  height: 2000,
-};
 
 export function createGround(scene: Phaser.Scene) {
   const cx = MAP.width / 2;
