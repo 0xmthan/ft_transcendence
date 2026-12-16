@@ -25,6 +25,7 @@ export interface RoomManager {
   createRoom: (clientSocket: ClientSocket) => RoomResult;
   joinRoom: (clientSocket: ClientSocket, rawCode: unknown) => RoomResult;
   leaveRoom: (clientSocket: ClientSocket) => void;
+  removeUserFromRoom: (userId: number) => void;
   handleInput: (clientSocket: ClientSocket, rawInput: unknown) => void;
   handleDisconnect: (clientSocket: ClientSocket) => void;
   dispose: () => void;
