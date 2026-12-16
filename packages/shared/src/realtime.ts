@@ -57,6 +57,8 @@ export interface ClientToServerEvents {
   'room:join': (code: string, ack: (result: RoomResult) => void) => void;
   'room:leave': () => void;
   input: (input: PlayerInput) => void;
+  // answered right away
+  ping: (ack: () => void) => void;
 }
 
 export interface ServerToClientEvents {

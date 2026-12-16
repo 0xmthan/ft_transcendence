@@ -3,8 +3,10 @@ import { useLogout, useMe } from './auth/useAuth.ts';
 import Game from './game/Game.tsx';
 import LegalModal, { LegalFooter } from './legal/LegalModal.tsx';
 import { useLegalPage } from './legal/useLegalPage.ts';
+import { useConnection } from './realtime/useConnection.ts';
 import AuthPanel from './ui/AuthPanel.tsx';
 import { MenuButton, MenuScreen, TextButton } from './ui/Menu.tsx';
+import PingBadge from './ui/PingBadge.tsx';
 
 type MenuKind = 'main' | 'auth' | 'pause';
 
@@ -15,6 +17,7 @@ export default function App() {
   const logout = useLogout();
   const checking = me.isPending;
   const username = me.data?.username ?? null;
+  const connection = useConnection(me.data?.id ?? null);
   const legal = useLegalPage();
 
   const play = useCallback(() => {
@@ -95,6 +98,7 @@ export default function App() {
           )}
         </MenuScreen>
       </div>
+      {username !== null && <PingBadge status={connection} />}
       {legal.page !== null && <LegalModal page={legal.page} onClose={legal.close} />}
     </>
   );
