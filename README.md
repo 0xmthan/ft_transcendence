@@ -12,16 +12,34 @@ To be filled once the final product scope and game name are finalized in [#23](h
 
 Docker and Docker Compose (or Node.js 26 and pnpm for local development).
 
-When Docker is started for the first time, a self-signed certificate is generated for nginx. Browsers may display a warning when accessing the service via a self-signed certificate; you can safely ignore this warning. Ports 80 and 443 are used to provide access (an important exception: if Docker is run without root privileges, it cannot access ports 80 and 443. If you are operating in an environment without root access, change the `HTTP_PORT` and `HTTPS_PORT` environment variables to open, secure port values ​​that are higher than the threshold defined by the `net.ipv4.ip_unprivileged_port_start` parameter. Be sure to include these ports in the URL when accessing the application).
+When Docker is started for the first time, a self-signed certificate is generated for nginx. Browsers may display a warning when accessing the service via a self-signed certificate; you can safely ignore this warning.
+
+There are two example environment files:
+
+- `.env.example` — default configuration. nginx is published on ports 80 and 443, and the app is available at `https://localhost`.
+- `.env.rootless.example` — same configuration for Docker running without root privileges, where ports 80 and 443 cannot be bound. It sets `HTTP_PORT=8080` and `HTTPS_PORT=8443` (both must be above `net.ipv4.ip_unprivileged_port_start`), and the app is available at `https://localhost:8443`.
+
+In both files, `HTTP_PORT` and `HTTPS_PORT` control the host ports published by nginx; `docker compose` falls back to 80 and 443 when they are unset. If you change `HTTPS_PORT`, include it in the URL.
 
 ### Run
+
+Default (root or privileged Docker):
 
 ```sh
 cp .env.example .env
 docker compose up --build
 ```
 
-Then open https://localhost (or https://localhost:<HTTPS_PORT> if you customized the port).
+Then open `https://localhost`.
+
+Rootless Docker:
+
+```sh
+cp .env.rootless.example .env
+docker compose up --build
+```
+
+Then open `https://localhost:8443`.
 
 Database data is kept in a Docker volume. `docker compose down` stops everything; `docker compose down -v` also deletes the database.
 
