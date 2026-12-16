@@ -8,6 +8,7 @@ import { forgetRoom, useRoom } from './realtime/useRoom.ts';
 import AuthPanel from './ui/AuthPanel.tsx';
 import { MenuButton, MenuScreen, TextButton } from './ui/Menu.tsx';
 import PingBadge from './ui/PingBadge.tsx';
+import RoomNotices from './ui/RoomNotices.tsx';
 import { JoinPanel, RoomMessage, RoomPanel } from './ui/RoomPanels.tsx';
 
 type MenuKind = 'main' | 'auth' | 'join' | 'room' | 'pause';
@@ -31,7 +32,7 @@ export default function App() {
   const username = me.data?.username ?? null;
   const userId = me.data?.id ?? null;
   const connection = useConnection(userId);
-  const { room, pending, message, clearMessage, create, join, leave } = useRoom(userId);
+  const { room, pending, message, clearMessage, notices, dismissNotice, create, join, leave } = useRoom(userId);
   const roomDisabled = pending || connection !== 'connected';
   const menu = visibleMenu(selectedMenu, username !== null, room !== null);
   const menuOpen = menuWanted || room === null; // the game is only playable in a room
@@ -150,6 +151,7 @@ export default function App() {
           )}
         </MenuScreen>
       </div>
+      <RoomNotices notices={notices} onDone={dismissNotice} />
       {username !== null && <PingBadge status={connection} />}
       {legal.page !== null && <LegalModal page={legal.page} onClose={legal.close} />}
     </>

@@ -3,7 +3,7 @@ import * as zod from 'zod';
 export const REALTIME = {
   // socket.io path behind nginx; the client connects with io({ path: REALTIME.path })
   path: '/ws',
-  maxPlayers: 2,
+  maxPlayers: 4,
   // how many times per second the server broadcasts the game state
   tickRate: 30,
   // how long a disconnected player's slot is kept before they are removed from the room

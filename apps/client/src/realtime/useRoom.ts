@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameSnapshot, PlayerState, RoomErrorCode, RoomResult } from '@ft/shared';
+import { roomNotices, type RoomNotice } from './roomNotices.ts';
 import { socket } from './socket.ts';
 
 export interface Room {
@@ -54,12 +55,17 @@ export function useRoom(userId: number | null) {
   const [room, setRoom] = useState<Room | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [notices, setNotices] = useState<RoomNotice[]>([]);
   const inRoom = useRef(false);
+  // players in the last server update, to notice what changed
+  const lastPlayers = useRef<PlayerState[] | null>(null);
 
   const exit = useCallback((reason: string | null) => {
     inRoom.current = false;
+    lastPlayers.current = null;
     forgetRoom();
     setRoom(null);
+    setNotices([]);
     setMessage(reason);
   }, []);
 
@@ -91,12 +97,18 @@ export function useRoom(userId: number | null) {
     const onConnect = () => void rejoin();
 
     // arrives 30 times a second.. only re-render when someone joins, leaves or drops
-    const onState = (snapshot: GameSnapshot) =>
-      setRoom((current) =>
-        current === null || samePlayers(current.players, snapshot.players)
-          ? current
-          : { ...current, players: snapshot.players },
-      );
+    const onState = ({ players }: GameSnapshot) => {
+      if (!inRoom.current) return;
+      const before = lastPlayers.current;
+      lastPlayers.current = players;
+      if (before !== null && samePlayers(before, players)) return;
+
+      setRoom((current) => current && { ...current, players });
+      const news = before === null ? [] : roomNotices(before, players, userId);
+      if (news.length === 0) return;
+      // only the latest news about each player
+      setNotices((current) => [...current.filter((n) => !news.some((m) => m.userId === n.userId)), ...news]);
+    };
 
     const onClosed = ({ reason }: { reason: 'timeout' | 'host_left' }) =>
       exit(reason === 'host_left' ? 'The host left the game' : 'The host did not come back in time');
@@ -113,12 +125,15 @@ export function useRoom(userId: number | null) {
       socket.off('state', onState);
       socket.off('room:closed', onClosed);
       inRoom.current = false;
+      lastPlayers.current = null;
       setRoom(null);
+      setNotices([]);
       setMessage(null);
     };
   }, [userId, exit]);
 
   const clearMessage = useCallback(() => setMessage(null), []);
+  const dismissNotice = useCallback((id: number) => setNotices((current) => current.filter((n) => n.id !== id)), []);
 
   // true when we got into the room
   const enter = async (send: () => Promise<RoomResult | null>): Promise<boolean> => {
@@ -146,6 +161,8 @@ export function useRoom(userId: number | null) {
     pending,
     message,
     clearMessage,
+    notices,
+    dismissNotice,
     create: () => enter(requestCreate),
     join: (code: string) => enter(() => requestJoin(code)),
     leave: () => {

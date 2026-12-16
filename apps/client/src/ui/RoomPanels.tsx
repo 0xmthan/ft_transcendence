@@ -77,7 +77,6 @@ export function RoomPanel({
   onLeave: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const emptySlots = Math.max(0, REALTIME.maxPlayers - room.players.length);
 
   const copy = async () => {
     try {
@@ -99,7 +98,13 @@ export function RoomPanel({
           {copied ? 'Copied' : 'Copy'}
         </TextButton>
       </div>
-      <ul className="my-5 flex max-w-xs flex-col gap-2 text-sm">
+      <p className="mt-5 flex max-w-xs justify-between text-xs tracking-wide text-white/50">
+        Players
+        <span className="tabular-nums">
+          {room.players.length}/{REALTIME.maxPlayers}
+        </span>
+      </p>
+      <ul className="mb-5 flex max-w-xs flex-col gap-2 text-sm">
         {room.players.map((player) => (
           <li key={player.userId} className="flex justify-between gap-4">
             <span className={player.connected ? '' : 'text-white/40'}>{player.username}</span>
@@ -108,11 +113,7 @@ export function RoomPanel({
             </span>
           </li>
         ))}
-        {Array.from({ length: emptySlots }, (_, i) => (
-          <li key={`empty-${i}`} className="text-white/40">
-            Waiting for a player…
-          </li>
-        ))}
+        {room.players.length === 1 && <li className="text-white/40">Waiting for players…</li>}
       </ul>
       <MenuButton onClick={onEnter} hint="Enter">
         Enter game
