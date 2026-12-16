@@ -105,7 +105,7 @@ export default function App() {
 
   return (
     <>
-      <Game playing={!menuOpen && legal.page === null} username={username} />
+      <Game playing={!menuOpen && legal.page === null} selfId={room === null ? null : userId} />
       <div className="pointer-events-none fixed inset-0" inert={legal.page !== null}>
         <MenuScreen open={menuOpen} topLeft={topLeft} topRight={topRight} footer={<LegalFooter onOpen={legal.open} />}>
           {menu === 'main' && (

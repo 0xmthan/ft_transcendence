@@ -1,37 +1,55 @@
 import Phaser from 'phaser';
+import type { GameSnapshot } from '@ft/shared';
+import { socket } from '../../realtime/socket.ts';
 import { MAP, createGround } from '../world/Ground.ts';
 import { Campfire } from '../entities/Campfire.ts';
-import { Player } from '../entities/Player.ts';
-import { MoveInput } from '../input/MoveInput.ts';
+import { Players } from '../entities/Players.ts';
+import { InputSender } from '../input/InputSender.ts';
+import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
 
 export const PLAYING = 'playing';
-export const USERNAME = 'username';
+// our user id while we are in a room, null otherwise
+export const SELF_ID = 'selfId';
 
 // builds the world and wires the parts together
 export class MainScene extends Phaser.Scene {
-  private player!: Player;
+  private campfire!: Campfire;
+  private players!: Players;
   private moveInput!: MoveInput;
+  private inputSender!: InputSender;
   private followCamera!: FollowCamera;
   private playing = false;
+  private selfId: number | null = null;
 
   constructor() {
     super('main');
   }
 
   create() {
-    const cx = MAP.width / 2;
-    const cy = MAP.height / 2;
-
     createGround(this);
-    new Campfire(this, cx, cy);
-    this.player = new Player(this, cx, cy + 100);
+    this.campfire = new Campfire(this, MAP.width / 2, MAP.height / 2);
+    this.players = new Players(this);
 
     this.moveInput = new MoveInput(this);
-    this.followCamera = new FollowCamera(this, this.player);
+    this.inputSender = new InputSender();
+    this.followCamera = new FollowCamera(this, this.campfire.body);
 
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
-    this.watchRegistry(USERNAME, (value) => this.player.setName(typeof value === 'string' ? value : null));
+    this.watchRegistry(SELF_ID, (value) => this.setSelfId(typeof value === 'number' ? value : null));
+
+    const onState = (snapshot: GameSnapshot) => this.applySnapshot(snapshot);
+    const onHidden = () => this.releaseKeys();
+    socket.on('state', onState);
+    this.game.events.on(Phaser.Core.Events.HIDDEN, onHidden);
+
+    // destroying the game (React unmount) doesn't emit SHUTDOWN, only DESTROY
+    const cleanUp = () => {
+      socket.off('state', onState);
+      this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden);
+    };
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanUp);
+    this.events.once(Phaser.Scenes.Events.DESTROY, cleanUp);
   }
 
   private watchRegistry(key: string, apply: (value: unknown) => void) {
@@ -44,10 +62,23 @@ export class MainScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
-    if (this.playing) {
-      this.player.move(this.moveInput.direction(), delta);
+    if (this.selfId !== null) {
+      this.inputSender.send(this.playing ? this.moveInput.held() : NO_KEYS);
     }
     this.followCamera.update(delta);
+  }
+
+  private applySnapshot(snapshot: GameSnapshot) {
+    if (this.selfId === null) return;
+    this.players.sync(snapshot.players, this.selfId);
+    this.followCamera.follow(this.players.get(this.selfId) ?? this.campfire.body);
+  }
+
+  private setSelfId(selfId: number | null) {
+    this.selfId = selfId;
+    if (selfId !== null) return;
+    this.players.clear();
+    this.followCamera.follow(this.campfire.body);
   }
 
   // turning the keyboard manager off..
@@ -56,5 +87,11 @@ export class MainScene extends Phaser.Scene {
     const keyboard = this.input.keyboard!;
     keyboard.manager.enabled = playing;
     keyboard.resetKeys();
+  }
+
+  // update() stops in a hidden tab, so without this the server would keep us walking
+  private releaseKeys() {
+    this.input.keyboard!.resetKeys();
+    if (this.selfId !== null) this.inputSender.send(NO_KEYS);
   }
 }
