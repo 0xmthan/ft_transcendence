@@ -14,32 +14,18 @@ Docker and Docker Compose (or Node.js 26 and pnpm for local development).
 
 When Docker is started for the first time, a self-signed certificate is generated for nginx. Browsers may display a warning when accessing the service via a self-signed certificate; you can safely ignore this warning.
 
-There are two example environment files:
+Copy `.env.example` to `.env`. By default nginx is published on ports 80 and 443, and the app is available at `https://localhost`.
 
-- `.env.example` — default configuration. nginx is published on ports 80 and 443, and the app is available at `https://localhost`.
-- `.env.rootless.example` — same configuration for Docker running without root privileges, where ports 80 and 443 cannot be bound. It sets `HTTP_PORT=8080` and `HTTPS_PORT=8443` (both must be above `net.ipv4.ip_unprivileged_port_start`), and the app is available at `https://localhost:8443`.
-
-In both files, `HTTP_PORT` and `HTTPS_PORT` control the host ports published by nginx; `docker compose` falls back to 80 and 443 when they are unset. If you change `HTTPS_PORT`, include it in the URL.
+`HTTP_PORT` and `HTTPS_PORT` control the host ports published by nginx; `docker compose` falls back to 80 and 443 when they are unset. If you run Docker without root privileges and cannot bind 80/443, uncomment and set them in `.env` (e.g. `HTTP_PORT=8080` and `HTTPS_PORT=8443`, both above `net.ipv4.ip_unprivileged_port_start`). If you change `HTTPS_PORT`, include it in the URL.
 
 ### Run
-
-Default (root or privileged Docker):
 
 ```sh
 cp .env.example .env
 docker compose up --build
 ```
 
-Then open `https://localhost`.
-
-Rootless Docker:
-
-```sh
-cp .env.rootless.example .env
-docker compose up --build
-```
-
-Then open `https://localhost:8443`.
+Then open `https://localhost` (or `https://localhost:<HTTPS_PORT>` if you changed the port).
 
 Database data is kept in a Docker volume. `docker compose down` stops everything; `docker compose down -v` also deletes the database.
 
