@@ -2,16 +2,20 @@ import { useEffect, useState } from 'react';
 import { socket } from './socket.ts';
 import type { GameSnapshot } from '@ft/shared';
 
-export function usePlayerHud(userId: number | null): number | null {
-  const [body_temp, setBodyTemp] = useState<number | null>(null);
+export interface PlayerHudState {
+  body_temp: number;
+  exhausted: boolean;
+}
+
+export function usePlayerHud(userId: number | null): PlayerHudState | null {
+  const [hud, setHud] = useState<PlayerHudState | null>(null);
 
   useEffect(() => {
     if (userId === null) return;
 
-    const function_pull_player_state = (pp_station: GameSnapshot) => {
-      //playstation ;P
-      const player = pp_station.players.find((p) => p.userId === userId);
-      setBodyTemp(player ? (player?.body_temp ?? null) : null);
+    const function_pull_player_state = (snapshot: GameSnapshot) => {
+      const player = snapshot.players.find((p) => p.userId === userId);
+      setHud(player ? { body_temp: player.body_temp, exhausted: player.exhausted } : null);
     };
 
     socket.on('state', function_pull_player_state);
@@ -20,5 +24,5 @@ export function usePlayerHud(userId: number | null): number | null {
     };
   }, [userId]);
 
-  return userId === null ? null : body_temp;
+  return userId === null ? null : hud;
 }

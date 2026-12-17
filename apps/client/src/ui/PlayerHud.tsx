@@ -2,37 +2,33 @@ import { FIRE } from '@ft/shared';
 import { usePlayerHud } from '../realtime/usePlayerHud';
 
 export function PlayerHud({ userId }: { userId: number | null }) {
-  const player_temp_pull: number | null = usePlayerHud(userId);
-  const temp_nomalize: number = Math.round(player_temp_pull ?? 0);
-  const persentage: number = (temp_nomalize / (FIRE.maxTemp ?? 1)) * 100;
+  const hud = usePlayerHud(userId);
+  const temp: number = Math.round(hud?.body_temp ?? 0);
+  const percentage: number = (temp / (FIRE.maxTemp ?? 1)) * 100;
+  const exhausted = hud?.exhausted ?? false;
 
   return (
-    <div
-      className="
-		fixed
-		right-4
-		top-4
-		pointer-events-none
-		select-none
-		font-sans
-		text-sm
-		text-white
-		flex
-		items-center
-		gap-2
-		rounded-md
-		bg-black/60 backdrop-blur-sm border border-white/10 px-3 py-2 rounded-lg"
-    >
-      Body temperature{' '}
-      <div className="w-40 h-2 bg-white/10 rounded">
-        <div
-          className="h-full"
-          style={{
-            width: `${persentage}%`,
-            backgroundColor: '#FFAC1C',
-          }}
-        ></div>
+    <>
+      <div
+        className={`pointer-events-none fixed inset-0 transition-opacity duration-500 ${
+          exhausted ? 'opacity-100' : 'opacity-0'
+        }`}
+        style={{
+          boxShadow: 'inset 0 0 160px 30px rgba(131,174,255,0.55), inset 0 0 40px 0 rgba(131,174,255,0.35)',
+        }}
+      />
+      <div className="pointer-events-none fixed top-4 right-4 flex select-none items-center gap-2 rounded-lg border border-white/10 bg-black/60 px-3 py-2 font-sans text-sm text-white backdrop-blur-sm">
+        Body temperature
+        <div className="h-2 w-40 rounded bg-white/10">
+          <div
+            className="h-full rounded"
+            style={{
+              width: `${percentage}%`,
+              backgroundColor: exhausted ? '#83aeff' : '#FFAC1C',
+            }}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

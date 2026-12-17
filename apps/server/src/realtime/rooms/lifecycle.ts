@@ -24,7 +24,7 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     lastInputSeq: -1,
     reconnectTimer: null,
     body_temp: 50,
-    exhausted: false
+    exhausted: false,
   };
 }
 
