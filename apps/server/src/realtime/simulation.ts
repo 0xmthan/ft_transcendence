@@ -1,4 +1,4 @@
-import { FIRE, movePlayer, type GameSnapshot, type PlayerState } from '@ft/shared';
+import { FIRE, SNOW, isInSnow, movePlayer, type GameSnapshot, type PlayerState } from '@ft/shared';
 
 const CAMPFIRE_X = FIRE.x;
 const CAMPFIRE_Y = FIRE.y;
@@ -134,7 +134,7 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
   }
 }
 
-//homeostasis: inside the fire radius players warm up, outside they cool down
+//homeostasis: inside the fire radius players warm up, outside they cool down (faster in the snow)
 //temperature is clamped to [minTemp, maxTemp]; reaching 0 marks the player as exhausted
 export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds: number): void {
   const playerList = Array.from(players.values());
@@ -150,7 +150,8 @@ export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds
 
     const distanceToFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y);
     const insideFire = distanceToFire <= FIRE.radius;
-    const rate = insideFire ? FIRE.heatPerSecond : -FIRE.coolPerSecond;
+    const coolPerSecond = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
+    const rate = insideFire ? FIRE.heatPerSecond : -coolPerSecond;
 
     player.body_temp = Math.min(Math.max(player.body_temp + rate * deltaSeconds, FIRE.minTemp), FIRE.maxTemp);
     player.exhausted = player.body_temp <= FIRE.minTemp;

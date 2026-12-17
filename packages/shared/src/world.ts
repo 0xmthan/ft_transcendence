@@ -14,3 +14,14 @@ export const FIRE = {
   // movement multiplier applied when a player is exhausted (temp == 0); MVP has no death
   exhaustedSpeedMultiplier: 0.35,
 } as const;
+
+// everything farther than radius from the fire is snow; the border is fixed, it doesn't move when the fire grows
+export const SNOW = {
+  radius: 700,
+  // replaces FIRE.coolPerSecond while the player stands in the snow
+  coolPerSecond: 20,
+} as const;
+
+export function isInSnow(x: number, y: number): boolean {
+  return Math.hypot(x - FIRE.x, y - FIRE.y) > SNOW.radius;
+}
