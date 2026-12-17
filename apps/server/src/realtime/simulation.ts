@@ -1,19 +1,7 @@
-import type { GameSnapshot, PlayerState } from '@ft/shared';
+import { MAP, movePlayer, type GameSnapshot, type PlayerState } from '@ft/shared';
 
-// matches client Ground.ts and Player.ts constants
-export const MAP_WIDTH = 2000;
-export const MAP_HEIGHT = 2000;
-export const PLAYER_SPRITE_WIDTH = 24;
-export const PLAYER_SPRITE_HEIGHT = 44;
-export const PLAYER_SPEED = 200; // px per second
-
-const MIN_PLAYER_X = PLAYER_SPRITE_WIDTH / 2;
-const MAX_PLAYER_X = MAP_WIDTH - PLAYER_SPRITE_WIDTH / 2;
-const MIN_PLAYER_Y = PLAYER_SPRITE_HEIGHT / 2;
-const MAX_PLAYER_Y = MAP_HEIGHT - PLAYER_SPRITE_HEIGHT / 2;
-
-const CAMPFIRE_X = MAP_WIDTH / 2;
-const CAMPFIRE_Y = MAP_HEIGHT / 2;
+const CAMPFIRE_X = MAP.width / 2;
+const CAMPFIRE_Y = MAP.height / 2;
 const SPAWN_RADIUS = 120;
 const SPAWN_SLOT_COUNT = 8;
 
@@ -122,21 +110,8 @@ export function pickSpawnPoint(existingPlayers: Map<number, RoomPlayer>): SpawnP
   };
 }
 
-//keeps a coordinate inside [min, max] so the player body cannot leave the map
-function clampValue(value: number, min: number, max: number): number {
-  if (value < min) {
-    return min;
-  }
-  if (value > max) {
-    return max;
-  }
-  return value;
-}
-
 //advances every connected player's position for one tick based on their held keys and deltaSeconds
-//we are preventing player's sprite from leaving the map boundaries so we are defining max_x max_y
-//of the position with sprite's dimensions not only with map dimensions
-//normalizes diagonal vectors so diagonal movement is not faster, then clamps inside map bounds
+//the movement rules are in packages/shared because the client predicts its own player with the same function
 export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: number): void {
   const playerList = Array.from(players.values());
   let index = 0;
@@ -149,33 +124,9 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
       continue;
     }
 
-    let dirX = 0;
-    let dirY = 0;
-
-    if (player.input.left === true) {
-      dirX = dirX - 1;
-    }
-    if (player.input.right === true) {
-      dirX = dirX + 1;
-    }
-    if (player.input.up === true) {
-      dirY = dirY - 1;
-    }
-    if (player.input.down === true) {
-      dirY = dirY + 1;
-    }
-
-    if (dirX === 0 && dirY === 0) {
-      continue;
-    }
-
-    const length = Math.hypot(dirX, dirY);
-    const moveX = dirX / length;
-    const moveY = dirY / length;
-    const step = PLAYER_SPEED * deltaSeconds;
-
-    player.x = clampValue(player.x + moveX * step, MIN_PLAYER_X, MAX_PLAYER_X);
-    player.y = clampValue(player.y + moveY * step, MIN_PLAYER_Y, MAX_PLAYER_Y);
+    const next = movePlayer(player, player.input, deltaSeconds);
+    player.x = next.x;
+    player.y = next.y;
   }
 }
 
