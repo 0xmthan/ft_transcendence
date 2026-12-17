@@ -9,15 +9,21 @@ export class Prediction {
   private keys: HeldKeys = NO_KEYS;
   private updatedAt = 0;
   private history: TimedPosition[] = [];
+  private speedMultiplier = 1;
 
   get position() {
     return this.current;
   }
 
+  // the server slows exhausted players; prediction must use the same multiplier
+  setSpeedMultiplier(multiplier: number) {
+    this.speedMultiplier = multiplier;
+  }
+
   // keys: held from now on, the same moment they are sent to the server
   update(keys: HeldKeys, now: number) {
     if (this.current !== null) {
-      this.current = movePlayer(this.current, this.keys, (now - this.updatedAt) / 1000);
+      this.current = movePlayer(this.current, this.keys, (now - this.updatedAt) / 1000, this.speedMultiplier);
       this.history.push({ time: now, ...this.current });
       while (this.history[0].time < now - 2000) this.history.shift();
     }
@@ -51,6 +57,7 @@ export class Prediction {
     this.current = null;
     this.keys = NO_KEYS;
     this.history = [];
+    this.speedMultiplier = 1;
   }
 
   private jumpTo(position: Position) {

@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { PLAYER } from '@ft/shared';
 import { color } from '../utils/color.ts';
 
-const SELF_COLOR = '#4fc3f7';
+const SELF_COLOR = '#f7684f';
 const OTHER_COLOR = '#81c784';
+const FROZEN_COLOR = '#83aeff';
 const DISCONNECTED_ALPHA = 0.4;
 const NAME_FONT_SIZE = '16px';
 const NAME_FONT_FAMILY = '"Inter Variable", sans-serif';
@@ -13,9 +14,11 @@ const NAME_GAP = 6; // px between the top of the body and the name
 export class Player {
   private readonly body: Phaser.GameObjects.Rectangle;
   private readonly nameTag: Phaser.GameObjects.Text;
+  private readonly baseColor: number;
 
   constructor(scene: Phaser.Scene, x: number, y: number, name: string, isSelf: boolean) {
-    this.body = scene.add.rectangle(x, y, PLAYER.width, PLAYER.height, color(isSelf ? SELF_COLOR : OTHER_COLOR));
+    this.baseColor = color(isSelf ? SELF_COLOR : OTHER_COLOR);
+    this.body = scene.add.rectangle(x, y, PLAYER.width, PLAYER.height, this.baseColor);
     this.nameTag = scene.add
       .text(x, y, name, {
         fontSize: NAME_FONT_SIZE,
@@ -50,6 +53,20 @@ export class Player {
     const alpha = connected ? 1 : DISCONNECTED_ALPHA;
     this.body.setAlpha(alpha);
     this.nameTag.setAlpha(alpha);
+  }
+
+  setTemprature(is_exahusted: boolean) {
+    const thisColor = Phaser.Display.Color.ValueToColor(this.baseColor);
+    const iceBlue = Phaser.Display.Color.ValueToColor(color(FROZEN_COLOR));
+    if (!is_exahusted) {
+      this.body.setFillStyle(this.baseColor);
+      this.nameTag.setColor('#ffffff');
+      return;
+    }
+    const mixed = Phaser.Display.Color.Interpolate.ColorWithColor(thisColor, iceBlue, 2, 1);
+    const finalColor = Phaser.Display.Color.GetColor(mixed.r, mixed.g, mixed.b);
+    this.body.setFillStyle(finalColor);
+    this.nameTag.setColor(FROZEN_COLOR);
   }
 
   destroy() {

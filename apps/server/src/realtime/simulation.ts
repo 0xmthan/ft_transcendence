@@ -1,7 +1,7 @@
-import { MAP, movePlayer, type GameSnapshot, type PlayerState } from '@ft/shared';
+import { FIRE, movePlayer, type GameSnapshot, type PlayerState } from '@ft/shared';
 
-const CAMPFIRE_X = MAP.width / 2;
-const CAMPFIRE_Y = MAP.height / 2;
+const CAMPFIRE_X = FIRE.x;
+const CAMPFIRE_Y = FIRE.y;
 const SPAWN_RADIUS = 120;
 const SPAWN_SLOT_COUNT = 8;
 
@@ -48,6 +48,8 @@ export interface RoomPlayer {
   input: PlayerInputState;
   lastInputSeq: number;
   reconnectTimer: ReturnType<typeof setTimeout> | null;
+  body_temp: number;
+  exhausted: boolean;
 }
 
 //returns a neutral input state with no movement keys held (used on spawn, disconnect, and reconnect)
@@ -83,6 +85,7 @@ function findClosestPlayerDistanceSq(candidate: SpawnPoint, playerList: RoomPlay
 export function pickSpawnPoint(existingPlayers: Map<number, RoomPlayer>): SpawnPoint {
   if (existingPlayers.size === 0) {
     const firstSpawn = SPAWN_POINTS[0];
+    //TODO fikir: aslında ateşin yanında doğsa yada hemen ateşe gidebilceği yakınlıkta
     return {
       x: firstSpawn.x,
       y: firstSpawn.y,
@@ -124,9 +127,33 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
       continue;
     }
 
-    const next = movePlayer(player, player.input, deltaSeconds);
+    const speedMultiplier = player.exhausted ? FIRE.exhaustedSpeedMultiplier : 1;
+    const next = movePlayer(player, player.input, deltaSeconds, speedMultiplier);
     player.x = next.x;
     player.y = next.y;
+  }
+}
+
+//homeostasis: inside the fire radius players warm up, outside they cool down
+//temperature is clamped to [minTemp, maxTemp]; reaching 0 marks the player as exhausted
+export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds: number): void {
+  const playerList = Array.from(players.values());
+  let index = 0;
+
+  while (index < playerList.length) {
+    const player = playerList[index];
+    index = index + 1;
+
+    if (player.connected === false) {
+      continue;
+    }
+
+    const distanceToFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y);
+    const insideFire = distanceToFire <= FIRE.radius;
+    const rate = insideFire ? FIRE.heatPerSecond : -FIRE.coolPerSecond;
+
+    player.body_temp = Math.min(Math.max(player.body_temp + rate * deltaSeconds, FIRE.minTemp), FIRE.maxTemp);
+    player.exhausted = player.body_temp <= FIRE.minTemp;
   }
 }
 
@@ -139,6 +166,8 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
     x: Math.round(player.x * 100) / 100,
     y: Math.round(player.y * 100) / 100,
     connected: player.connected,
+    body_temp: player.body_temp,
+    exhausted: player.exhausted,
   };
 }
 
