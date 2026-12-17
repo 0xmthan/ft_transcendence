@@ -38,6 +38,8 @@ export interface PlayerState {
   x: number;
   y: number;
   connected: boolean;
+  body_temp: number;
+  exhausted: boolean;
 }
 
 export interface GameSnapshot {
