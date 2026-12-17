@@ -1,8 +1,11 @@
 import Phaser from 'phaser';
+import type { HeldKeys } from '@ft/shared';
 
 type MoveKeys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
-// WASD / arrow keys -> a movement direction
+export const NO_KEYS: HeldKeys = { up: false, down: false, left: false, right: false };
+
+// WASD / arrow keys -> which directions are held
 export class MoveInput {
   private keys: MoveKeys;
 
@@ -20,12 +23,13 @@ export class MoveInput {
     }) as MoveKeys;
   }
 
-  direction() {
+  held(): HeldKeys {
     const k = this.keys;
-    const dir = new Phaser.Math.Vector2(
-      Number(k.right.isDown || k.d.isDown) - Number(k.left.isDown || k.a.isDown),
-      Number(k.down.isDown || k.s.isDown) - Number(k.up.isDown || k.w.isDown),
-    );
-    return dir.normalize();
+    return {
+      up: k.up.isDown || k.w.isDown,
+      down: k.down.isDown || k.s.isDown,
+      left: k.left.isDown || k.a.isDown,
+      right: k.right.isDown || k.d.isDown,
+    };
   }
 }

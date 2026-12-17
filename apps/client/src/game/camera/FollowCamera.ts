@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { MAP } from '../world/Ground.ts';
+import { MAP } from '@ft/shared';
 
 // how quickly the camera catches up to its target
 const CATCH_UP = 4;
