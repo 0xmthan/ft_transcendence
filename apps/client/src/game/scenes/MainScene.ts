@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { MAP, type GameSnapshot, type HeldKeys } from '@ft/shared';
+import { MAP, FIRE, type GameSnapshot, type HeldKeys } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { createGround } from '../world/Ground.ts';
@@ -45,7 +45,7 @@ export class MainScene extends Phaser.Scene {
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
-    this.followCamera = new FollowCamera(this, this.campfire.body);
+    this.followCamera = new FollowCamera(this, this.campfire.container);
 
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
     this.watchRegistry(SELF_ID, (value) => this.setSelfId(typeof value === 'number' ? value : null));
@@ -106,11 +106,14 @@ export class MainScene extends Phaser.Scene {
 
     const self = snapshot.players.find((state) => state.userId === this.selfId);
     // the server had only seen the keys we sent a full round trip before this arrived
-    if (self !== undefined) this.prediction.correct(self, arrival - roundTripMs());
+    if (self !== undefined) {
+      this.prediction.setSpeedMultiplier(self.exhausted ? FIRE.exhaustedSpeedMultiplier : 1);
+      this.prediction.correct(self, arrival - roundTripMs());
+    }
     this.interpolation.add(snapshot.players, arrival);
 
     this.players.sync(snapshot.players, this.selfId);
-    this.followCamera.follow(this.players.get(this.selfId) ?? this.campfire.body);
+    this.followCamera.follow(this.players.get(this.selfId) ?? this.campfire.container);
   }
 
   private setSelfId(selfId: number | null) {
@@ -120,7 +123,7 @@ export class MainScene extends Phaser.Scene {
     this.prediction.reset();
     this.interpolation.clear();
     this.clock.reset();
-    this.followCamera.follow(this.campfire.body);
+    this.followCamera.follow(this.campfire.container);
   }
 
   // turning the keyboard manager off..

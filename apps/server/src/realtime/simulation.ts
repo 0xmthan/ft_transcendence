@@ -127,8 +127,8 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
       continue;
     }
 
-    const stepDelta = player.exhausted ? deltaSeconds * FIRE.exhaustedSpeedMultiplier : deltaSeconds;
-    const next = movePlayer(player, player.input, stepDelta);
+    const speedMultiplier = player.exhausted ? FIRE.exhaustedSpeedMultiplier : 1;
+    const next = movePlayer(player, player.input, deltaSeconds, speedMultiplier);
     player.x = next.x;
     player.y = next.y;
   }
