@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
-import { MainScene, PLAYING, USERNAME } from './scenes/MainScene.ts';
+import { MainScene, PLAYING, SELF_ID } from './scenes/MainScene.ts';
 
-export default function Game({ playing, username }: { playing: boolean; username: string | null }) {
+export default function Game({ playing, selfId }: { playing: boolean; selfId: number | null }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
 
@@ -27,8 +27,8 @@ export default function Game({ playing, username }: { playing: boolean; username
   }, [playing]);
 
   useEffect(() => {
-    gameRef.current?.registry.set(USERNAME, username);
-  }, [username]);
+    gameRef.current?.registry.set(SELF_ID, selfId);
+  }, [selfId]);
 
   return <div ref={containerRef} style={{ position: 'fixed', inset: 0, overflow: 'hidden' }} />;
 }

@@ -66,6 +66,13 @@ function registerSocketHandlers(socketServer: GameSocketServer, roomManager: Roo
       roomManager.handleInput(clientSocket, input);
     });
 
+    // we just answer immediately
+    clientSocket.on('ping', (ack) => {
+      if (typeof ack === 'function') {
+        ack();
+      }
+    });
+
     clientSocket.on('disconnect', () => {
       roomManager.handleDisconnect(clientSocket);
     });

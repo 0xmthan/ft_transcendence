@@ -3,7 +3,7 @@ import { isHTTPError } from 'ky';
 import type { AuthResponse, AuthUser, LoginInput, SignupInput } from '@ft/shared';
 import { api } from '../api.ts';
 
-const ME = ['auth', 'me'] as const;
+export const ME = ['auth', 'me'] as const;
 
 async function fetchMe(): Promise<AuthUser | null> {
   try {
