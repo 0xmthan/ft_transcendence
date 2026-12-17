@@ -3,7 +3,52 @@
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/cinzel';
 
+/* design tokens, documented in docs/design-system.md */
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Cinzel Variable', ui-serif, Georgia, serif;
+
+  /* night: backgrounds and surfaces */
+  --color-night-950: #05070a;
+  --color-night-900: #0d1117;
+  --color-night-800: #161c26;
+  --color-night-700: #222b38;
+  --color-night-600: #2c3a4d;
+
+  /* snow: text and borders (use /50 or more for text to keep 4.5:1 contrast) */
+  --color-snow: #f3f6fa;
+
+  /* fire: campfire, warmth, warnings */
+  --color-fire-300: #ffc46b;
+  --color-fire-400: #ffa53a;
+  --color-fire-500: #ff8c00;
+  --color-fire-600: #e0610a;
+
+  /* frost: cold, the local player, links */
+  --color-frost-200: #c4e9fa;
+  --color-frost-400: #4fc3f7;
+  --color-frost-600: #1f8cc4;
+
+  /* moss: other players, success */
+  --color-moss-400: #81c784;
+
+  /* ember: errors */
+  --color-ember-400: #ff7a6b;
+
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-label: 1rem;
+  --text-label--line-height: 1.5rem;
+  --text-title: 1.5rem;
+  --text-title--line-height: 2rem;
+  --text-code: 2.25rem;
+  --text-code--line-height: 2.5rem;
+  --text-display: 3rem;
+  --text-display--line-height: 1;
+
+  --tracking-menu: 0.25em;
+  --tracking-label: 0.2em;
+  --tracking-code: 0.3em;
 }
