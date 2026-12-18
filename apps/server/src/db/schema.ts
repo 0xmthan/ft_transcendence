@@ -2,6 +2,8 @@
 // after changing this file run, from the repo root:
 //   pnpm --filter @ft/server db:generate
 //   pnpm --filter @ft/server db:migrate
+//   pnpm db:diagram   (redraws the diagram in README.md > Database Schema;
+//                      a /** note */ right above a column shows next to it there)
 import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
