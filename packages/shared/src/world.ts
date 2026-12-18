@@ -25,3 +25,33 @@ export const SNOW = {
 export function isInSnow(x: number, y: number): boolean {
   return Math.hypot(x - FIRE.x, y - FIRE.y) > SNOW.radius;
 }
+
+export type ResourceKind = 'wood' | 'stone';
+
+// wood and stone pieces lying on the ground; server owns spawning, pickup and inventory
+export const RESOURCES = {
+  maxOnMap: {
+    wood: 12,
+    stone: 6,
+  },
+  carryLimit: {
+    wood: 10,
+    stone: 10,
+  },
+  respawnSeconds: 8,
+  // distance (px) from player center to resource center for automatic pickup
+  pickupRadius: 36,
+  // minimum distance (px) from map border and between two spawned pieces
+  edgeMargin: 40,
+  minSpacing: 48,
+  // probability (0..1) of placing a new piece in the snow zone instead of between fire and snow
+  snowSpawnChance: 0.7,
+} as const satisfies {
+  maxOnMap: Record<ResourceKind, number>;
+  carryLimit: Record<ResourceKind, number>;
+  respawnSeconds: number;
+  pickupRadius: number;
+  edgeMargin: number;
+  minSpacing: number;
+  snowSpawnChance: number;
+};
