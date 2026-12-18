@@ -85,7 +85,7 @@ export function reattachPlayer(room: Room, player: RoomPlayer, clientSocket: Cli
 
   void clientSocket.join(room.code);
   clientSocket.to(room.code).emit('player:rejoined', { userId: player.userId });
-  clientSocket.emit('state', buildGameSnapshot(room.tick, room.players));
+  clientSocket.emit('state', buildGameSnapshot(room.tick, room.players, room.resources));
 }
 
 //helper that resolves userId -> roomCode -> room -> player and cleans up stale map entries
