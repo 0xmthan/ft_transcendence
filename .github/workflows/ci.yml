@@ -36,5 +36,11 @@ jobs:
       - name: lint
         run: pnpm lint
 
+      # the diagram in README.md > Database Schema must match apps/server/src/db/schema.ts
+      - name: db diagram
+        run: |
+          pnpm exec tsc -p scripts
+          pnpm db:diagram --check
+
       - name: build
         run: pnpm build
