@@ -1,4 +1,13 @@
-import { FIRE, SNOW, isInSnow, movePlayer, type GameSnapshot, type PlayerState } from '@ft/shared';
+import {
+  FIRE,
+  SNOW,
+  isInSnow,
+  movePlayer,
+  type GameSnapshot,
+  type PlayerInventory,
+  type PlayerState,
+  type WorldResource,
+} from '@ft/shared';
 
 const CAMPFIRE_X = FIRE.x;
 const CAMPFIRE_Y = FIRE.y;
@@ -50,6 +59,7 @@ export interface RoomPlayer {
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   body_temp: number;
   exhausted: boolean;
+  inventory: PlayerInventory;
 }
 
 //returns a neutral input state with no movement keys held (used on spawn, disconnect, and reconnect)
@@ -169,11 +179,19 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
     connected: player.connected,
     body_temp: player.body_temp,
     exhausted: player.exhausted,
+    inventory: {
+      wood: player.inventory.wood,
+      stone: player.inventory.stone,
+    },
   };
 }
 
 //we are creating the game snapshot for a room. we are calling this with tick rate, so tick is not time based.
-export function buildGameSnapshot(tick: number, players: Map<number, RoomPlayer>): GameSnapshot {
+export function buildGameSnapshot(
+  tick: number,
+  players: Map<number, RoomPlayer>,
+  resources: WorldResource[] = [],
+): GameSnapshot {
   const playerList = Array.from(players.values());
   const playerStates: PlayerState[] = [];
 
@@ -188,5 +206,6 @@ export function buildGameSnapshot(tick: number, players: Map<number, RoomPlayer>
     tick,
     serverTime: Date.now(),
     players: playerStates,
+    resources,
   };
 }

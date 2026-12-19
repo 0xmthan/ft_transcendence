@@ -25,6 +25,10 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     reconnectTimer: null,
     body_temp: 50,
     exhausted: false,
+    inventory: {
+      wood: 0,
+      stone: 0,
+    },
   };
 }
 
@@ -81,6 +85,8 @@ export function closeRoom(
   roomList.socketServer.to(room.code).emit('room:closed', { reason });
   roomList.socketServer.in(room.code).socketsLeave(room.code);
   room.players.clear();
+  room.resources = [];
+  room.pendingRespawns = [];
 }
 
 //cleans up every active room's loop and timers when the server shuts down
@@ -99,6 +105,8 @@ export function disposeAllRooms(roomList: RoomStore): void {
     }
 
     room.players.clear();
+    room.resources = [];
+    room.pendingRespawns = [];
     roomIndex = roomIndex + 1;
   }
 
