@@ -12,7 +12,7 @@ export default function RoomNotices({
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 top-6 flex flex-col items-center gap-2 font-sans text-sm text-white select-none"
+      className="pointer-events-none fixed inset-x-0 top-6 flex flex-col items-center gap-2 font-sans text-body text-snow select-none"
     >
       {notices.map((notice) => (
         <Notice key={notice.id} notice={notice} onDone={onDone} />
@@ -30,7 +30,7 @@ function Notice({ notice, onDone }: { notice: RoomNotice; onDone: (noticeId: num
   }, [id, showMs, onDone]);
 
   return (
-    <p className="flex gap-3 rounded-md border border-white/10 bg-black/80 px-4 py-2">
+    <p className="flex gap-3 rounded-md border border-snow/10 bg-night-950/80 px-4 py-2">
       {text}
       {countdown !== undefined && <Countdown seconds={countdown} />}
     </p>
@@ -49,7 +49,7 @@ function Countdown({ seconds }: { seconds: number }) {
   }, [seconds]);
 
   return (
-    <span className="text-white/50 tabular-nums" aria-hidden>
+    <span className="text-snow/50 tabular-nums" aria-hidden>
       {left}s
     </span>
   );

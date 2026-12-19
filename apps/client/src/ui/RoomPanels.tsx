@@ -6,7 +6,7 @@ import { MenuButton, TextButton } from './Menu.tsx';
 export function RoomMessage({ children }: { children: string | null }) {
   return (
     children !== null && (
-      <p role="alert" className="max-w-xs text-sm text-red-400">
+      <p role="alert" className="max-w-xs text-body text-ember-400">
         {children}
       </p>
     )
@@ -39,7 +39,7 @@ export function JoinPanel({
   return (
     <form noValidate className="flex w-full max-w-xs flex-col gap-3" onSubmit={onSubmit}>
       <label className="flex flex-col gap-1.5">
-        <span className="text-xs tracking-wide text-white/50">Game code</span>
+        <span className="text-caption tracking-wide text-snow/50">Game code</span>
         <input
           name="code"
           autoFocus
@@ -54,7 +54,7 @@ export function JoinPanel({
             onChange();
           }}
           aria-invalid={error !== null}
-          className={`rounded-md border bg-black/70 px-4 py-3 text-2xl font-semibold tracking-[0.3em] text-white outline-none select-text ${error !== null ? 'border-red-400/60 focus:border-red-400' : 'border-white/10 focus:border-white/30'}`}
+          className={`rounded-md border bg-night-950/70 px-4 py-3 text-title font-semibold tracking-code text-snow outline-none select-text ${error !== null ? 'border-ember-400/60 focus:border-ember-400' : 'border-snow/10 focus:border-snow/30'}`}
         />
       </label>
       <RoomMessage>{error}</RoomMessage>
@@ -89,31 +89,31 @@ export function RoomPanel({
 
   return (
     <>
-      <p className="text-xs tracking-wide text-white/50">Game code</p>
+      <p className="text-caption tracking-wide text-snow/50">Game code</p>
       <div className="flex items-center gap-6">
-        <span data-testid="room-code" className="text-4xl font-semibold tracking-[0.2em] select-text">
+        <span data-testid="room-code" className="text-code font-semibold tracking-label select-text">
           {room.code}
         </span>
         <TextButton active={false} onClick={() => void copy()}>
           {copied ? 'Copied' : 'Copy'}
         </TextButton>
       </div>
-      <p className="mt-5 flex max-w-xs justify-between text-xs tracking-wide text-white/50">
+      <p className="mt-5 flex max-w-xs justify-between text-caption tracking-wide text-snow/50">
         Players
         <span className="tabular-nums">
           {room.players.length}/{REALTIME.maxPlayers}
         </span>
       </p>
-      <ul className="mb-5 flex max-w-xs flex-col gap-2 text-sm">
+      <ul className="mb-5 flex max-w-xs flex-col gap-2 text-body">
         {room.players.map((player) => (
           <li key={player.userId} className="flex justify-between gap-4">
-            <span className={player.connected ? '' : 'text-white/40'}>{player.username}</span>
-            <span className="text-white/40">
+            <span className={player.connected ? '' : 'text-snow/60'}>{player.username}</span>
+            <span className="text-snow/60">
               {player.userId === userId ? 'you' : player.connected ? '' : 'disconnected'}
             </span>
           </li>
         ))}
-        {room.players.length === 1 && <li className="text-white/40">Waiting for players…</li>}
+        {room.players.length === 1 && <li className="text-snow/60">Waiting for players…</li>}
       </ul>
       <MenuButton onClick={onEnter} hint="Enter">
         Enter game

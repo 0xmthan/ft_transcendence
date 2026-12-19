@@ -95,7 +95,7 @@ export default function AuthPanel({
       )}
 
       {errors.form && (
-        <p role="alert" className="text-sm text-red-400">
+        <p role="alert" className="text-body text-ember-400">
           {errors.form}
         </p>
       )}
@@ -134,7 +134,7 @@ function Field({
   const errorId = `${name}-error`;
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-xs tracking-wide text-white/50">{label}</span>
+      <span className="text-caption tracking-wide text-snow/50">{label}</span>
       <input
         name={name}
         type={type}
@@ -144,10 +144,10 @@ function Field({
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className={`rounded-md border bg-black/70 px-4 py-3 text-sm text-white outline-none select-text ${error ? 'border-red-400/60 focus:border-red-400' : 'border-white/10 focus:border-white/30'}`}
+        className={`rounded-md border bg-night-950/70 px-4 py-3 text-body text-snow outline-none select-text ${error ? 'border-ember-400/60 focus:border-ember-400' : 'border-snow/10 focus:border-snow/30'}`}
       />
       {error && (
-        <span id={errorId} className="text-xs text-red-400">
+        <span id={errorId} className="text-caption text-ember-400">
           {error}
         </span>
       )}

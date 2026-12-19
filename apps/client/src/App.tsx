@@ -97,7 +97,7 @@ export default function App() {
   const topRight =
     menu === 'main' && username !== null ? (
       <>
-        <span className="text-sm text-white/60">{username}</span>
+        <span className="text-body text-snow/60">{username}</span>
         <TextButton active={false} onClick={() => logout.mutate(undefined, { onSuccess: forgetRoom })}>
           Log out
         </TextButton>
@@ -111,7 +111,7 @@ export default function App() {
         <MenuScreen open={menuOpen} topLeft={topLeft} topRight={topRight} footer={<LegalFooter onOpen={legal.open} />}>
           {menu === 'main' && (
             <>
-              <h1 className="mb-8 font-display text-5xl font-semibold tracking-wide">[isim?]</h1>
+              <h1 className="mb-8 font-display text-display font-semibold tracking-wide">[isim?]</h1>
               {!checking && username === null && (
                 <MenuButton onClick={() => openMenu('auth')} hint="Enter">
                   Log in
