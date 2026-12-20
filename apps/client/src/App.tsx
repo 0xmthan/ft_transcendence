@@ -10,6 +10,7 @@ import { MenuButton, MenuScreen, TextButton } from './ui/Menu.tsx';
 import PingBadge from './ui/PingBadge.tsx';
 import RoomNotices from './ui/RoomNotices.tsx';
 import { JoinPanel, RoomMessage, RoomPanel } from './ui/RoomPanels.tsx';
+import { PlayerHud } from './ui/PlayerHud.tsx';
 
 type MenuKind = 'main' | 'auth' | 'join' | 'room' | 'pause';
 
@@ -153,6 +154,7 @@ export default function App() {
       </div>
       <RoomNotices notices={notices} onDone={dismissNotice} />
       {username !== null && <PingBadge status={connection} />}
+      {username !== null && !menuOpen && legal.page === null && <PlayerHud userId={userId} />}
       {legal.page !== null && <LegalModal page={legal.page} onClose={legal.close} />}
     </>
   );

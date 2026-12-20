@@ -27,6 +27,9 @@ export class Players {
         this.byId.set(state.userId, player);
       }
       player.setConnected(state.connected);
+      if (state.connected) {
+        player.setTemprature(state.exhausted);
+      }
     }
 
     for (const [userId, player] of this.byId) {

@@ -1,4 +1,5 @@
 import * as zod from 'zod';
+import type { ResourceKind } from './world.ts';
 
 export const REALTIME = {
   // socket.io path behind nginx; the client connects with io({ path: REALTIME.path })
@@ -31,6 +32,18 @@ export const inputSchema = zod.object({
 
 export type PlayerInput = zod.infer<typeof inputSchema>;
 
+export interface WorldResource {
+  id: number;
+  kind: ResourceKind;
+  x: number;
+  y: number;
+}
+
+export interface PlayerInventory {
+  wood: number;
+  stone: number;
+}
+
 // players are identified by their account id, not socket.id.. so a reconnecting player gets their slot back
 export interface PlayerState {
   userId: number;
@@ -38,12 +51,16 @@ export interface PlayerState {
   x: number;
   y: number;
   connected: boolean;
+  body_temp: number;
+  exhausted: boolean;
+  inventory: PlayerInventory;
 }
 
 export interface GameSnapshot {
   tick: number;
   serverTime: number;
   players: PlayerState[];
+  resources: WorldResource[];
 }
 
 export type RoomErrorCode = 'UNAUTHORIZED' | 'ROOM_NOT_FOUND' | 'ROOM_FULL' | 'INVALID_CODE' | 'ALREADY_IN_ROOM';

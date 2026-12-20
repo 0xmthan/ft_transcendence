@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { MAP, type GameSnapshot, type HeldKeys } from '@ft/shared';
+import { MAP, FIRE, type GameSnapshot, type HeldKeys } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { createGround } from '../world/Ground.ts';
 import { Campfire } from '../entities/Campfire.ts';
 import { Players } from '../entities/Players.ts';
+import { Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
@@ -23,6 +24,7 @@ const STALLED_MS = 1000;
 // builds the world and wires the parts together
 export class MainScene extends Phaser.Scene {
   private campfire!: Campfire;
+  private resources!: Resources;
   private players!: Players;
   private moveInput!: MoveInput;
   private inputSender!: InputSender;
@@ -41,11 +43,12 @@ export class MainScene extends Phaser.Scene {
   create() {
     createGround(this);
     this.campfire = new Campfire(this, MAP.width / 2, MAP.height / 2);
+    this.resources = new Resources(this);
     this.players = new Players(this);
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
-    this.followCamera = new FollowCamera(this, this.campfire.body);
+    this.followCamera = new FollowCamera(this, this.campfire.container);
 
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
     this.watchRegistry(SELF_ID, (value) => this.setSelfId(typeof value === 'number' ? value : null));
@@ -106,21 +109,26 @@ export class MainScene extends Phaser.Scene {
 
     const self = snapshot.players.find((state) => state.userId === this.selfId);
     // the server had only seen the keys we sent a full round trip before this arrived
-    if (self !== undefined) this.prediction.correct(self, arrival - roundTripMs());
+    if (self !== undefined) {
+      this.prediction.setSpeedMultiplier(self.exhausted ? FIRE.exhaustedSpeedMultiplier : 1);
+      this.prediction.correct(self, arrival - roundTripMs());
+    }
     this.interpolation.add(snapshot.players, arrival);
 
+    this.resources.sync(snapshot.resources);
     this.players.sync(snapshot.players, this.selfId);
-    this.followCamera.follow(this.players.get(this.selfId) ?? this.campfire.body);
+    this.followCamera.follow(this.players.get(this.selfId) ?? this.campfire.container);
   }
 
   private setSelfId(selfId: number | null) {
     this.selfId = selfId;
     if (selfId !== null) return;
+    this.resources.clear();
     this.players.clear();
     this.prediction.reset();
     this.interpolation.clear();
     this.clock.reset();
-    this.followCamera.follow(this.campfire.body);
+    this.followCamera.follow(this.campfire.container);
   }
 
   // turning the keyboard manager off..
