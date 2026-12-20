@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from 'react';
 import { REALTIME, roomCodeSchema } from '@ft/shared';
 import type { Room } from '../realtime/useRoom.ts';
 import Button from './Button.tsx';
+import Card from './Card.tsx';
 import Input from './Input.tsx';
 
 export function RoomMessage({ children }: { children: string | null }) {
@@ -53,6 +54,7 @@ export function JoinPanel({
           setInvalid(null);
           onChange();
         }}
+        error={error !== null}
         className="text-2xl font-semibold tracking-code"
       />
       <RoomMessage>{error}</RoomMessage>
@@ -96,23 +98,25 @@ export function RoomPanel({
           {copied ? 'Copied' : 'Copy'}
         </Button>
       </div>
-      <p className="mt-5 flex max-w-xs justify-between text-caption tracking-wide text-snow/50">
-        Players
-        <span className="tabular-nums">
-          {room.players.length}/{REALTIME.maxPlayers}
-        </span>
-      </p>
-      <ul className="mb-5 flex max-w-xs flex-col gap-2 text-body">
-        {room.players.map((player) => (
-          <li key={player.userId} className="flex justify-between gap-4">
-            <span className={player.connected ? '' : 'text-snow/60'}>{player.username}</span>
-            <span className="text-snow/60">
-              {player.userId === userId ? 'you' : player.connected ? '' : 'disconnected'}
-            </span>
-          </li>
-        ))}
-        {room.players.length === 1 && <li className="text-snow/60">Waiting for players…</li>}
-      </ul>
+      <Card className="mt-5 mb-5 flex max-w-xs flex-col gap-3 p-4">
+        <p className="flex justify-between text-caption tracking-wide text-snow/60">
+          Players
+          <span className="tabular-nums">
+            {room.players.length}/{REALTIME.maxPlayers}
+          </span>
+        </p>
+        <ul className="flex flex-col gap-2 text-body">
+          {room.players.map((player) => (
+            <li key={player.userId} className="flex justify-between gap-4">
+              <span className={player.connected ? '' : 'text-snow/60'}>{player.username}</span>
+              <span className="text-snow/60">
+                {player.userId === userId ? 'you' : player.connected ? '' : 'disconnected'}
+              </span>
+            </li>
+          ))}
+          {room.players.length === 1 && <li className="text-snow/60">Waiting for players…</li>}
+        </ul>
+      </Card>
       <Button onClick={onEnter} hint="Enter">
         Enter game
       </Button>
