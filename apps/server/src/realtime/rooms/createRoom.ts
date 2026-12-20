@@ -23,11 +23,11 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   }
 
   stepPlayers(room.players, deltaSeconds);
-  updateTemperature(room.players, deltaSeconds);
+  updateTemperature(room.players, deltaSeconds, room.fire.level);
   updateRoomResources(room, now);
   room.tick = room.tick + 1;
 
-  const snapshot = buildGameSnapshot(room.tick, room.players, room.resources);
+  const snapshot = buildGameSnapshot(room);
   roomList.socketServer.to(room.code).emit('state', snapshot);
 }
 
@@ -99,6 +99,7 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
     tick: 0,
     lastTickAt: Date.now(),
     tickInterval: null,
+    fire: {level: 1, woodPool: 0},
   };
 
   initializeRoomResources(room);

@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { FIRE, MAP, RESOURCES, isInSnow, type Position, type ResourceKind, type WorldResource } from '@ft/shared';
 import type { PendingRespawn, Room } from './rooms/types.ts';
 import type { RoomPlayer } from './simulation.ts';
+import { getFireRadius } from '@ft/shared';
 
 const MAX_STRICT_SPAWN_ATTEMPTS = 50;
 const MAX_FALLBACK_SPAWN_ATTEMPTS = 50;
@@ -173,7 +174,7 @@ function spawnSingleResource(room: Room, kind: ResourceKind, fireRadius: number)
 }
 
 //spawns queued resources whose respawn timestamp has passed while respecting maxOnMap limits
-function respawnResources(room: Room, now: number, fireRadius: number): void {
+function respawnResources(room: Room, now: number, fireRadius: number = getFireRadius(room.fire.level)): void {
   if (room.pendingRespawns.length === 0) {
     return;
   }
@@ -198,7 +199,7 @@ function respawnResources(room: Room, now: number, fireRadius: number): void {
 }
 
 //spawns the initial wood and stone pieces when a new room is created
-export function initializeRoomResources(room: Room, fireRadius: number = FIRE.radius): void {
+export function initializeRoomResources(room: Room, fireRadius: number = getFireRadius(room.fire.level)): void {
   let woodIndex = 0;
   while (woodIndex < RESOURCES.maxOnMap.wood) {
     spawnSingleResource(room, 'wood', fireRadius);
@@ -213,7 +214,7 @@ export function initializeRoomResources(room: Room, fireRadius: number = FIRE.ra
 }
 
 //runs once per room tick: handles automatic resource pickups and processes due respawns
-export function updateRoomResources(room: Room, now: number, fireRadius: number = FIRE.radius): void {
+export function updateRoomResources(room: Room, now: number, fireRadius: number = getFireRadius(room.fire.level)): void {
   collectResources(room, now);
   respawnResources(room, now, fireRadius);
 }

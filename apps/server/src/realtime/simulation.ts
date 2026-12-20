@@ -1,13 +1,14 @@
 import {
   FIRE,
   SNOW,
+  getFireRadius,
   isInSnow,
   movePlayer,
   type GameSnapshot,
   type PlayerInventory,
   type PlayerState,
-  type WorldResource,
 } from '@ft/shared';
+import type { Room } from './rooms/types.ts';
 
 const CAMPFIRE_X = FIRE.x;
 const CAMPFIRE_Y = FIRE.y;
@@ -95,7 +96,6 @@ function findClosestPlayerDistanceSq(candidate: SpawnPoint, playerList: RoomPlay
 export function pickSpawnPoint(existingPlayers: Map<number, RoomPlayer>): SpawnPoint {
   if (existingPlayers.size === 0) {
     const firstSpawn = SPAWN_POINTS[0];
-    //TODO fikir: aslında ateşin yanında doğsa yada hemen ateşe gidebilceği yakınlıkta
     return {
       x: firstSpawn.x,
       y: firstSpawn.y,
@@ -146,7 +146,7 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
 
 //homeostasis: inside the fire radius players warm up, outside they cool down (faster in the snow)
 //temperature is clamped to [minTemp, maxTemp]; reaching 0 marks the player as exhausted
-export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds: number): void {
+export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds: number, fireLevel: number = 1): void {
   const playerList = Array.from(players.values());
   let index = 0;
 
@@ -159,7 +159,7 @@ export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds
     }
 
     const distanceToFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y);
-    const insideFire = distanceToFire <= FIRE.radius;
+    const insideFire = distanceToFire <= getFireRadius(fireLevel);
     const coolPerSecond = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
     const rate = insideFire ? FIRE.heatPerSecond : -coolPerSecond;
 
@@ -188,10 +188,9 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
 
 //we are creating the game snapshot for a room. we are calling this with tick rate, so tick is not time based.
 export function buildGameSnapshot(
-  tick: number,
-  players: Map<number, RoomPlayer>,
-  resources: WorldResource[] = [],
+  room: Room
 ): GameSnapshot {
+  const players: Map<number, RoomPlayer> = room.players;
   const playerList = Array.from(players.values());
   const playerStates: PlayerState[] = [];
 
@@ -203,9 +202,10 @@ export function buildGameSnapshot(
   }
 
   return {
-    tick,
+    tick: room.tick,
     serverTime: Date.now(),
     players: playerStates,
-    resources,
+    resources: room.resources,
+    fire: room.fire
   };
 }

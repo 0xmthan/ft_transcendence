@@ -117,6 +117,7 @@ export class MainScene extends Phaser.Scene {
 
     this.resources.sync(snapshot.resources);
     this.players.sync(snapshot.players, this.selfId);
+    this.campfire.setLevel(snapshot.fire.level);
     this.followCamera.follow(this.players.get(this.selfId) ?? this.campfire.container);
   }
 

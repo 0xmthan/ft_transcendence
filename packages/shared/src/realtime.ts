@@ -56,11 +56,17 @@ export interface PlayerState {
   inventory: PlayerInventory;
 }
 
+export interface FireState {
+  woodPool: number;
+  level: number;
+}
+
 export interface GameSnapshot {
   tick: number;
   serverTime: number;
   players: PlayerState[];
   resources: WorldResource[];
+  fire: FireState;
 }
 
 export type RoomErrorCode = 'UNAUTHORIZED' | 'ROOM_NOT_FOUND' | 'ROOM_FULL' | 'INVALID_CODE' | 'ALREADY_IN_ROOM';

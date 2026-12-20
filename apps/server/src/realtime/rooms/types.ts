@@ -1,6 +1,7 @@
 import type { ResourceKind, RoomResult, WorldResource } from '@ft/shared';
 import type { ClientSocket, GameSocketServer } from '../auth.ts';
 import type { RoomPlayer } from '../simulation.ts';
+import type { FireState } from '@ft/shared';
 
 export interface PendingRespawn {
   kind: ResourceKind;
@@ -19,6 +20,7 @@ export interface Room {
   tick: number;
   lastTickAt: number;
   tickInterval: ReturnType<typeof setInterval> | null;
+  fire: FireState;
 }
 
 export interface RoomStore {

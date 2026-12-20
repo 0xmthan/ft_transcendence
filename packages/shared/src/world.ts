@@ -4,7 +4,7 @@ import { MAP } from './movement.ts';
 export const FIRE = {
   x: MAP.width / 2,
   y: MAP.height / 2,
-  // radius (px) inside which players warm up (the visual ring shows this area)
+  // radius (px) inside which players warm up for default
   radius: 250,
   // temperature change per second inside / outside the fire's radius
   heatPerSecond: 20,
@@ -13,7 +13,20 @@ export const FIRE = {
   maxTemp: 100,
   // movement multiplier applied when a player is exhausted (temp == 0); MVP has no death
   exhaustedSpeedMultiplier: 0.35,
+
+  //fire expantion things
+  expansionLevels: [3,5,8], //required wood for every level
+  expansionAmount: 100, //expanion raius to fire amount per level
+
+  //fire inventory interactions
+  woodPool: 0,
+  inventoryInteractionField: 70, //radius that needs to be approached for interaction
+  interactionStrokeDuration: 1000//hold the key duration (ms) for intraction to fire inventory
 } as const;
+
+export function getFireRadius(level: number): number {
+  return FIRE.radius + (level - 1) * FIRE.expansionAmount;
+}
 
 // everything farther than radius from the fire is snow; the border is fixed, it doesn't move when the fire grows
 export const SNOW = {
