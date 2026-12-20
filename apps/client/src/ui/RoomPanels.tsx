@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from 'react';
 import { REALTIME, roomCodeSchema } from '@ft/shared';
 import type { Room } from '../realtime/useRoom.ts';
 import Button from './Button.tsx';
+import Input from './Input.tsx';
 
 export function RoomMessage({ children }: { children: string | null }) {
   return (
@@ -38,25 +39,22 @@ export function JoinPanel({
 
   return (
     <form noValidate className="flex w-full max-w-xs flex-col gap-3" onSubmit={onSubmit}>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-caption tracking-wide text-snow/50">Game code</span>
-        <input
-          name="code"
-          autoFocus
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          value={code}
-          onChange={(event) => {
-            const typed = event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-            setCode(typed.slice(0, REALTIME.roomCodeLength));
-            setInvalid(null);
-            onChange();
-          }}
-          aria-invalid={error !== null}
-          className={`rounded-md border bg-night-950/70 px-4 py-3 text-title font-semibold tracking-code text-snow outline-none select-text ${error !== null ? 'border-ember-400/60 focus:border-ember-400' : 'border-snow/10 focus:border-snow/30'}`}
-        />
-      </label>
+      <Input
+        label="Game code"
+        name="code"
+        autoFocus
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        value={code}
+        onChange={(event) => {
+          const typed = event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+          setCode(typed.slice(0, REALTIME.roomCodeLength));
+          setInvalid(null);
+          onChange();
+        }}
+        className="text-2xl font-semibold tracking-code"
+      />
       <RoomMessage>{error}</RoomMessage>
       <Button type="submit" hint="Enter" disabled={disabled}>
         Join

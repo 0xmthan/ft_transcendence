@@ -5,6 +5,7 @@ import { useLogin, useSignup } from '../auth/useAuth.ts';
 import { LegalLinks } from '../legal/LegalModal.tsx';
 import type { LegalPage } from '../legal/useLegalPage.ts';
 import Button from './Button.tsx';
+import Input from './Input.tsx';
 
 type Mode = 'login' | 'signup';
 type Values = Record<'email' | 'username' | 'password' | 'passwordRepeat', string>;
@@ -68,7 +69,7 @@ export default function AuthPanel({
     name,
     value: values[name],
     error: errors.fields[name],
-    onChange: (value: string) => update(name, value),
+    onChange: (event: { target: { value: string } }) => update(name, event.target.value),
   });
 
   return (
@@ -82,16 +83,16 @@ export default function AuthPanel({
         </Button>
       </div>
 
-      <Field {...field('email')} type="email" label="Email" autoComplete="email" autoFocus />
-      {mode === 'signup' && <Field {...field('username')} type="text" label="Username" autoComplete="username" />}
-      <Field
+      <Input {...field('email')} type="email" label="Email" autoComplete="email" autoFocus />
+      {mode === 'signup' && <Input {...field('username')} type="text" label="Username" autoComplete="username" />}
+      <Input
         {...field('password')}
         type="password"
         label="Password"
         autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
       />
       {mode === 'signup' && (
-        <Field {...field('passwordRepeat')} type="password" label="Repeat password" autoComplete="new-password" />
+        <Input {...field('passwordRepeat')} type="password" label="Repeat password" autoComplete="new-password" />
       )}
 
       {errors.form && (
@@ -109,48 +110,5 @@ export default function AuthPanel({
         <LegalLinks onOpen={onOpenLegal} />
       </div>
     </form>
-  );
-}
-
-function Field({
-  name,
-  type,
-  label,
-  autoComplete,
-  autoFocus,
-  value,
-  error,
-  onChange,
-}: {
-  name: string;
-  type: string;
-  label: string;
-  autoComplete: string;
-  autoFocus?: boolean;
-  value: string;
-  error?: string;
-  onChange: (value: string) => void;
-}) {
-  const errorId = `${name}-error`;
-  return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-caption tracking-wide text-snow/50">{label}</span>
-      <input
-        name={name}
-        type={type}
-        autoComplete={autoComplete}
-        autoFocus={autoFocus}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        className={`rounded-md border bg-night-950/70 px-4 py-3 text-body text-snow outline-none select-text ${error ? 'border-ember-400/60 focus:border-ember-400' : 'border-snow/10 focus:border-snow/30'}`}
-      />
-      {error && (
-        <span id={errorId} className="text-caption text-ember-400">
-          {error}
-        </span>
-      )}
-    </label>
   );
 }
