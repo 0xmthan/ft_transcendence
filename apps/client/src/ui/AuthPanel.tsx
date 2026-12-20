@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { loginSchema, signupSchema } from '@ft/shared';
 import { toFormErrors, type FormErrors } from '../auth/apiErrors.ts';
 import { useLogin, useSignup } from '../auth/useAuth.ts';
@@ -6,12 +6,17 @@ import { LegalLinks } from '../legal/LegalModal.tsx';
 import type { LegalPage } from '../legal/useLegalPage.ts';
 import Button from './Button.tsx';
 import Input from './Input.tsx';
+import Tabs, { tabId } from './Tabs.tsx';
 
 type Mode = 'login' | 'signup';
 type Values = Record<'email' | 'username' | 'password' | 'passwordRepeat', string>;
 
 const EMPTY: Values = { email: '', username: '', password: '', passwordRepeat: '' };
 const NO_ERRORS: FormErrors = { fields: {} };
+const MODES: { id: Mode; label: string }[] = [
+  { id: 'login', label: 'Log in' },
+  { id: 'signup', label: 'Sign up' },
+];
 
 function issuesToFields(issues: { path: PropertyKey[]; message: string }[]): Record<string, string> {
   const fields: Record<string, string> = {};
@@ -35,6 +40,7 @@ export default function AuthPanel({
   const login = useLogin();
   const signup = useSignup();
   const pending = login.isPending || signup.isPending;
+  const panelId = useId();
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -73,42 +79,43 @@ export default function AuthPanel({
   });
 
   return (
-    <form noValidate className="flex w-full max-w-xs flex-col gap-3" onSubmit={onSubmit}>
-      <div className="mb-4 flex gap-6">
-        <Button variant="text" active={mode === 'login'} onClick={() => switchMode('login')}>
-          Log in
-        </Button>
-        <Button variant="text" active={mode === 'signup'} onClick={() => switchMode('signup')}>
-          Sign up
-        </Button>
-      </div>
+    <div className="flex w-full max-w-xs flex-col gap-7">
+      <Tabs label="Account" panelId={panelId} tabs={MODES} value={mode} onChange={switchMode} />
+      <form
+        noValidate
+        id={panelId}
+        role="tabpanel"
+        aria-labelledby={tabId(panelId, mode)}
+        className="flex flex-col gap-3"
+        onSubmit={onSubmit}
+      >
+        <Input {...field('email')} type="email" label="Email" autoComplete="email" autoFocus />
+        {mode === 'signup' && <Input {...field('username')} type="text" label="Username" autoComplete="username" />}
+        <Input
+          {...field('password')}
+          type="password"
+          label="Password"
+          autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+        />
+        {mode === 'signup' && (
+          <Input {...field('passwordRepeat')} type="password" label="Repeat password" autoComplete="new-password" />
+        )}
 
-      <Input {...field('email')} type="email" label="Email" autoComplete="email" autoFocus />
-      {mode === 'signup' && <Input {...field('username')} type="text" label="Username" autoComplete="username" />}
-      <Input
-        {...field('password')}
-        type="password"
-        label="Password"
-        autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-      />
-      {mode === 'signup' && (
-        <Input {...field('passwordRepeat')} type="password" label="Repeat password" autoComplete="new-password" />
-      )}
+        {errors.form && (
+          <p role="alert" className="text-body text-ember-400">
+            {errors.form}
+          </p>
+        )}
 
-      {errors.form && (
-        <p role="alert" className="text-body text-ember-400">
-          {errors.form}
-        </p>
-      )}
-
-      <div className="mt-3">
-        <Button type="submit" hint="Enter" disabled={pending}>
-          {mode === 'login' ? 'Log in' : 'Sign up'}
-        </Button>
-      </div>
-      <div className="mt-2">
-        <LegalLinks onOpen={onOpenLegal} />
-      </div>
-    </form>
+        <div className="mt-3">
+          <Button type="submit" hint="Enter" disabled={pending}>
+            {mode === 'login' ? 'Log in' : 'Sign up'}
+          </Button>
+        </div>
+        <div className="mt-2">
+          <LegalLinks onOpen={onOpenLegal} />
+        </div>
+      </form>
+    </div>
   );
 }
