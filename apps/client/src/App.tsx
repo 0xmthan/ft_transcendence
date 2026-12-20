@@ -6,7 +6,8 @@ import { useLegalPage } from './legal/useLegalPage.ts';
 import { useConnection } from './realtime/useConnection.ts';
 import { forgetRoom, useRoom } from './realtime/useRoom.ts';
 import AuthPanel from './ui/AuthPanel.tsx';
-import { MenuButton, MenuScreen, TextButton } from './ui/Menu.tsx';
+import Button from './ui/Button.tsx';
+import { MenuScreen } from './ui/Menu.tsx';
 import PingBadge from './ui/PingBadge.tsx';
 import RoomNotices from './ui/RoomNotices.tsx';
 import { JoinPanel, RoomMessage, RoomPanel } from './ui/RoomPanels.tsx';
@@ -90,18 +91,18 @@ export default function App() {
   const back = BACK[menu];
   const topLeft =
     back !== undefined ? (
-      <TextButton active={false} hint="Esc" onClick={() => openMenu(back)}>
+      <Button variant="text" active={false} hint="Esc" onClick={() => openMenu(back)}>
         ← Back
-      </TextButton>
+      </Button>
     ) : undefined;
 
   const topRight =
     menu === 'main' && username !== null ? (
       <>
         <span className="text-body text-snow/60">{username}</span>
-        <TextButton active={false} onClick={() => logout.mutate(undefined, { onSuccess: forgetRoom })}>
+        <Button variant="text" active={false} onClick={() => logout.mutate(undefined, { onSuccess: forgetRoom })}>
           Log out
-        </TextButton>
+        </Button>
       </>
     ) : undefined;
 
@@ -114,16 +115,16 @@ export default function App() {
             <>
               <h1 className="mb-8 font-display text-display font-semibold tracking-wide">[isim?]</h1>
               {!checking && username === null && (
-                <MenuButton onClick={() => openMenu('auth')} hint="Enter">
+                <Button onClick={() => openMenu('auth')} hint="Enter">
                   Log in
-                </MenuButton>
+                </Button>
               )}
               {username !== null && (
                 <>
-                  <MenuButton onClick={() => void openRoom(create)} disabled={roomDisabled}>
+                  <Button onClick={() => void openRoom(create)} disabled={roomDisabled}>
                     Create game
-                  </MenuButton>
-                  <MenuButton onClick={() => openMenu('join')}>Join game</MenuButton>
+                  </Button>
+                  <Button onClick={() => openMenu('join')}>Join game</Button>
                 </>
               )}
               <RoomMessage>{message}</RoomMessage>
@@ -143,11 +144,11 @@ export default function App() {
           )}
           {menu === 'pause' && (
             <>
-              <MenuButton onClick={() => setMenuOpen(false)} hint="Esc">
+              <Button onClick={() => setMenuOpen(false)} hint="Esc">
                 Resume
-              </MenuButton>
-              <MenuButton onClick={() => setMenu('room')}>Game room</MenuButton>
-              <MenuButton onClick={leaveRoom}>Leave game</MenuButton>
+              </Button>
+              <Button onClick={() => setMenu('room')}>Game room</Button>
+              <Button onClick={leaveRoom}>Leave game</Button>
             </>
           )}
         </MenuScreen>

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { Kbd } from './Menu.tsx';
+import Kbd from './Kbd.tsx';
 
 export default function Modal({
   title,

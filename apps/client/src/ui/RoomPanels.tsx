@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from 'react';
 import { REALTIME, roomCodeSchema } from '@ft/shared';
 import type { Room } from '../realtime/useRoom.ts';
-import { MenuButton, TextButton } from './Menu.tsx';
+import Button from './Button.tsx';
 
 export function RoomMessage({ children }: { children: string | null }) {
   return (
@@ -58,9 +58,9 @@ export function JoinPanel({
         />
       </label>
       <RoomMessage>{error}</RoomMessage>
-      <MenuButton type="submit" hint="Enter" disabled={disabled}>
+      <Button type="submit" hint="Enter" disabled={disabled}>
         Join
-      </MenuButton>
+      </Button>
     </form>
   );
 }
@@ -94,9 +94,9 @@ export function RoomPanel({
         <span data-testid="room-code" className="text-code font-semibold tracking-label select-text">
           {room.code}
         </span>
-        <TextButton active={false} onClick={() => void copy()}>
+        <Button variant="text" active={false} onClick={() => void copy()}>
           {copied ? 'Copied' : 'Copy'}
-        </TextButton>
+        </Button>
       </div>
       <p className="mt-5 flex max-w-xs justify-between text-caption tracking-wide text-snow/50">
         Players
@@ -115,10 +115,10 @@ export function RoomPanel({
         ))}
         {room.players.length === 1 && <li className="text-snow/60">Waiting for players…</li>}
       </ul>
-      <MenuButton onClick={onEnter} hint="Enter">
+      <Button onClick={onEnter} hint="Enter">
         Enter game
-      </MenuButton>
-      <MenuButton onClick={onLeave}>Leave</MenuButton>
+      </Button>
+      <Button onClick={onLeave}>Leave</Button>
     </>
   );
 }

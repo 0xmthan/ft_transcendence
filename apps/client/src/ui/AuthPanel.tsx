@@ -4,7 +4,7 @@ import { toFormErrors, type FormErrors } from '../auth/apiErrors.ts';
 import { useLogin, useSignup } from '../auth/useAuth.ts';
 import { LegalLinks } from '../legal/LegalModal.tsx';
 import type { LegalPage } from '../legal/useLegalPage.ts';
-import { MenuButton, TextButton } from './Menu.tsx';
+import Button from './Button.tsx';
 
 type Mode = 'login' | 'signup';
 type Values = Record<'email' | 'username' | 'password' | 'passwordRepeat', string>;
@@ -74,12 +74,12 @@ export default function AuthPanel({
   return (
     <form noValidate className="flex w-full max-w-xs flex-col gap-3" onSubmit={onSubmit}>
       <div className="mb-4 flex gap-6">
-        <TextButton active={mode === 'login'} onClick={() => switchMode('login')}>
+        <Button variant="text" active={mode === 'login'} onClick={() => switchMode('login')}>
           Log in
-        </TextButton>
-        <TextButton active={mode === 'signup'} onClick={() => switchMode('signup')}>
+        </Button>
+        <Button variant="text" active={mode === 'signup'} onClick={() => switchMode('signup')}>
           Sign up
-        </TextButton>
+        </Button>
       </div>
 
       <Field {...field('email')} type="email" label="Email" autoComplete="email" autoFocus />
@@ -101,9 +101,9 @@ export default function AuthPanel({
       )}
 
       <div className="mt-3">
-        <MenuButton type="submit" hint="Enter" disabled={pending}>
+        <Button type="submit" hint="Enter" disabled={pending}>
           {mode === 'login' ? 'Log in' : 'Sign up'}
-        </MenuButton>
+        </Button>
       </div>
       <div className="mt-2">
         <LegalLinks onOpen={onOpenLegal} />
