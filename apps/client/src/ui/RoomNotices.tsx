@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { RoomNotice } from '../realtime/roomNotices.ts';
+import ProgressBar from './ProgressBar.tsx';
+import Toast from './Toast.tsx';
 
 // who joined, dropped, came back or left.. shown over the game and the menus
 export default function RoomNotices({
@@ -12,7 +14,7 @@ export default function RoomNotices({
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 top-6 flex flex-col items-center gap-2 font-sans text-sm text-white select-none"
+      className="pointer-events-none fixed inset-x-0 top-6 flex flex-col items-center gap-2 font-sans select-none"
     >
       {notices.map((notice) => (
         <Notice key={notice.id} notice={notice} onDone={onDone} />
@@ -30,27 +32,30 @@ function Notice({ notice, onDone }: { notice: RoomNotice; onDone: (noticeId: num
   }, [id, showMs, onDone]);
 
   return (
-    <p className="flex gap-3 rounded-md border border-white/10 bg-black/80 px-4 py-2">
+    <Toast
+      icon={countdown === undefined ? 'users' : 'alert'}
+      footer={countdown !== undefined && <Countdown seconds={countdown} />}
+    >
       {text}
-      {countdown !== undefined && <Countdown seconds={countdown} />}
-    </p>
+    </Toast>
   );
 }
 
 function Countdown({ seconds }: { seconds: number }) {
-  const [left, setLeft] = useState(seconds);
+  const [left, setLeft] = useState(seconds * 1000);
 
   useEffect(() => {
     const endsAt = performance.now() + seconds * 1000;
     const timer = window.setInterval(() => {
-      setLeft(Math.max(0, Math.ceil((endsAt - performance.now()) / 1000)));
+      setLeft(Math.max(0, endsAt - performance.now()));
     }, 250);
     return () => window.clearInterval(timer);
   }, [seconds]);
 
   return (
-    <span className="text-white/50 tabular-nums" aria-hidden>
-      {left}s
-    </span>
+    <div className="flex items-center gap-3" aria-hidden>
+      <ProgressBar value={left / (seconds * 1000)} label="Time left to reconnect" tone="frost" />
+      <span className="text-caption text-snow/60 tabular-nums">{Math.ceil(left / 1000)}s</span>
+    </div>
   );
 }

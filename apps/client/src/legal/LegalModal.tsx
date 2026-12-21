@@ -6,21 +6,21 @@ export default function LegalModal({ page, onClose }: { page: LegalPage; onClose
   const doc = LEGAL_DOCUMENTS[page];
   return (
     <Modal title={doc.title} onClose={onClose}>
-      <div className="space-y-6 text-sm leading-relaxed text-white/75 select-text">
-        <div className="space-y-2 border-b border-white/10 pb-4">
-          <p className="text-xs tracking-wider text-white/40 uppercase">Last updated: {doc.updatedAt}</p>
+      <div className="space-y-6 text-body leading-relaxed text-snow/75 select-text">
+        <div className="space-y-2 border-b border-snow/10 pb-4">
+          <p className="text-caption tracking-wider text-snow/60 uppercase">Last updated: {doc.updatedAt}</p>
           <p>{doc.intro}</p>
         </div>
         {doc.sections.map((section) => (
           <section key={section.heading} className="space-y-2">
-            <h3 className="font-display text-sm font-semibold tracking-[0.15em] text-white uppercase">
+            <h3 className="font-display text-body font-semibold tracking-label text-snow uppercase">
               {section.heading}
             </h3>
             {section.paragraphs.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
             {section.items !== undefined && (
-              <ul className="list-disc space-y-1.5 pl-5 text-white/70">
+              <ul className="list-disc space-y-1.5 pl-5 text-snow/70">
                 {section.items.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -57,9 +57,9 @@ function LegalLink({
 }
 
 export function LegalFooter({ onOpen }: { onOpen: (page: LegalPage) => void }) {
-  const className = 'hover:text-white focus-visible:text-white focus-visible:outline-none';
+  const className = 'hover:text-snow focus-visible:text-snow focus-visible:underline focus-visible:outline-none';
   return (
-    <p className="flex gap-2 text-xs text-white/40">
+    <p className="flex gap-2 text-caption text-snow/60">
       <LegalLink page="privacy" onOpen={onOpen} className={className} />
       <span aria-hidden>·</span>
       <LegalLink page="terms" onOpen={onOpen} className={className} />
@@ -69,11 +69,15 @@ export function LegalFooter({ onOpen }: { onOpen: (page: LegalPage) => void }) {
 
 export function LegalLinks({ onOpen }: { onOpen: (page: LegalPage) => void }) {
   const link = (page: LegalPage) => (
-    <LegalLink page={page} onOpen={onOpen} className="text-white/70 underline underline-offset-2 hover:text-white" />
+    <LegalLink
+      page={page}
+      onOpen={onOpen}
+      className="text-snow/70 underline underline-offset-2 hover:text-snow focus-visible:outline-2 focus-visible:outline-frost-400"
+    />
   );
 
   return (
-    <p className="max-w-xs text-xs leading-relaxed text-white/40">
+    <p className="max-w-xs text-caption leading-relaxed text-snow/60">
       By continuing, you agree to our {link('terms')} and acknowledge our {link('privacy')}.
     </p>
   );

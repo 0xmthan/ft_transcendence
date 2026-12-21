@@ -1,16 +1,22 @@
-import { useState, type SubmitEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { loginSchema, signupSchema } from '@ft/shared';
 import { toFormErrors, type FormErrors } from '../auth/apiErrors.ts';
 import { useLogin, useSignup } from '../auth/useAuth.ts';
 import { LegalLinks } from '../legal/LegalModal.tsx';
 import type { LegalPage } from '../legal/useLegalPage.ts';
-import { MenuButton, TextButton } from './Menu.tsx';
+import Button from './Button.tsx';
+import Input from './Input.tsx';
+import Tabs, { tabId } from './Tabs.tsx';
 
 type Mode = 'login' | 'signup';
 type Values = Record<'email' | 'username' | 'password' | 'passwordRepeat', string>;
 
 const EMPTY: Values = { email: '', username: '', password: '', passwordRepeat: '' };
 const NO_ERRORS: FormErrors = { fields: {} };
+const MODES: { id: Mode; label: string }[] = [
+  { id: 'login', label: 'Log in' },
+  { id: 'signup', label: 'Sign up' },
+];
 
 function issuesToFields(issues: { path: PropertyKey[]; message: string }[]): Record<string, string> {
   const fields: Record<string, string> = {};
@@ -34,6 +40,7 @@ export default function AuthPanel({
   const login = useLogin();
   const signup = useSignup();
   const pending = login.isPending || signup.isPending;
+  const panelId = useId();
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -68,89 +75,47 @@ export default function AuthPanel({
     name,
     value: values[name],
     error: errors.fields[name],
-    onChange: (value: string) => update(name, value),
+    onChange: (event: { target: { value: string } }) => update(name, event.target.value),
   });
 
   return (
-    <form noValidate className="flex w-full max-w-xs flex-col gap-3" onSubmit={onSubmit}>
-      <div className="mb-4 flex gap-6">
-        <TextButton active={mode === 'login'} onClick={() => switchMode('login')}>
-          Log in
-        </TextButton>
-        <TextButton active={mode === 'signup'} onClick={() => switchMode('signup')}>
-          Sign up
-        </TextButton>
-      </div>
+    <div className="flex w-full max-w-xs flex-col gap-7">
+      <Tabs label="Account" panelId={panelId} tabs={MODES} value={mode} onChange={switchMode} />
+      <form
+        noValidate
+        id={panelId}
+        role="tabpanel"
+        aria-labelledby={tabId(panelId, mode)}
+        className="flex flex-col gap-3"
+        onSubmit={onSubmit}
+      >
+        <Input {...field('email')} type="email" label="Email" autoComplete="email" autoFocus />
+        {mode === 'signup' && <Input {...field('username')} type="text" label="Username" autoComplete="username" />}
+        <Input
+          {...field('password')}
+          type="password"
+          label="Password"
+          autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+        />
+        {mode === 'signup' && (
+          <Input {...field('passwordRepeat')} type="password" label="Repeat password" autoComplete="new-password" />
+        )}
 
-      <Field {...field('email')} type="email" label="Email" autoComplete="email" autoFocus />
-      {mode === 'signup' && <Field {...field('username')} type="text" label="Username" autoComplete="username" />}
-      <Field
-        {...field('password')}
-        type="password"
-        label="Password"
-        autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-      />
-      {mode === 'signup' && (
-        <Field {...field('passwordRepeat')} type="password" label="Repeat password" autoComplete="new-password" />
-      )}
+        {errors.form && (
+          <p role="alert" className="text-body text-ember-400">
+            {errors.form}
+          </p>
+        )}
 
-      {errors.form && (
-        <p role="alert" className="text-sm text-red-400">
-          {errors.form}
-        </p>
-      )}
-
-      <div className="mt-3">
-        <MenuButton type="submit" hint="Enter" disabled={pending}>
-          {mode === 'login' ? 'Log in' : 'Sign up'}
-        </MenuButton>
-      </div>
-      <div className="mt-2">
-        <LegalLinks onOpen={onOpenLegal} />
-      </div>
-    </form>
-  );
-}
-
-function Field({
-  name,
-  type,
-  label,
-  autoComplete,
-  autoFocus,
-  value,
-  error,
-  onChange,
-}: {
-  name: string;
-  type: string;
-  label: string;
-  autoComplete: string;
-  autoFocus?: boolean;
-  value: string;
-  error?: string;
-  onChange: (value: string) => void;
-}) {
-  const errorId = `${name}-error`;
-  return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-xs tracking-wide text-white/50">{label}</span>
-      <input
-        name={name}
-        type={type}
-        autoComplete={autoComplete}
-        autoFocus={autoFocus}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        className={`rounded-md border bg-black/70 px-4 py-3 text-sm text-white outline-none select-text ${error ? 'border-red-400/60 focus:border-red-400' : 'border-white/10 focus:border-white/30'}`}
-      />
-      {error && (
-        <span id={errorId} className="text-xs text-red-400">
-          {error}
-        </span>
-      )}
-    </label>
+        <div className="mt-3">
+          <Button type="submit" hint="Enter" disabled={pending}>
+            {mode === 'login' ? 'Log in' : 'Sign up'}
+          </Button>
+        </div>
+        <div className="mt-2">
+          <LegalLinks onOpen={onOpenLegal} />
+        </div>
+      </form>
+    </div>
   );
 }
