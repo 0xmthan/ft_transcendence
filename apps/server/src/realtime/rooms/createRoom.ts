@@ -1,10 +1,11 @@
 import { randomInt } from 'node:crypto';
-import { REALTIME, ROOM_CODE_ALPHABET, type RoomResult } from '@ft/shared';
+import { FIRE, PLAYER, REALTIME, ROOM_CODE_ALPHABET, type RoomResult } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { initializeRoomResources, updateRoomResources } from '../resources.ts';
 import { buildGameSnapshot, pickSpawnPoint, stepPlayers, updateTemperature, type RoomPlayer } from '../simulation.ts';
 import { createRoomPlayer, getRoomPlayerStates } from './lifecycle.ts';
 import type { Room, RoomStore } from './types.ts';
+import { checkCollision } from '../interaction.ts';
 
 const TICK_INTERVAL_MS = 1000 / REALTIME.tickRate;
 const MAX_DELTA_SECONDS = 0.1;
@@ -25,6 +26,7 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   stepPlayers(room.players, deltaSeconds);
   updateTemperature(room.players, deltaSeconds, room.fire.level);
   updateRoomResources(room, now);
+  checkCollision(room);
   room.tick = room.tick + 1;
 
   const snapshot = buildGameSnapshot(room);
@@ -99,7 +101,7 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
     tick: 0,
     lastTickAt: Date.now(),
     tickInterval: null,
-    fire: {level: 1, woodPool: 0},
+    fire: {level: 1, woodPool: 0, x: FIRE.x, y: FIRE.y, height: FIRE.size, width: FIRE.size},
   };
 
   initializeRoomResources(room);

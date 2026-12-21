@@ -1,5 +1,6 @@
 import * as zod from 'zod';
-import type { ResourceKind } from './world.ts';
+import type { ResourceKind , Box} from './world.ts';
+import { type PlayerInteractionState } from './interaction.ts';
 
 export const REALTIME = {
   // socket.io path behind nginx; the client connects with io({ path: REALTIME.path })
@@ -45,7 +46,7 @@ export interface PlayerInventory {
 }
 
 // players are identified by their account id, not socket.id.. so a reconnecting player gets their slot back
-export interface PlayerState {
+export interface PlayerState{
   userId: number;
   username: string;
   x: number;
@@ -54,9 +55,10 @@ export interface PlayerState {
   body_temp: number;
   exhausted: boolean;
   inventory: PlayerInventory;
+  interactionTarget: PlayerInteractionState | null;
 }
 
-export interface FireState {
+export interface FireState extends Box{
   woodPool: number;
   level: number;
 }

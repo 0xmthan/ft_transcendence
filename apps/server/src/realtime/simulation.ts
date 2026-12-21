@@ -4,7 +4,9 @@ import {
   getFireRadius,
   isInSnow,
   movePlayer,
+  type Box,
   type GameSnapshot,
+  type PlayerInteractionState,
   type PlayerInventory,
   type PlayerState,
 } from '@ft/shared';
@@ -48,12 +50,10 @@ export interface PlayerInputState {
   right: boolean;
 }
 
-export interface RoomPlayer {
+export interface RoomPlayer extends Box{
   userId: number;
   username: string;
   socketId: string | null;
-  x: number;
-  y: number;
   connected: boolean;
   input: PlayerInputState;
   lastInputSeq: number;
@@ -61,6 +61,8 @@ export interface RoomPlayer {
   body_temp: number;
   exhausted: boolean;
   inventory: PlayerInventory;
+  interactionTarget: PlayerInteractionState | null;
+  strokeAmountMs: number | null; //amount of time how much ms press the key. for using with Interactable.strokeDuration
 }
 
 //returns a neutral input state with no movement keys held (used on spawn, disconnect, and reconnect)
@@ -183,6 +185,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
       wood: player.inventory.wood,
       stone: player.inventory.stone,
     },
+    interactionTarget: null,
   };
 }
 

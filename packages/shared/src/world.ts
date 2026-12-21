@@ -1,9 +1,20 @@
 import { MAP } from './movement.ts';
 
+//TODO doc box. bir nesnenin en temel girişi
+export type Box = {
+  //x,y center of the object
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+
 // campfire sits at the center of the map; server owns the temperature simulation, client only draws it
 export const FIRE = {
   x: MAP.width / 2,
   y: MAP.height / 2,
+  size: 25, //default one size of square fire
   // radius (px) inside which players warm up for default
   radius: 250,
   // temperature change per second inside / outside the fire's radius
@@ -21,7 +32,7 @@ export const FIRE = {
   //fire inventory interactions
   woodPool: 0,
   inventoryInteractionField: 70, //radius that needs to be approached for interaction
-  interactionStrokeDuration: 1000//hold the key duration (ms) for intraction to fire inventory
+  interactionStrokeDuration: 1000//hold the key duration (ms) for intraction to fire inventory //TODO bunu kaldırman gerekebilir
 } as const;
 
 export function getFireRadius(level: number): number {

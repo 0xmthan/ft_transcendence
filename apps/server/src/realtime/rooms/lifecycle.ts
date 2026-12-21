@@ -1,4 +1,4 @@
-import type { PlayerState } from '@ft/shared';
+import { PLAYER, type PlayerState } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { createEmptyInput, createPlayerState, type RoomPlayer } from '../simulation.ts';
 import type { Room, RoomStore } from './types.ts';
@@ -29,6 +29,10 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
       wood: 0,
       stone: 0,
     },
+    width: PLAYER.width,
+    height: PLAYER.height,
+    interactionTarget: null,
+    strokeAmountMs: null,
   };
 }
 
