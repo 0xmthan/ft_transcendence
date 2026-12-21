@@ -1,4 +1,4 @@
-import { PLAYER, type PlayerState } from '@ft/shared';
+import { FIRE, PLAYER, type PlayerState } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { createEmptyInput, createPlayerState, type RoomPlayer } from '../simulation.ts';
 import type { Room, RoomStore } from './types.ts';
@@ -63,7 +63,7 @@ export function clearPlayerReconnectTimer(player: RoomPlayer): void {
 export function closeRoom(
   roomList: RoomStore,
   room: Room,
-  reason: 'timeout' | 'host_left',
+  reason: 'timeout' | 'host_left' | 'won',
   skipSocket: ClientSocket | null,
 ): void {
   if (roomList.roomCodeToRoom.get(room.code) !== room) {
@@ -117,4 +117,15 @@ export function disposeAllRooms(roomList: RoomStore): void {
 
   roomList.roomCodeToRoom.clear();
   roomList.userIdToRoomCode.clear();
+}
+
+export function checkWinState(roomList: RoomStore, room: Room): void {
+  const maxLevel = 1 + FIRE.expansionLevels.length;
+  if (room.fire.level < maxLevel) {
+    return;
+  }
+
+  const durationSeconds = Math.max(0, Math.round((Date.now() - room.startedAt) / 1000));
+  roomList.socketServer.to(room.code).emit('room:won', { durationSeconds });
+  closeRoom(roomList, room, 'won', null); // döngüyü durdurur, timer'ları ve map kayıtlarını temizler
 }

@@ -1,10 +1,10 @@
 import { randomInt } from 'node:crypto';
-import { FIRE, PLAYER, REALTIME, ROOM_CODE_ALPHABET, type RoomResult } from '@ft/shared';
+import { FIRE, PLAYER, REALTIME, ROOM_CODE_ALPHABET, type Interaction, type InteractionKey, type RoomResult } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { initializeRoomResources, updateRoomResources } from '../resources.ts';
 import { buildGameSnapshot, pickSpawnPoint, stepPlayers, updateTemperature, type RoomPlayer } from '../simulation.ts';
-import { createRoomPlayer, getRoomPlayerStates } from './lifecycle.ts';
-import type { Room, RoomStore } from './types.ts';
+import { checkWinState, createRoomPlayer, getRoomPlayerStates } from './lifecycle.ts';
+import type { Room, RoomInstance, RoomStore } from './types.ts';
 import { checkCollision, checkInteractions } from '../interaction.ts';
 
 const TICK_INTERVAL_MS = 1000 / REALTIME.tickRate;
@@ -28,6 +28,8 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   updateRoomResources(room, now);
   checkCollision(room, Array.from(room.instances));
   checkInteractions(room, (deltaSeconds * 1000));
+  checkWinState(roomList, room);
+  console.log('_tick_:', 'woodPool:', room.fire.woodPool, 'level:', room.fire.level);
   room.tick = room.tick + 1;
 
   const snapshot = buildGameSnapshot(room);
@@ -89,7 +91,8 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
   const spawn = pickSpawnPoint(players);
   const hostPlayer = createRoomPlayer(clientSocket, spawn.x, spawn.y);
 
-  //room.instances = //instances burada eklenir
+  const instances: Set<RoomInstance> = new Set()
+  instances.add(createCampfireInstance())
 
   players.set(userId, hostPlayer);
 
@@ -104,8 +107,9 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
     tick: 0,
     lastTickAt: Date.now(),
     tickInterval: null,
+    startedAt: Date.now(),
     fire: {level: 1, woodPool: 0, x: FIRE.x, y: FIRE.y, height: FIRE.size, width: FIRE.size},
-    instances: new Set()
+    instances: instances,
   };
 
   initializeRoomResources(room);
@@ -118,5 +122,60 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
     ok: true,
     code: roomCode,
     players: getRoomPlayerStates(room),
+  };
+}
+
+type InstanceInteractions<TContext = unknown, TPlayer = unknown> = Map<
+  InteractionKey,
+  Interaction<TContext, TPlayer>
+>;
+
+function calculateFireLevel(woodPool: number, expansionLevels: readonly number[]): number {
+  let level = 1;
+  let requiredWood = 0;
+
+  for (const stepCost of expansionLevels) {
+    requiredWood += stepCost;
+    if (woodPool >= requiredWood) {
+      level += 1;
+    } else {
+      break;
+    }
+  }
+
+  return level;
+}
+
+//TODO ateş ile ilgil şeyleri ayrı bir doysaya taşı . aşağısı
+function createCampfireInstance(): RoomInstance {
+
+  const interactions: InstanceInteractions<Room, RoomPlayer> = new Map();
+
+  interactions.set('e', {
+    id: 'campfire-feed-wood',
+    targetKind: 'campfire',
+    key: 'e',
+    strokeDuration: FIRE.interactionStrokeDuration,
+    condition: (_room, player) => {
+      console.log('[FIRE] user:', player.userId, 'woodPool:', _room.fire.woodPool, 'level:', _room.fire.level);
+      return player.inventory.wood > 0;
+    },
+run: (room, player) => {
+      const addedWood = player.inventory.wood;
+      room.fire.woodPool += addedWood;
+      player.inventory.wood = 0;
+      room.fire.level = calculateFireLevel(room.fire.woodPool, FIRE.expansionLevels);
+      console.log('[FIRE] user:', player.userId, 'added:', addedWood, 'woodPool:', room.fire.woodPool, 'level:', room.fire.level);
+    },
+  });
+
+  return {
+    x: FIRE.x,
+    y: FIRE.y,
+    width: FIRE.size * 1.5,
+    height: FIRE.size * 1.5,
+    id: 'fire',
+    kind: 'campfire',
+    interactions,
   };
 }

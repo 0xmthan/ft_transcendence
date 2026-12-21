@@ -22,6 +22,7 @@ export interface Room {
   tick: number;
   lastTickAt: number;
   tickInterval: ReturnType<typeof setInterval> | null;
+  startedAt: number;
   fire: FireState;
   instances: Set<RoomInstance>;
 }
