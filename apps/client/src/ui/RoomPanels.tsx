@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { REALTIME, roomCodeSchema } from '@ft/shared';
 import type { Room } from '../realtime/useRoom.ts';
 import Avatar from './Avatar.tsx';
@@ -80,6 +80,13 @@ export function RoomPanel({
   onLeave: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+
+  // "Copied" goes back to "Copy" after a moment so the code can be copied again
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   const copy = async () => {
     try {
