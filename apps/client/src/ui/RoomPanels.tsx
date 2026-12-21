@@ -6,6 +6,7 @@ import Badge from './Badge.tsx';
 import Button from './Button.tsx';
 import Card from './Card.tsx';
 import Input from './Input.tsx';
+import Tooltip from './Tooltip.tsx';
 
 export function RoomMessage({ children }: { children: string | null }) {
   return (
@@ -91,14 +92,24 @@ export function RoomPanel({
 
   return (
     <>
-      <p className="text-caption tracking-wide text-snow/50">Game code</p>
+      <p className="text-caption tracking-wide text-snow/60">Game code</p>
       <div className="flex items-center gap-6">
         <span data-testid="room-code" className="text-code font-semibold tracking-label select-text">
           {room.code}
         </span>
-        <Button variant="text" active={false} onClick={() => void copy()}>
-          {copied ? 'Copied' : 'Copy'}
-        </Button>
+        <Tooltip text="Send this code to your friends so they can join">
+          {(describedBy) => (
+            <Button
+              variant="text"
+              active={false}
+              icon={copied ? 'check' : 'copy'}
+              describedBy={describedBy}
+              onClick={() => void copy()}
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </Button>
+          )}
+        </Tooltip>
       </div>
       <Card className="mt-5 mb-5 flex max-w-xs flex-col gap-3 p-4">
         <p className="flex justify-between text-caption tracking-wide text-snow/60">
