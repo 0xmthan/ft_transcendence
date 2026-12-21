@@ -52,7 +52,7 @@ export class Campfire {
     this.currentLevel = level;
 
     const nextSize = getCampfireBodySize(level);
-    this.body.setSize(nextSize, nextSize);
+    this.body.setSize(nextSize, nextSize); //TODO TEST ateş büyüyor mu? büyük ihtimal pixelleşme sorunları olur maam gözardı edeceğiz
 
     this.glow.destroy();
     setGlow(this.scene, getFireRadius(level));

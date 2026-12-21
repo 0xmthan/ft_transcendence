@@ -55,10 +55,10 @@ export class Player {
     this.nameTag.setAlpha(alpha);
   }
 
-  setTemprature(is_exahusted: boolean) {
+  setTemperature(is_exhausted: boolean) {
     const thisColor = Phaser.Display.Color.ValueToColor(this.baseColor);
     const iceBlue = Phaser.Display.Color.ValueToColor(color(FROZEN_COLOR));
-    if (!is_exahusted) {
+    if (!is_exhausted) {
       this.body.setFillStyle(this.baseColor);
       this.nameTag.setColor('#ffffff');
       return;

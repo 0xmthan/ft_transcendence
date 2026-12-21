@@ -28,7 +28,7 @@ export class Players {
       }
       player.setConnected(state.connected);
       if (state.connected) {
-        player.setTemprature(state.exhausted);
+        player.setTemperature(state.exhausted);
       }
     }
 
