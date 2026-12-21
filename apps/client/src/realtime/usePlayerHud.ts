@@ -8,6 +8,7 @@ export interface PlayerHudState {
   inventory: PlayerInventory;
 }
 
+//TODO DOC
 //subscribes to the 30hz state event and pulls only our own player's HUD fields (temperature and inventory)
 //keeps React state isolated to the local user so the HUD updates live when server updates temp or picks up a piece
 //cleans up the socket listener on unmount or userId change so no stale callbacks leak

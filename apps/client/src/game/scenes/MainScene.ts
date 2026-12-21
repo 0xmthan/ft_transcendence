@@ -4,6 +4,7 @@ import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { createGround } from '../world/Ground.ts';
 import { Campfire } from '../entities/Campfire.ts';
+import { FireInteractionHud } from '../entities/FireInteractionHud.ts';
 import { Players } from '../entities/Players.ts';
 import { Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
@@ -24,6 +25,7 @@ const STALLED_MS = 1000;
 // builds the world and wires the parts together
 export class MainScene extends Phaser.Scene {
   private campfire!: Campfire;
+  private fireInteraction!: FireInteractionHud;
   private resources!: Resources;
   private players!: Players;
   private moveInput!: MoveInput;
@@ -43,6 +45,7 @@ export class MainScene extends Phaser.Scene {
   create() {
     createGround(this);
     this.campfire = new Campfire(this, MAP.width / 2, MAP.height / 2);
+    this.fireInteraction = new FireInteractionHud(this, FIRE.x, FIRE.y);
     this.resources = new Resources(this);
     this.players = new Players(this);
 
@@ -118,12 +121,20 @@ export class MainScene extends Phaser.Scene {
     this.resources.sync(snapshot.resources);
     this.players.sync(snapshot.players, this.selfId);
     this.campfire.setLevel(snapshot.fire.level); //TODO Campfire görsel büyümesinin getFireRadius ve BASE_BODY_SIZE / BODY_SIZE_PER_LEVEL ile eşleştiğini tarayıcıda kontrol etmelisin.
+    const nearFire = self !== undefined && self.interactionTarget?.kind === 'campfire';
+    this.fireInteraction.set({
+      visible: nearFire,
+      woodPool: snapshot.fire.woodPool,
+      inventoryWood: self?.inventory.wood ?? 0,
+      progress: self?.interactionTarget?.progress ?? 0,
+    });
     this.followCamera.follow(this.players.get(this.selfId) ?? this.campfire.container);
   }
 
   private setSelfId(selfId: number | null) {
     this.selfId = selfId;
     if (selfId !== null) return;
+    this.fireInteraction.set({ visible: false, woodPool: 0, inventoryWood: 0, progress: 0 });
     this.resources.clear();
     this.players.clear();
     this.prediction.reset();

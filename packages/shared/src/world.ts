@@ -33,7 +33,7 @@ export const FIRE = {
   exhaustedSpeedMultiplier: 0.35,
 
   //fire expantion things
-  expansionLevels: [3], //required wood for every level
+  expansionLevels: [1, 1, 2], //required wood for every level
   expansionAmount: 100, //expanion raius to fire amount per level
 
   //fire inventory interactions
@@ -42,6 +42,32 @@ export const FIRE = {
 
 export function getFireRadius(level: number): number {
   return FIRE.radius + (level - 1) * FIRE.expansionAmount;
+}
+
+export interface FireProgress {
+  level: number;
+  woodInPool: number;
+  requiredWood: number;
+}
+
+// current level and progress toward the next one: woodInPool is the leftover for the next level (e.g. 2 / 5)
+export function getFireProgress(woodPool: number, expansionLevels: readonly number[] = FIRE.expansionLevels): FireProgress {
+  let level = 1;
+  let spent = 0;
+
+  for (const stepCost of expansionLevels) {
+    if (woodPool < spent + stepCost) {
+      break;
+    }
+    spent += stepCost;
+    level += 1;
+  }
+
+  return {
+    level,
+    woodInPool: Math.max(woodPool - spent, 0),
+    requiredWood: expansionLevels[level - 1] ?? 0,
+  };
 }
 
 // everything farther than radius from the fire is snow; the border is fixed, it doesn't move when the fire grows
