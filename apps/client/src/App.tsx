@@ -6,12 +6,14 @@ import { useLegalPage } from './legal/useLegalPage.ts';
 import { useConnection } from './realtime/useConnection.ts';
 import { forgetRoom, useRoom } from './realtime/useRoom.ts';
 import AuthPanel from './ui/AuthPanel.tsx';
+import Avatar from './ui/Avatar.tsx';
 import Button from './ui/Button.tsx';
+import Icon from './ui/Icon.tsx';
 import { MenuScreen } from './ui/Menu.tsx';
 import PingBadge from './ui/PingBadge.tsx';
+import { PlayerHud } from './ui/PlayerHud.tsx';
 import RoomNotices from './ui/RoomNotices.tsx';
 import { JoinPanel, RoomMessage, RoomPanel } from './ui/RoomPanels.tsx';
-import { PlayerHud } from './ui/PlayerHud.tsx';
 
 type MenuKind = 'main' | 'auth' | 'join' | 'room' | 'pause';
 
@@ -91,16 +93,24 @@ export default function App() {
   const back = BACK[menu];
   const topLeft =
     back !== undefined ? (
-      <Button variant="text" active={false} hint="Esc" onClick={() => openMenu(back)}>
-        ← Back
+      <Button variant="text" active={false} icon="arrowLeft" hint="Esc" onClick={() => openMenu(back)}>
+        Back
       </Button>
     ) : undefined;
 
   const topRight =
     menu === 'main' && username !== null ? (
       <>
-        <span className="text-body text-snow/60">{username}</span>
-        <Button variant="text" active={false} onClick={() => logout.mutate(undefined, { onSuccess: forgetRoom })}>
+        <span className="flex items-center gap-2 text-body text-snow/60">
+          <Avatar name={username} tone="self" />
+          {username}
+        </span>
+        <Button
+          variant="text"
+          active={false}
+          icon="logOut"
+          onClick={() => logout.mutate(undefined, { onSuccess: forgetRoom })}
+        >
           Log out
         </Button>
       </>
@@ -113,7 +123,10 @@ export default function App() {
         <MenuScreen open={menuOpen} topLeft={topLeft} topRight={topRight} footer={<LegalFooter onOpen={legal.open} />}>
           {menu === 'main' && (
             <>
-              <h1 className="mb-8 font-display text-display font-semibold tracking-wide">[isim?]</h1>
+              <h1 className="mb-8 flex items-center gap-4 font-display text-display font-semibold tracking-wide">
+                <Icon name="flame" className="size-10 text-fire-500" />
+                [isim?]
+              </h1>
               {!checking && username === null && (
                 <Button onClick={() => openMenu('auth')} hint="Enter">
                   Log in

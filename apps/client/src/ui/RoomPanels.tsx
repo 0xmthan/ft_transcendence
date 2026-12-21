@@ -1,6 +1,8 @@
 import { useState, type SubmitEvent } from 'react';
 import { REALTIME, roomCodeSchema } from '@ft/shared';
 import type { Room } from '../realtime/useRoom.ts';
+import Avatar from './Avatar.tsx';
+import Badge from './Badge.tsx';
 import Button from './Button.tsx';
 import Card from './Card.tsx';
 import Input from './Input.tsx';
@@ -106,14 +108,21 @@ export function RoomPanel({
           </span>
         </p>
         <ul className="flex flex-col gap-2 text-body">
-          {room.players.map((player) => (
-            <li key={player.userId} className="flex justify-between gap-4">
-              <span className={player.connected ? '' : 'text-snow/60'}>{player.username}</span>
-              <span className="text-snow/60">
-                {player.userId === userId ? 'you' : player.connected ? '' : 'disconnected'}
-              </span>
-            </li>
-          ))}
+          {room.players.map((player) => {
+            const self = player.userId === userId;
+            return (
+              <li key={player.userId} className="flex items-center gap-3">
+                <Avatar name={player.username} tone={!player.connected ? 'away' : self ? 'self' : 'other'} />
+                <span className={`flex-1 ${player.connected ? '' : 'text-snow/60'}`}>{player.username}</span>
+                {self && <Badge tone="frost">you</Badge>}
+                {!player.connected && (
+                  <Badge tone="warning" dot>
+                    disconnected
+                  </Badge>
+                )}
+              </li>
+            );
+          })}
           {room.players.length === 1 && <li className="text-snow/60">Waiting for players…</li>}
         </ul>
       </Card>
