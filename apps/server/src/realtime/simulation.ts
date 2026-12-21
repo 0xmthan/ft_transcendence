@@ -6,6 +6,8 @@ import {
   type GameSnapshot,
   type PlayerInventory,
   type PlayerState,
+  type RoomMode,
+  type RoomPhase,
   type WorldResource,
 } from '@ft/shared';
 
@@ -13,6 +15,7 @@ const CAMPFIRE_X = FIRE.x;
 const CAMPFIRE_Y = FIRE.y;
 const SPAWN_RADIUS = 120;
 const SPAWN_SLOT_COUNT = 8;
+export const INITIAL_BODY_TEMP = FIRE.maxTemp;
 
 //generates symmetric spawn points around the campfire on a circle of the given radius
 function createSpawnRing(slotCount: number, radius: number): SpawnPoint[] {
@@ -60,6 +63,15 @@ export interface RoomPlayer {
   body_temp: number;
   exhausted: boolean;
   inventory: PlayerInventory;
+}
+
+export interface SnapshotRoomContext {
+  tick: number;
+  mode: RoomMode;
+  phase: RoomPhase;
+  hostUserId: number;
+  players: Map<number, RoomPlayer>;
+  resources: WorldResource[];
 }
 
 //returns a neutral input state with no movement keys held (used on spawn, disconnect, and reconnect)
@@ -121,6 +133,35 @@ export function pickSpawnPoint(existingPlayers: Map<number, RoomPlayer>): SpawnP
     x: bestPoint.x,
     y: bestPoint.y,
   };
+}
+
+//places every player at equal distance around the campfire and resets match values
+export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
+  const playerList = Array.from(players.values());
+  const playerCount = playerList.length;
+  if (playerCount === 0) {
+    return;
+  }
+
+  const ringPoints = createSpawnRing(playerCount, SPAWN_RADIUS);
+  let index = 0;
+
+  while (index < playerCount) {
+    const player = playerList[index];
+    const spawn = ringPoints[index];
+
+    player.x = spawn.x;
+    player.y = spawn.y;
+    player.body_temp = INITIAL_BODY_TEMP;
+    player.exhausted = false;
+    player.inventory = {
+      wood: 0,
+      stone: 0,
+    };
+    player.input = createEmptyInput();
+    player.lastInputSeq = -1;
+    index = index + 1;
+  }
 }
 
 //advances every connected player's position for one tick based on their held keys and deltaSeconds
@@ -187,12 +228,8 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
 }
 
 //we are creating the game snapshot for a room. we are calling this with tick rate, so tick is not time based.
-export function buildGameSnapshot(
-  tick: number,
-  players: Map<number, RoomPlayer>,
-  resources: WorldResource[] = [],
-): GameSnapshot {
-  const playerList = Array.from(players.values());
+export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
+  const playerList = Array.from(room.players.values());
   const playerStates: PlayerState[] = [];
 
   let index = 0;
@@ -203,9 +240,12 @@ export function buildGameSnapshot(
   }
 
   return {
-    tick,
+    tick: room.tick,
     serverTime: Date.now(),
+    mode: room.mode,
+    phase: room.phase,
+    hostUserId: room.hostUserId,
     players: playerStates,
-    resources,
+    resources: room.resources,
   };
 }

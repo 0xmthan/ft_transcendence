@@ -1,7 +1,7 @@
 import { REALTIME } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { buildGameSnapshot, createEmptyInput, type RoomPlayer } from '../simulation.ts';
-import { clearPlayerReconnectTimer, closeRoom } from './lifecycle.ts';
+import { broadcastRoomUpdate, clearPlayerReconnectTimer, closeRoom, reassignHostIfNeeded } from './lifecycle.ts';
 import type { Room, RoomStore } from './types.ts';
 
 interface PlayerRoomEntry {
@@ -20,7 +20,7 @@ export function isPlayerDisconnected(roomList: RoomStore, userId: number): boole
 }
 
 //runs when the 30s reconnect grace timer expires for a disconnected player:
-//if host timed out -> close whole room; if guest timed out -> free their slot (and close if room is now empty)
+//removes their slot, closes the room if empty, or transfers host if the host timed out
 function handleReconnectTimeout(roomList: RoomStore, room: Room, player: RoomPlayer): void {
   if (roomList.roomCodeToRoom.get(room.code) !== room) {
     return;
@@ -30,18 +30,16 @@ function handleReconnectTimeout(roomList: RoomStore, room: Room, player: RoomPla
   }
 
   player.reconnectTimer = null;
-
-  if (player.userId === room.hostUserId) {
-    closeRoom(roomList, room, 'timeout', null);
-    return;
-  }
-
   room.players.delete(player.userId);
   roomList.userIdToRoomCode.delete(player.userId);
 
   if (room.players.size === 0) {
     closeRoom(roomList, room, 'timeout', null);
+    return;
   }
+
+  reassignHostIfNeeded(roomList, room, player.userId);
+  broadcastRoomUpdate(roomList, room);
 }
 
 //called when a client socket drops (F5, tab closed, network loss) - NOT manual room:leave
@@ -67,6 +65,7 @@ export function handleDisconnect(roomList: RoomStore, clientSocket: ClientSocket
     userId,
     reconnectDeadline,
   });
+  broadcastRoomUpdate(roomList, room);
 
   player.reconnectTimer = setTimeout(() => {
     handleReconnectTimeout(roomList, room, player);
@@ -75,8 +74,8 @@ export function handleDisconnect(roomList: RoomStore, clientSocket: ClientSocket
 
 //binds a reconnecting client's new socket to their preserved player slot (keeping x, y position)
 //cancels the 30s timeout, resets lastInputSeq to -1 so fresh client inputs starting at seq 0 are accepted
-//notifies other players with player:rejoined and sends the latest snapshot straight to the rejoining client
-export function reattachPlayer(room: Room, player: RoomPlayer, clientSocket: ClientSocket): void {
+//notifies other players with player:rejoined and sends room:updated (plus state if playing)
+export function reattachPlayer(roomList: RoomStore, room: Room, player: RoomPlayer, clientSocket: ClientSocket): void {
   clearPlayerReconnectTimer(player);
   player.connected = true;
   player.socketId = clientSocket.id;
@@ -85,7 +84,11 @@ export function reattachPlayer(room: Room, player: RoomPlayer, clientSocket: Cli
 
   void clientSocket.join(room.code);
   clientSocket.to(room.code).emit('player:rejoined', { userId: player.userId });
-  clientSocket.emit('state', buildGameSnapshot(room.tick, room.players, room.resources));
+  broadcastRoomUpdate(roomList, room);
+
+  if (room.phase === 'playing') {
+    clientSocket.emit('state', buildGameSnapshot(room));
+  }
 }
 
 //helper that resolves userId -> roomCode -> room -> player and cleans up stale map entries
@@ -118,6 +121,6 @@ export function reconnectPlayer(roomList: RoomStore, clientSocket: ClientSocket)
   }
 
   if (entry.player.connected === false) {
-    reattachPlayer(entry.room, entry.player, clientSocket);
+    reattachPlayer(roomList, entry.room, entry.player, clientSocket);
   }
 }

@@ -1,4 +1,4 @@
-import type { ResourceKind, RoomResult, WorldResource } from '@ft/shared';
+import type { ResourceKind, RoomMode, RoomPhase, RoomResult, WorldResource } from '@ft/shared';
 import type { ClientSocket, GameSocketServer } from '../auth.ts';
 import type { RoomPlayer } from '../simulation.ts';
 
@@ -10,7 +10,10 @@ export interface PendingRespawn {
 //typedefs
 export interface Room {
   code: string;
+  mode: RoomMode;
+  phase: RoomPhase;
   hostUserId: number;
+  minPlayers: number;
   maxPlayers: number;
   players: Map<number, RoomPlayer>;
   resources: WorldResource[];
@@ -30,10 +33,13 @@ export interface RoomStore {
 export interface RoomManager {
   isPlayerDisconnected: (userId: number) => boolean;
   reconnectPlayer: (clientSocket: ClientSocket) => void;
-  createRoom: (clientSocket: ClientSocket) => RoomResult;
+  createRoom: (clientSocket: ClientSocket, rawMode: unknown) => RoomResult;
   joinRoom: (clientSocket: ClientSocket, rawCode: unknown) => RoomResult;
   leaveRoom: (clientSocket: ClientSocket) => void;
   removeUserFromRoom: (userId: number) => void;
+  startMatch: (clientSocket: ClientSocket) => RoomResult;
+  endMatch: (roomCode: string) => boolean;
+  playAgain: (clientSocket: ClientSocket) => RoomResult;
   handleInput: (clientSocket: ClientSocket, rawInput: unknown) => void;
   handleDisconnect: (clientSocket: ClientSocket) => void;
   dispose: () => void;

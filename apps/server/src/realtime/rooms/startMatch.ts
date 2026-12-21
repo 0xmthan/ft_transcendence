@@ -1,0 +1,64 @@
+import type { RoomResult } from '@ft/shared';
+import type { ClientSocket } from '../auth.ts';
+import { initializeRoomResources } from '../resources.ts';
+import { buildGameSnapshot, resetPlayersForMatch } from '../simulation.ts';
+import {
+  broadcastRoomUpdate,
+  buildRoomState,
+  clearRoomResources,
+  findActivePlayerRoom,
+  startRoomLoop,
+} from './lifecycle.ts';
+import type { Room, RoomStore } from './types.ts';
+
+//counts players in the room with an active socket connection
+function countConnectedPlayers(room: Room): number {
+  const playerList = Array.from(room.players.values());
+  let connectedCount = 0;
+  let index = 0;
+
+  while (index < playerList.length) {
+    if (playerList[index].connected === true) {
+      connectedCount = connectedCount + 1;
+    }
+    index = index + 1;
+  }
+
+  return connectedCount;
+}
+
+//called by room:start when the host moves the room from waiting into playing phase
+export function startMatch(roomList: RoomStore, clientSocket: ClientSocket): RoomResult {
+  const room = findActivePlayerRoom(roomList, clientSocket);
+  if (room === null) {
+    return { ok: false, error: 'NOT_IN_ROOM' };
+  }
+
+  if (room.hostUserId !== clientSocket.data.userId) {
+    return { ok: false, error: 'NOT_HOST' };
+  }
+
+  if (room.phase !== 'waiting') {
+    return { ok: false, error: 'INVALID_ROOM_PHASE' };
+  }
+
+  if (countConnectedPlayers(room) < room.minPlayers) {
+    return { ok: false, error: 'NOT_ENOUGH_PLAYERS' };
+  }
+
+  room.phase = 'playing';
+  room.tick = 0;
+  resetPlayersForMatch(room.players);
+  clearRoomResources(room);
+  initializeRoomResources(room);
+  startRoomLoop(roomList, room);
+  broadcastRoomUpdate(roomList, room);
+
+  const initialSnapshot = buildGameSnapshot(room);
+  roomList.socketServer.to(room.code).emit('state', initialSnapshot);
+
+  return {
+    ok: true,
+    ...buildRoomState(room),
+  };
+}
