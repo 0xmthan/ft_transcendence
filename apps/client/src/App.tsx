@@ -125,7 +125,7 @@ export default function App() {
             <>
               <h1 className="mb-8 flex items-center gap-4 font-display text-display font-semibold tracking-wide">
                 <Icon name="flame" className="size-10 text-fire-500" />
-                [isim?]
+                Will Freeze Together
               </h1>
               {!checking && username === null && (
                 <Button onClick={() => openMenu('auth')} hint="Enter">
