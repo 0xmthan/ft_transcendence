@@ -1,3 +1,4 @@
+import type { InstanceInteractions, Interaction, InteractionKey } from './interaction.ts';
 import { MAP } from './movement.ts';
 
 //TODO doc box. bir nesnenin en temel girişi
@@ -9,12 +10,19 @@ export type Box = {
   height: number;
 };
 
+//TODO instance. etkileşime geçilebilir id'si olan bir nesnedir.
+//TODO Insatnce ismi WorldInstance ile değişti
+export type WorldInstance<TContext = unknown, TPlayer = unknown> = Box & {
+  id: string;
+  kind: string;
+  interactions: InstanceInteractions<TContext, TPlayer>;
+};
 
 // campfire sits at the center of the map; server owns the temperature simulation, client only draws it
 export const FIRE = {
   x: MAP.width / 2,
   y: MAP.height / 2,
-  size: 25, //default one size of square fire
+  size: 25, //default, one size of square fire
   // radius (px) inside which players warm up for default
   radius: 250,
   // temperature change per second inside / outside the fire's radius
