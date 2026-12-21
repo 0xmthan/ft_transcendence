@@ -32,7 +32,8 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     width: PLAYER.width,
     height: PLAYER.height,
     interactionTarget: null,
-    strokeAmountMs: null,
+    activeInteractionKey: null,
+    strokeAmountMs: 0,
   };
 }
 

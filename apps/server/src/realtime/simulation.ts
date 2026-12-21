@@ -6,11 +6,14 @@ import {
   movePlayer,
   type Box,
   type GameSnapshot,
+  type InteractionKey,
   type PlayerInteractionState,
   type PlayerInventory,
   type PlayerState,
 } from '@ft/shared';
 import type { Room } from './rooms/types.ts';
+
+import { type WorldInstance } from '@ft/shared';
 
 const CAMPFIRE_X = FIRE.x;
 const CAMPFIRE_Y = FIRE.y;
@@ -48,9 +51,10 @@ export interface PlayerInputState {
   down: boolean;
   left: boolean;
   right: boolean;
+  e: boolean;
 }
 
-export interface RoomPlayer extends Box{
+export interface RoomPlayer extends Box {
   userId: number;
   username: string;
   socketId: string | null;
@@ -61,8 +65,36 @@ export interface RoomPlayer extends Box{
   body_temp: number;
   exhausted: boolean;
   inventory: PlayerInventory;
-  interactionTarget: PlayerInteractionState | null;
-  strokeAmountMs: number | null; //amount of time how much ms press the key. for using with Interactable.strokeDuration
+  interactionTarget: WorldInstance<Room, RoomPlayer> | null;
+  activeInteractionKey: InteractionKey | null;
+  strokeAmountMs: number; // amount of time (ms) key is held for Interactable.strokeDuration
+}
+
+function toPlayerInteractionState(player: RoomPlayer): PlayerInteractionState | null {
+  const target = player.interactionTarget;
+  if (target === null) {
+    return null;
+  }
+
+  const key = player.activeInteractionKey;
+  const interaction = key !== null ? target.interactions.get(key) : undefined;
+  if (interaction === undefined) {
+    return {
+      targetId: target.id,
+      kind: target.kind,
+      progress: 0,
+    };
+  }
+
+  const duration = interaction.strokeDuration;
+  const rawProgress = duration > 0 ? player.strokeAmountMs / duration : 1;
+  const progress = Math.min(Math.max(rawProgress, 0), 1);
+
+  return {
+    targetId: target.id,
+    kind: target.kind,
+    progress,
+  };
 }
 
 //returns a neutral input state with no movement keys held (used on spawn, disconnect, and reconnect)
@@ -72,6 +104,7 @@ export function createEmptyInput(): PlayerInputState {
     down: false,
     left: false,
     right: false,
+    e: false,
   };
 }
 
@@ -170,8 +203,8 @@ export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds
   }
 }
 
-//we are rounding the coordinates to 2 decimal places because sending full floats 30 times a second bloats
-//JSON snapshots while keeping full precision in physics prevents rounding drift
+// we are rounding the coordinates to 2 decimal places because sending full floats 30 times a second bloats
+// JSON snapshots while keeping full precision in physics prevents rounding drift
 export function createPlayerState(player: RoomPlayer): PlayerState {
   return {
     userId: player.userId,
@@ -185,7 +218,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
       wood: player.inventory.wood,
       stone: player.inventory.stone,
     },
-    interactionTarget: null,
+    interactionTarget: toPlayerInteractionState(player),
   };
 }
 

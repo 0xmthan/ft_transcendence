@@ -5,7 +5,7 @@ import { initializeRoomResources, updateRoomResources } from '../resources.ts';
 import { buildGameSnapshot, pickSpawnPoint, stepPlayers, updateTemperature, type RoomPlayer } from '../simulation.ts';
 import { createRoomPlayer, getRoomPlayerStates } from './lifecycle.ts';
 import type { Room, RoomStore } from './types.ts';
-import { checkCollision } from '../interaction.ts';
+import { checkCollision, checkInteractions } from '../interaction.ts';
 
 const TICK_INTERVAL_MS = 1000 / REALTIME.tickRate;
 const MAX_DELTA_SECONDS = 0.1;
@@ -26,7 +26,8 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   stepPlayers(room.players, deltaSeconds);
   updateTemperature(room.players, deltaSeconds, room.fire.level);
   updateRoomResources(room, now);
-  checkCollision(room);
+  checkCollision(room, Array.from(room.instances));
+  checkInteractions(room, (deltaSeconds * 1000));
   room.tick = room.tick + 1;
 
   const snapshot = buildGameSnapshot(room);
@@ -88,6 +89,8 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
   const spawn = pickSpawnPoint(players);
   const hostPlayer = createRoomPlayer(clientSocket, spawn.x, spawn.y);
 
+  //room.instances = //instances burada eklenir
+
   players.set(userId, hostPlayer);
 
   const room: Room = {
@@ -102,6 +105,7 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
     lastTickAt: Date.now(),
     tickInterval: null,
     fire: {level: 1, woodPool: 0, x: FIRE.x, y: FIRE.y, height: FIRE.size, width: FIRE.size},
+    instances: new Set()
   };
 
   initializeRoomResources(room);
