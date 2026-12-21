@@ -94,4 +94,5 @@ export interface ServerToClientEvents {
   'player:left': (payload: { userId: number; reconnectDeadline: number }) => void;
   'player:rejoined': (payload: { userId: number }) => void;
   'room:closed': (payload: { reason: 'timeout' | 'host_left' }) => void;
+  'room:won': (payload: { durationSeconds: number }) => void;
 }

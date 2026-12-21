@@ -1,7 +1,7 @@
 import type { InstanceInteractions, Interaction, InteractionKey } from './interaction.ts';
 import { MAP } from './movement.ts';
 
-//TODO doc box. bir nesnenin en temel girişi
+//TODO DOC box. bir nesnenin en temel girişi
 export type Box = {
   //x,y center of the object
   x: number;
@@ -10,15 +10,14 @@ export type Box = {
   height: number;
 };
 
-//TODO instance. etkileşime geçilebilir id'si olan bir nesnedir.
-//TODO Insatnce ismi WorldInstance ile değişti
+//TODO DOC
 export type WorldInstance<TContext = unknown, TPlayer = unknown> = Box & {
-  id: string;
-  kind: string;
+  id: string;   //unique identifier of the object, such as "tree 1," "tree 2," etc.
+  kind: string; //the type of the object such as tree
   interactions: InstanceInteractions<TContext, TPlayer>;
 };
 
-// campfire sits at the center of the map; server owns the temperature simulation, client only draws it
+// Defaults of campfire. It sits at the center of the map; server owns the temperature simulation, client only draws it
 export const FIRE = {
   x: MAP.width / 2,
   y: MAP.height / 2,
@@ -34,13 +33,11 @@ export const FIRE = {
   exhaustedSpeedMultiplier: 0.35,
 
   //fire expantion things
-  expansionLevels: [3,5,8], //required wood for every level
+  expansionLevels: [3], //required wood for every level
   expansionAmount: 100, //expanion raius to fire amount per level
 
   //fire inventory interactions
-  woodPool: 0,
-  inventoryInteractionField: 70, //radius that needs to be approached for interaction
-  interactionStrokeDuration: 1000//hold the key duration (ms) for intraction to fire inventory //TODO bunu kaldırman gerekebilir
+  interactionStrokeDuration: 1000//hold the key duration (ms) for intraction to fire inventory
 } as const;
 
 export function getFireRadius(level: number): number {
