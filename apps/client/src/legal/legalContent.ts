@@ -18,7 +18,7 @@ export const LEGAL_DOCUMENTS: Record<LegalPage, LegalDocument> = {
     title: 'Privacy Policy',
     updatedAt: 'December 13, 2026',
     intro:
-      'This Privacy Policy explains what data this ft_transcendence 2D multiplayer campfire web game collects, why it is stored, and how you can request removal.',
+      'This Privacy Policy explains what data Will Freeze Together, a 2D multiplayer campfire web game, collects, why it is stored, and how you can request removal.',
     sections: [
       {
         heading: 'Data We Collect',
@@ -61,7 +61,7 @@ export const LEGAL_DOCUMENTS: Record<LegalPage, LegalDocument> = {
     title: 'Terms of Service',
     updatedAt: 'December 13, 2026',
     intro:
-      'By creating an account or playing this ft_transcendence 2D multiplayer web game, you agree to the rules below.',
+      'By creating an account or playing Will Freeze Together, a 2D multiplayer web game, you agree to the rules below.',
     sections: [
       {
         heading: 'Who Can Use This Service',
