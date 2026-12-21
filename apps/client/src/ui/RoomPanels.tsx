@@ -1,12 +1,17 @@
-import { useState, type SubmitEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { REALTIME, roomCodeSchema } from '@ft/shared';
 import type { Room } from '../realtime/useRoom.ts';
-import { MenuButton, TextButton } from './Menu.tsx';
+import Avatar from './Avatar.tsx';
+import Badge from './Badge.tsx';
+import Button from './Button.tsx';
+import Card from './Card.tsx';
+import Input from './Input.tsx';
+import Tooltip from './Tooltip.tsx';
 
 export function RoomMessage({ children }: { children: string | null }) {
   return (
     children !== null && (
-      <p role="alert" className="max-w-xs text-sm text-red-400">
+      <p role="alert" className="max-w-xs text-body text-ember-400">
         {children}
       </p>
     )
@@ -38,29 +43,27 @@ export function JoinPanel({
 
   return (
     <form noValidate className="flex w-full max-w-xs flex-col gap-3" onSubmit={onSubmit}>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-xs tracking-wide text-white/50">Game code</span>
-        <input
-          name="code"
-          autoFocus
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          value={code}
-          onChange={(event) => {
-            const typed = event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-            setCode(typed.slice(0, REALTIME.roomCodeLength));
-            setInvalid(null);
-            onChange();
-          }}
-          aria-invalid={error !== null}
-          className={`rounded-md border bg-black/70 px-4 py-3 text-2xl font-semibold tracking-[0.3em] text-white outline-none select-text ${error !== null ? 'border-red-400/60 focus:border-red-400' : 'border-white/10 focus:border-white/30'}`}
-        />
-      </label>
+      <Input
+        label="Game code"
+        name="code"
+        autoFocus
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        value={code}
+        onChange={(event) => {
+          const typed = event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+          setCode(typed.slice(0, REALTIME.roomCodeLength));
+          setInvalid(null);
+          onChange();
+        }}
+        error={error !== null}
+        className="text-2xl font-semibold tracking-code"
+      />
       <RoomMessage>{error}</RoomMessage>
-      <MenuButton type="submit" hint="Enter" disabled={disabled}>
+      <Button type="submit" hint="Enter" disabled={disabled}>
         Join
-      </MenuButton>
+      </Button>
     </form>
   );
 }
@@ -78,6 +81,13 @@ export function RoomPanel({
 }) {
   const [copied, setCopied] = useState(false);
 
+  // "Copied" goes back to "Copy" after a moment so the code can be copied again
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(room.code);
@@ -89,36 +99,55 @@ export function RoomPanel({
 
   return (
     <>
-      <p className="text-xs tracking-wide text-white/50">Game code</p>
+      <p className="text-caption tracking-wide text-snow/60">Game code</p>
       <div className="flex items-center gap-6">
-        <span data-testid="room-code" className="text-4xl font-semibold tracking-[0.2em] select-text">
+        <span data-testid="room-code" className="text-code font-semibold tracking-label select-text">
           {room.code}
         </span>
-        <TextButton active={false} onClick={() => void copy()}>
-          {copied ? 'Copied' : 'Copy'}
-        </TextButton>
+        <Tooltip text="Send this code to your friends so they can join">
+          {(describedBy) => (
+            <Button
+              variant="text"
+              active={false}
+              icon={copied ? 'check' : 'copy'}
+              describedBy={describedBy}
+              onClick={() => void copy()}
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </Button>
+          )}
+        </Tooltip>
       </div>
-      <p className="mt-5 flex max-w-xs justify-between text-xs tracking-wide text-white/50">
-        Players
-        <span className="tabular-nums">
-          {room.players.length}/{REALTIME.maxPlayers}
-        </span>
-      </p>
-      <ul className="mb-5 flex max-w-xs flex-col gap-2 text-sm">
-        {room.players.map((player) => (
-          <li key={player.userId} className="flex justify-between gap-4">
-            <span className={player.connected ? '' : 'text-white/40'}>{player.username}</span>
-            <span className="text-white/40">
-              {player.userId === userId ? 'you' : player.connected ? '' : 'disconnected'}
-            </span>
-          </li>
-        ))}
-        {room.players.length === 1 && <li className="text-white/40">Waiting for players…</li>}
-      </ul>
-      <MenuButton onClick={onEnter} hint="Enter">
+      <Card className="mt-5 mb-5 flex max-w-xs flex-col gap-3 p-4">
+        <p className="flex justify-between text-caption tracking-wide text-snow/60">
+          Players
+          <span className="tabular-nums">
+            {room.players.length}/{REALTIME.maxPlayers}
+          </span>
+        </p>
+        <ul className="flex flex-col gap-2 text-body">
+          {room.players.map((player) => {
+            const self = player.userId === userId;
+            return (
+              <li key={player.userId} className="flex items-center gap-3">
+                <Avatar name={player.username} tone={!player.connected ? 'away' : self ? 'self' : 'other'} />
+                <span className={`flex-1 ${player.connected ? '' : 'text-snow/60'}`}>{player.username}</span>
+                {self && <Badge tone="frost">you</Badge>}
+                {!player.connected && (
+                  <Badge tone="warning" dot>
+                    disconnected
+                  </Badge>
+                )}
+              </li>
+            );
+          })}
+          {room.players.length === 1 && <li className="text-snow/60">Waiting for players…</li>}
+        </ul>
+      </Card>
+      <Button onClick={onEnter} hint="Enter">
         Enter game
-      </MenuButton>
-      <MenuButton onClick={onLeave}>Leave</MenuButton>
+      </Button>
+      <Button onClick={onLeave}>Leave</Button>
     </>
   );
 }

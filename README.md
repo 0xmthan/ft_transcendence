@@ -4,7 +4,7 @@
 
 ## Description
 
-To be filled once the final product scope and game name are finalized in [#23](https://github.com/0xmthan/ft_transcendence/issues/23) (project goal, overview, and key features).
+**Will Freeze Together** is a 2D multiplayer web game. The full overview and key features will be added once the product scope is finalized in [#23](https://github.com/0xmthan/ft_transcendence/issues/23).
 
 ## Instructions
 

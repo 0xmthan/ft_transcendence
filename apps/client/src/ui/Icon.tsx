@@ -1,0 +1,45 @@
+// our own icon set: 24x24 grid, 2px round strokes, drawn in currentColor
+const PATHS = {
+  arrowLeft: 'M19 12H5m6-6-6 6 6 6',
+  close: 'M6 6l12 12M18 6 6 18',
+  copy: 'M9 9h10v10H9zM5 15V5h10',
+  check: 'm5 12 5 5 9-10',
+  logOut: 'M15 4h4v16h-4M10 8l-4 4 4 4m-4-4h11',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8a7 7 0 0 1 14 0',
+  users:
+    'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm-6 9a6 6 0 0 1 12 0m1-9a3.5 3.5 0 0 0 0-7m2.5 16H21a5 5 0 0 0-3.5-5',
+  signal: 'M4 20v-3m5 3v-7m5 7V9m5 11V4',
+  alert: 'M12 3 2 20h20zm0 6v5m0 3v.01',
+  flame: 'M12 21a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-3 5-3 8a6 6 0 0 0 6 6z',
+  snowflake: 'M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 2 3-2M9 20l3-2 3 2',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+// decorative by default; pass a label when the icon is the only content of a control
+export default function Icon({
+  name,
+  label,
+  className = 'size-4',
+}: {
+  name: IconName;
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`shrink-0 ${className}`}
+      role={label ? 'img' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
