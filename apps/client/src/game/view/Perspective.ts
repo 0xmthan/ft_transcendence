@@ -7,6 +7,12 @@ export const DISTANCE = 900;
 // so nothing blows up near the bottom edge
 export const MIN_DEPTH = DISTANCE * 0.25;
 
+// px to lift a standing picture's ground line, so a footprint of this radius is centred under it
+// (the bottom of the picture is the front of the footprint, not its middle)
+export function footprintLift(radius: number, artScale: number) {
+  return (radius * Math.sin(TILT)) / artScale;
+}
+
 // how much ground the screen shows around the focus: up to ahead px farther, behind px nearer,
 // and halfWidth px to each side at the top of the screen, where it shows the most
 export interface VisibleGround {

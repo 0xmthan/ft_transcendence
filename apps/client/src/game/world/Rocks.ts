@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
-import type { Position } from '@ft/shared';
-import type { Perspective } from '../view/Perspective.ts';
+import { ROCK_RADIUS, type Position } from '@ft/shared';
+import { footprintLift, type Perspective } from '../view/Perspective.ts';
 import rockUrl from '../assets/rock-1.png?no-inline';
 
 const ROCK_KEY = 'rock-1';
 const ART_SCALE = 0.4;
+// the ground line is 124.5 px down the 128 px picture
+const ORIGIN_Y = (124.5 - footprintLift(ROCK_RADIUS, ART_SCALE)) / 128;
 
 export function loadRocks(scene: Phaser.Scene) {
   scene.load.image(ROCK_KEY, rockUrl);
@@ -22,7 +24,9 @@ export class Rocks {
   show(rocks: readonly Position[]) {
     this.clear();
     this.positions = rocks;
-    this.images = rocks.map(({ x, y }) => this.scene.add.image(x, y, ROCK_KEY).setOrigin(0.5, 1).setScale(ART_SCALE));
+    this.images = rocks.map(({ x, y }) =>
+      this.scene.add.image(x, y, ROCK_KEY).setOrigin(0.5, ORIGIN_Y).setScale(ART_SCALE),
+    );
   }
 
   place(view: Perspective) {

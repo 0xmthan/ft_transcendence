@@ -13,3 +13,4 @@ export * from './realtime.ts';
 export * from './movement.ts';
 export * from './world.ts';
 export * from './obstacles.ts';
+export * from './scenery.ts';

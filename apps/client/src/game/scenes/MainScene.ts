@@ -1,14 +1,15 @@
 import Phaser from 'phaser';
-import { MAP, FIRE, SNOW, type GameSnapshot, type HeldKeys } from '@ft/shared';
+import { MAP, FIRE, SCENERY, SNOW, type GameSnapshot, type HeldKeys } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { Ground, loadGround } from '../world/Ground.ts';
 import { loadRocks, Rocks } from '../world/Rocks.ts';
+import { loadScenery, Scenery } from '../world/Scenery.ts';
 import { FIRE_LEVELS, FireArt, loadFireArt } from '../world/FireArt.ts';
 import { FireGlow, loadFireGlow } from '../world/FireGlow.ts';
 import { Campfire } from '../entities/Campfire.ts';
 import { Players } from '../entities/Players.ts';
-import { Resources } from '../entities/Resources.ts';
+import { loadResources, Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
 import { DebugOverlay } from '../debug/DebugOverlay.ts';
@@ -38,6 +39,7 @@ export class MainScene extends Phaser.Scene {
   private campfire!: Campfire;
   private resources!: Resources;
   private rocks!: Rocks;
+  private scenery!: Scenery;
   private fireArt!: FireArt;
   private fireGlow!: FireGlow;
   // the debug world shows the other levels above and below the fire, without light
@@ -63,6 +65,8 @@ export class MainScene extends Phaser.Scene {
 
   preload() {
     loadRocks(this);
+    loadScenery(this);
+    loadResources(this);
     loadFireArt(this);
     loadFireGlow(this);
     loadGround(this);
@@ -77,6 +81,8 @@ export class MainScene extends Phaser.Scene {
     this.fireArt = new FireArt(this, 1);
     this.resources = new Resources(this);
     this.rocks = new Rocks(this);
+    this.scenery = new Scenery(this);
+    this.scenery.show(SCENERY);
     this.players = new Players(this);
 
     this.moveInput = new MoveInput(this);
@@ -119,6 +125,7 @@ export class MainScene extends Phaser.Scene {
     }
     this.ground.setSnowRadius(this.debugWorld?.snowRadius ?? SNOW.radius);
     this.ground.update(delta);
+    this.scenery.update(delta, this.ground.snowRadius);
     this.followCamera.update(delta);
     this.placeWorld();
     if (this.debugWorld !== null) this.debugOverlay?.draw(this.debugWorld, this.perspective);
@@ -138,6 +145,7 @@ export class MainScene extends Phaser.Scene {
     this.ground.place(view);
     this.placeFireArt(view);
     this.rocks.place(view);
+    this.scenery.place(view);
     this.resources.place(view);
     this.players.place(view);
   }
@@ -205,6 +213,7 @@ export class MainScene extends Phaser.Scene {
     this.debugOverlay?.destroy();
     this.debugOverlay = world === null ? null : new DebugOverlay(this);
     this.rocks.show(world?.rocks ?? []);
+    this.scenery.show(world === null ? SCENERY : [...SCENERY, ...world.scenery]);
     for (const preview of this.firePreviews) preview.destroy();
     this.firePreviews = world === null ? [] : Array.from({ length: FIRE_LEVELS - 1 }, () => new FireArt(this, 1));
     this.clearWorld();

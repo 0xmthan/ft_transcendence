@@ -32,6 +32,11 @@ export class Ground {
     this.edge = addSnowEdge(this.meshes[1], view);
   }
 
+  // where the snow edge is right now, while it melts
+  get snowRadius() {
+    return this.edge.radius;
+  }
+
   setSnowRadius(radius: number) {
     this.targetRadius = radius;
   }

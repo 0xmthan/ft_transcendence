@@ -1,32 +1,39 @@
 import Phaser from 'phaser';
-import type { WorldResource } from '@ft/shared';
-import { color } from '../utils/color.ts';
+import type { ResourceKind, WorldResource } from '@ft/shared';
 import type { Perspective } from '../view/Perspective.ts';
+import branch1Url from '../assets/branch-1.png?no-inline';
+import branch2Url from '../assets/branch-2.png?no-inline';
+import branch3Url from '../assets/branch-3.png?no-inline';
+import stone1Url from '../assets/stone-1.png?no-inline';
+import stone2Url from '../assets/stone-2.png?no-inline';
+import stone3Url from '../assets/stone-3.png?no-inline';
 
-const WOOD_FILL = '#8d5524';
-const WOOD_STROKE = '#3e2723';
-const WOOD_WIDTH = 26;
-const WOOD_HEIGHT = 10;
-const WOOD_ROTATION = -0.2;
+// ground: where the piece touches the ground in the picture, from its top
+const ART: Record<ResourceKind, { key: string; urls: string[]; scale: number; ground: number }> = {
+  // a forked branch, a short thick stick and a long twiggy branch
+  wood: { key: 'branch', urls: [branch1Url, branch2Url, branch3Url], scale: 0.5, ground: 0.75 },
+  // a round stone, a flat slab and a pile of pebbles
+  stone: { key: 'stone', urls: [stone1Url, stone2Url, stone3Url], scale: 0.55, ground: 0.9 },
+};
 
-const STONE_FILL = '#94a3b8';
-const STONE_STROKE = '#334155';
-const STONE_RADIUS = 9;
+const artKey = (kind: ResourceKind, variant: number) => `${ART[kind].key}-${variant + 1}`;
+
+export function loadResources(scene: Phaser.Scene) {
+  for (const kind of ['wood', 'stone'] as const) {
+    ART[kind].urls.forEach((url, variant) => scene.load.image(artKey(kind, variant), url));
+  }
+}
 
 //draws a single wood or stone piece on the ground with a dark outline so it stands out on both snow and dark ground
 //client only draws what the server sends in snapshot.resources, it never runs pickup logic locally
 //returns the phaser shape handle so the map can destroy it later when the piece is collected
-function createResourceShape(scene: Phaser.Scene, resource: WorldResource): Phaser.GameObjects.Shape {
-  if (resource.kind === 'wood') {
-    const piece = scene.add.rectangle(resource.x, resource.y, WOOD_WIDTH, WOOD_HEIGHT, color(WOOD_FILL));
-    piece.setStrokeStyle(2, color(WOOD_STROKE));
-    piece.setRotation(WOOD_ROTATION);
-    return piece;
-  }
-
-  const piece = scene.add.circle(resource.x, resource.y, STONE_RADIUS, color(STONE_FILL));
-  piece.setStrokeStyle(2, color(STONE_STROKE));
-  return piece;
+function createResourceShape(scene: Phaser.Scene, resource: WorldResource): Phaser.GameObjects.Image {
+  // the id picks the variant and which way it points, so every player sees the same piece
+  const { urls, ground } = ART[resource.kind];
+  return scene.add
+    .image(resource.x, resource.y, artKey(resource.kind, resource.id % urls.length))
+    .setOrigin(0.5, ground)
+    .setFlipX(Math.floor(resource.id / urls.length) % 2 === 1);
 }
 
 //checks whether a given resource id still exists inside the latest server snapshot array
@@ -48,7 +55,7 @@ function containsResourceId(resources: WorldResource[], targetId: number): boole
 //sync adds newly spawned pieces and destroys collected ones, clear frees everything when leaving a room
 export class Resources {
   private readonly scene: Phaser.Scene;
-  private readonly byId = new Map<number, Phaser.GameObjects.Shape>();
+  private readonly byId = new Map<number, Phaser.GameObjects.Image>();
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -64,6 +71,7 @@ export class Resources {
       if (this.byId.has(resource.id) === false) {
         const shape = createResourceShape(this.scene, resource);
         shape.setData('ground', { x: resource.x, y: resource.y });
+        shape.setData('kind', resource.kind);
         this.byId.set(resource.id, shape);
       }
       index++;
@@ -88,7 +96,9 @@ export class Resources {
     for (const shape of this.byId.values()) {
       const ground = shape.getData('ground') as { x: number; y: number };
       const at = view.project(ground.x, ground.y);
-      shape.setPosition(at.x, at.y).setScale(at.scale, at.groundScaleY).setDepth(at.y);
+      shape.setPosition(at.x, at.y).setDepth(at.y);
+      // drawn standing up like the rocks
+      shape.setScale(ART[shape.getData('kind') as ResourceKind].scale * at.scale);
     }
   }
 

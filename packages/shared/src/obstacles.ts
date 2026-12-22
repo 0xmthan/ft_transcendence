@@ -1,5 +1,6 @@
 import type { Obstacle } from './movement.ts';
 import { FIRE } from './world.ts';
+import { SCENERY, treeObstacles } from './scenery.ts';
 
 const FIRE_SHAPES: readonly (readonly Obstacle[])[] = [
   [{ x: 0, y: 0, radius: 22 }],
@@ -23,4 +24,4 @@ export function fireObstacles(level: number): Obstacle[] {
   }));
 }
 
-export const WORLD_OBSTACLES: readonly Obstacle[] = fireObstacles(1);
+export const WORLD_OBSTACLES: readonly Obstacle[] = [...fireObstacles(1), ...treeObstacles(SCENERY)];

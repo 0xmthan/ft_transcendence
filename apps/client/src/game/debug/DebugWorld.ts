@@ -6,12 +6,16 @@ import {
   snowRadius,
   fireObstacles,
   ROCK_RADIUS,
+  SCENERY,
+  SCENERY_VARIANTS,
+  treeObstacles,
   type Obstacle,
   type HeldKeys,
   type PlayerInventory,
   type PlayerState,
   type Position,
   type ResourceKind,
+  type SceneryPiece,
   type WorldResource,
 } from '@ft/shared';
 
@@ -70,21 +74,41 @@ export class DebugWorld {
   readonly selfId = SELF_ID;
   readonly self = createPlayer(SELF_ID, 'You', PLACES.fire);
   readonly bots: PlayerState[] = [];
-  resources: WorldResource[] = [];
+  resources: WorldResource[] = (['wood', 'stone'] as const).flatMap((kind, column) =>
+    [-110, 0, 110].map((dy, row) => ({
+      id: column * 3 + row + 1,
+      kind,
+      x: PLACES.fire.x + 230 + column * 130,
+      y: PLACES.fire.y + dy,
+    })),
+  );
   readonly rocks: readonly Position[] = [{ x: PLACES.fire.x + 50, y: PLACES.fire.y + 90 }];
+  readonly scenery: readonly SceneryPiece[] = (['tree', 'bush'] as const).flatMap((kind) =>
+    Array.from({ length: SCENERY_VARIANTS }, (_, variant) => ({
+      kind,
+      variant,
+      x: PLACES.fire.x + 140 + variant * (kind === 'tree' ? 170 : 130),
+      y: PLACES.fire.y + (kind === 'tree' ? -330 : 280),
+    })),
+  );
+  private readonly trees = treeObstacles([...SCENERY, ...this.scenery]);
   hitboxes = false;
   // which campfire drawing sits at the fire.. the others are shown above and below it
   fireLevel = 1;
   private temperature: TemperatureMode = 'normal';
-  private nextResourceId = 1;
+  private nextResourceId = this.resources.length + 1;
   private time = 0;
   private sinceNotify = 0;
   private readonly listeners = new Set<() => void>();
   private view = this.createView();
 
-  // the fire of the chosen level, and the rocks
+  // the fire of the chosen level, the rocks and the tree trunks
   get obstacles(): Obstacle[] {
-    return [...fireObstacles(this.fireLevel), ...this.rocks.map((rock) => ({ ...rock, radius: ROCK_RADIUS }))];
+    return [
+      ...fireObstacles(this.fireLevel),
+      ...this.rocks.map((rock) => ({ ...rock, radius: ROCK_RADIUS })),
+      ...this.trees,
+    ];
   }
 
   // the fire level melts the snow back
