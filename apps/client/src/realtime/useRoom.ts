@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GameSnapshot, PlayerState, RoomErrorCode, RoomResult } from '@ft/shared';
+import type { GameSnapshot, PlayerState, RoomCloseReason, RoomErrorCode, RoomResult, RoomState } from '@ft/shared';
 import { roomNotices, type RoomNotice } from './roomNotices.ts';
 import { socket } from './socket.ts';
 
@@ -17,7 +17,13 @@ const ERRORS: Record<RoomErrorCode, string> = {
   ROOM_NOT_FOUND: 'No game found with this code',
   ROOM_FULL: 'This game is full',
   INVALID_CODE: 'This code is not valid',
+  INVALID_MODE: 'This game mode is not valid',
   ALREADY_IN_ROOM: 'You are already in a game, maybe in another tab',
+  NOT_IN_ROOM: 'You are not in a game room',
+  NOT_HOST: 'Only the host can do this',
+  NOT_ENOUGH_PLAYERS: 'Not enough players to start the game',
+  MATCH_ALREADY_STARTED: 'This game has already started',
+  INVALID_ROOM_PHASE: 'This action is not allowed right now',
 };
 const NO_ANSWER = 'The server did not answer, try again';
 
@@ -48,7 +54,7 @@ async function request(send: () => Promise<RoomResult>): Promise<RoomResult | nu
   }
 }
 
-const requestCreate = () => request(() => socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:create'));
+const requestCreate = () => request(() => socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:create', 'coop'));
 const requestJoin = (code: string) => request(() => socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:join', code));
 
 export function useRoom(userId: number | null) {
@@ -85,6 +91,7 @@ export function useRoom(userId: number | null) {
 
       if (result.ok) {
         inRoom.current = true;
+        lastPlayers.current = result.players;
         setRoom({ code: result.code, players: result.players });
       } else if (result.error !== 'ALREADY_IN_ROOM') {
         exit(inRoom.current ? 'This game has ended' : null);
@@ -96,8 +103,7 @@ export function useRoom(userId: number | null) {
 
     const onConnect = () => void rejoin();
 
-    // arrives 30 times a second.. only re-render when someone joins, leaves or drops
-    const onState = ({ players }: GameSnapshot) => {
+    const syncPlayers = (players: PlayerState[]) => {
       if (!inRoom.current) return;
       const before = lastPlayers.current;
       lastPlayers.current = players;
@@ -110,11 +116,16 @@ export function useRoom(userId: number | null) {
       setNotices((current) => [...current.filter((n) => !news.some((m) => m.userId === n.userId)), ...news]);
     };
 
-    const onClosed = ({ reason }: { reason: 'timeout' | 'host_left' }) =>
-      exit(reason === 'host_left' ? 'The host left the game' : 'The host did not come back in time');
+    // arrives 30 times a second.. only re-render when someone joins, leaves or drops
+    const onState = ({ players }: GameSnapshot) => syncPlayers(players);
+    const onRoomUpdated = ({ players }: RoomState) => syncPlayers(players);
+
+    const onClosed = ({ reason }: { reason: RoomCloseReason }) =>
+      exit(reason === 'host_left' ? 'The host left the game' : 'This game has ended');
 
     socket.on('connect', onConnect);
     socket.on('state', onState);
+    socket.on('room:updated', onRoomUpdated);
     socket.on('room:closed', onClosed);
     if (socket.connected) onConnect();
 
@@ -123,6 +134,7 @@ export function useRoom(userId: number | null) {
       window.clearTimeout(retryTimer);
       socket.off('connect', onConnect);
       socket.off('state', onState);
+      socket.off('room:updated', onRoomUpdated);
       socket.off('room:closed', onClosed);
       inRoom.current = false;
       lastPlayers.current = null;
@@ -149,6 +161,7 @@ export function useRoom(userId: number | null) {
       setMessage(ERRORS[result.error]);
     } else {
       inRoom.current = true;
+      lastPlayers.current = result.players;
       saveCode(userId, result.code);
       setRoom({ code: result.code, players: result.players });
       return true;

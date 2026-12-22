@@ -21,6 +21,24 @@ export const roomCodeSchema = zod
   .length(REALTIME.roomCodeLength, `Room code must be ${REALTIME.roomCodeLength} characters`)
   .regex(/^[A-HJKMNP-Z2-9]+$/, 'Room code contains invalid characters');
 
+export const roomModeSchema = zod.enum(['coop', 'duel']);
+export type RoomMode = zod.infer<typeof roomModeSchema>;
+
+export type RoomPhase = 'waiting' | 'playing' | 'ended';
+export type RoomCloseReason = 'timeout' | 'host_left' | 'empty';
+
+// player count boundaries per game mode, shared so lobby UI and server check the exact same limits
+export const ROOM_MODE_LIMITS = {
+  coop: {
+    minPlayers: 2,
+    maxPlayers: 4,
+  },
+  duel: {
+    minPlayers: 2,
+    maxPlayers: 2,
+  },
+} as const satisfies Record<RoomMode, { minPlayers: number; maxPlayers: number }>;
+
 // the client only sends which keys are held.. server owns positions and moves the players
 export const inputSchema = zod.object({
   seq: zod.number().int().nonnegative(),
@@ -56,23 +74,49 @@ export interface PlayerState {
   inventory: PlayerInventory;
 }
 
+export interface RoomState {
+  code: string;
+  mode: RoomMode;
+  phase: RoomPhase;
+  hostUserId: number;
+  minPlayers: number;
+  maxPlayers: number;
+  players: PlayerState[];
+}
+
 export interface GameSnapshot {
   tick: number;
   serverTime: number;
+  mode: RoomMode;
+  phase: RoomPhase;
+  hostUserId: number;
   players: PlayerState[];
   resources: WorldResource[];
 }
 
-export type RoomErrorCode = 'UNAUTHORIZED' | 'ROOM_NOT_FOUND' | 'ROOM_FULL' | 'INVALID_CODE' | 'ALREADY_IN_ROOM';
+export type RoomErrorCode =
+  | 'UNAUTHORIZED'
+  | 'ROOM_NOT_FOUND'
+  | 'ROOM_FULL'
+  | 'INVALID_CODE'
+  | 'INVALID_MODE'
+  | 'ALREADY_IN_ROOM'
+  | 'NOT_IN_ROOM'
+  | 'NOT_HOST'
+  | 'NOT_ENOUGH_PLAYERS'
+  | 'MATCH_ALREADY_STARTED'
+  | 'INVALID_ROOM_PHASE';
 
-// sent back through the socket.io ack callback of room:create and room:join
-export type RoomResult = { ok: true; code: string; players: PlayerState[] } | { ok: false; error: RoomErrorCode };
+// sent back through the socket.io ack callback of room:create, room:join, room:start and room:play_again
+export type RoomResult = ({ ok: true } & RoomState) | { ok: false; error: RoomErrorCode };
 
 // typed socket.io events: Server<ClientToServerEvents, ServerToClientEvents> and Socket<ServerToClientEvents, ClientToServerEvents>
 export interface ClientToServerEvents {
-  'room:create': (ack: (result: RoomResult) => void) => void;
+  'room:create': (mode: RoomMode, ack: (result: RoomResult) => void) => void;
   'room:join': (code: string, ack: (result: RoomResult) => void) => void;
   'room:leave': () => void;
+  'room:start': (ack: (result: RoomResult) => void) => void;
+  'room:play_again': (ack: (result: RoomResult) => void) => void;
   input: (input: PlayerInput) => void;
   // answered right away
   ping: (ack: () => void) => void;
@@ -80,9 +124,11 @@ export interface ClientToServerEvents {
 
 export interface ServerToClientEvents {
   state: (snapshot: GameSnapshot) => void;
+  'room:updated': (room: RoomState) => void;
+  'room:host_changed': (payload: { hostUserId: number }) => void;
   'player:joined': (player: PlayerState) => void;
   // reconnectDeadline is a server timestamp (ms); after it passes the player is removed from the room
   'player:left': (payload: { userId: number; reconnectDeadline: number }) => void;
   'player:rejoined': (payload: { userId: number }) => void;
-  'room:closed': (payload: { reason: 'timeout' | 'host_left' }) => void;
+  'room:closed': (payload: { reason: RoomCloseReason }) => void;
 }

@@ -1,6 +1,6 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
-import { REALTIME } from '@ft/shared';
+import { REALTIME, type RoomResult } from '@ft/shared';
 import { authenticateSocket, type GameSocketServer } from './auth.ts';
 import { createRoomManager, type RoomManager } from './rooms/index.ts';
 
@@ -9,6 +9,14 @@ const MAX_SOCKET_PAYLOAD_BYTES = 16 * 1024;
 export interface RealtimeHandle {
   close: () => void;
   disconnectUser: (userId: number) => void;
+  endMatch: (roomCode: string) => boolean;
+}
+
+//invokes a socket.io ack callback only when the client provided a function
+function sendRoomAck(ack: unknown, result: RoomResult): void {
+  if (typeof ack === 'function') {
+    (ack as (value: RoomResult) => void)(result);
+  }
 }
 
 //removes a user from any room and forcibly closes all of their open sockets (used on HTTP logout)
@@ -33,37 +41,76 @@ function disconnectUserSockets(socketServer: GameSocketServer, roomManager: Room
 //for every connected socket (new or reconnected), we listen to room actions, player inputs, and disconnect events
 function registerSocketHandlers(socketServer: GameSocketServer, roomManager: RoomManager): void {
   socketServer.on('connection', (clientSocket) => {
-    if (roomManager.isPlayerDisconnected(clientSocket.data.userId) === true) {
-      roomManager.reconnectPlayer(clientSocket);
+    try {
+      if (roomManager.isPlayerDisconnected(clientSocket.data.userId) === true) {
+        roomManager.reconnectPlayer(clientSocket);
+      }
+    } catch (err) {
+      console.error('socket reconnect error:', err);
     }
 
-    clientSocket.on('room:create', (ack) => {
+    clientSocket.on('room:create', (rawModeOrAck: unknown, maybeAck?: unknown) => {
+      let rawMode: unknown = rawModeOrAck;
+      let ack: unknown = maybeAck;
+
+      if (typeof rawModeOrAck === 'function' && maybeAck === undefined) {
+        rawMode = undefined;
+        ack = rawModeOrAck;
+      }
+
       try {
-        const result = roomManager.createRoom(clientSocket);
-        if (typeof ack === 'function') {
-          ack(result);
-        }
+        const result = roomManager.createRoom(clientSocket, rawMode);
+        sendRoomAck(ack, result);
       } catch (err) {
         console.error('room:create error:', err);
-        if (typeof ack === 'function') {
-          ack({ ok: false, error: 'ROOM_FULL' });
-        }
+        sendRoomAck(ack, { ok: false, error: 'ROOM_FULL' });
       }
     });
 
     clientSocket.on('room:join', (code, ack) => {
-      const result = roomManager.joinRoom(clientSocket, code);
-      if (typeof ack === 'function') {
-        ack(result);
+      try {
+        const result = roomManager.joinRoom(clientSocket, code);
+        sendRoomAck(ack, result);
+      } catch (err) {
+        console.error('room:join error:', err);
+        sendRoomAck(ack, { ok: false, error: 'ROOM_NOT_FOUND' });
+      }
+    });
+
+    clientSocket.on('room:start', (ack) => {
+      try {
+        const result = roomManager.startMatch(clientSocket);
+        sendRoomAck(ack, result);
+      } catch (err) {
+        console.error('room:start error:', err);
+        sendRoomAck(ack, { ok: false, error: 'INVALID_ROOM_PHASE' });
+      }
+    });
+
+    clientSocket.on('room:play_again', (ack) => {
+      try {
+        const result = roomManager.playAgain(clientSocket);
+        sendRoomAck(ack, result);
+      } catch (err) {
+        console.error('room:play_again error:', err);
+        sendRoomAck(ack, { ok: false, error: 'INVALID_ROOM_PHASE' });
       }
     });
 
     clientSocket.on('room:leave', () => {
-      roomManager.leaveRoom(clientSocket);
+      try {
+        roomManager.leaveRoom(clientSocket);
+      } catch (err) {
+        console.error('room:leave error:', err);
+      }
     });
 
     clientSocket.on('input', (input) => {
-      roomManager.handleInput(clientSocket, input);
+      try {
+        roomManager.handleInput(clientSocket, input);
+      } catch (err) {
+        console.error('input error:', err);
+      }
     });
 
     // we just answer immediately
@@ -74,7 +121,11 @@ function registerSocketHandlers(socketServer: GameSocketServer, roomManager: Roo
     });
 
     clientSocket.on('disconnect', () => {
-      roomManager.handleDisconnect(clientSocket);
+      try {
+        roomManager.handleDisconnect(clientSocket);
+      } catch (err) {
+        console.error('disconnect error:', err);
+      }
     });
   });
 }
@@ -108,5 +159,6 @@ export function attachRealtime(httpServer: HttpServer): RealtimeHandle {
     disconnectUser: (userId) => {
       disconnectUserSockets(socketServer, roomManager, userId);
     },
+    endMatch: (roomCode) => roomManager.endMatch(roomCode),
   };
 }
