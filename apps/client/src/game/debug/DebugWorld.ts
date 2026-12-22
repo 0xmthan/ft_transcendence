@@ -41,6 +41,7 @@ export interface DebugView {
   canAddBot: boolean;
   hitboxes: boolean;
   snowRadius: number;
+  fireLevel: number;
 }
 
 function createPlayer(userId: number, username: string, { x, y }: Position): PlayerState {
@@ -73,6 +74,8 @@ export class DebugWorld {
   hitboxes = false;
   // replaces SNOW.radius here, so the edge can be moved to try a bigger area
   snowRadius: number = SNOW.radius;
+  // which campfire drawing sits at the fire.. the others are shown above and below it
+  fireLevel = 1;
   private temperature: TemperatureMode = 'normal';
   private nextResourceId = 1;
   private time = 0;
@@ -145,6 +148,11 @@ export class DebugWorld {
     this.notify();
   }
 
+  setFireLevel(level: number) {
+    this.fireLevel = level;
+    this.notify();
+  }
+
   toggleHitboxes() {
     this.hitboxes = !this.hitboxes;
     this.notify();
@@ -207,6 +215,7 @@ export class DebugWorld {
       canAddBot: this.bots.length < MAX_BOTS,
       hitboxes: this.hitboxes,
       snowRadius: this.snowRadius,
+      fireLevel: this.fireLevel,
     };
   }
 }

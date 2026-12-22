@@ -3,6 +3,7 @@ import { MAP, SNOW } from '@ft/shared';
 import forestUrl from '../assets/ground-forest.png?no-inline';
 import snowUrl from '../assets/ground-snow.png?no-inline';
 import type { Perspective } from '../view/Perspective.ts';
+import { createGroundMesh, placeGroundMesh } from './GroundMesh.ts';
 import { SnowEdge } from './SnowEdge.ts';
 
 const FOREST_KEY = 'ground-forest';
@@ -21,7 +22,7 @@ export function loadGround(scene: Phaser.Scene) {
   scene.load.image(SNOW_KEY, snowUrl);
 }
 
-// the forest, with the snow on top.. two pictures on grids of triangles that the perspective bends
+// the forest, with the snow on top
 export class Ground {
   private readonly scene: Phaser.Scene;
   private readonly meshes: Phaser.GameObjects.Mesh2D[];
@@ -39,7 +40,7 @@ export class Ground {
     this.snowPixels = this.snow.getContext().getImageData(0, 0, MAP.width, MAP.height);
     this.edge.paintAll(this.snowPixels, this.shownRadius);
     this.showSnow();
-    this.meshes = [this.createMesh(FOREST_MAP_KEY), this.createMesh(SNOW_MAP_KEY)];
+    this.meshes = [FOREST_MAP_KEY, SNOW_MAP_KEY].map((key) => createGroundMesh(scene, key, MESH_CELLS, DEPTH));
   }
 
   setSnowRadius(radius: number) {
@@ -57,46 +58,13 @@ export class Ground {
     this.showSnow();
   }
 
-  // moves the mesh corners to where the perspective puts them
   place(view: Perspective) {
-    const [forest, snow] = this.meshes;
-    const vertices = forest.vertices;
-    const step = MAP.width / MESH_CELLS;
-    for (let row = 0; row <= MESH_CELLS; row++) {
-      for (let col = 0; col <= MESH_CELLS; col++) {
-        const at = view.project(col * step, row * step);
-        const k = (row * (MESH_CELLS + 1) + col) * 4;
-        vertices[k] = at.x;
-        vertices[k + 1] = at.y;
-      }
-    }
-    for (let k = 0; k < vertices.length; k += 4) {
-      snow.vertices[k] = vertices[k];
-      snow.vertices[k + 1] = vertices[k + 1];
-    }
+    for (const mesh of this.meshes) placeGroundMesh(mesh, view, 0, 0, MAP.width, MESH_CELLS);
   }
 
   private showSnow() {
     this.snow.getContext().putImageData(this.snowPixels, 0, 0);
     this.snow.refresh();
-  }
-
-  private createMesh(key: string) {
-    const vertices: number[] = [];
-    const indices: number[] = [];
-    const row = MESH_CELLS + 1;
-    for (let y = 0; y <= MESH_CELLS; y++) {
-      for (let x = 0; x <= MESH_CELLS; x++) vertices.push(0, 0, x / MESH_CELLS, y / MESH_CELLS);
-    }
-    for (let y = 0; y < MESH_CELLS; y++) {
-      for (let x = 0; x < MESH_CELLS; x++) {
-        const a = y * row + x;
-        indices.push(a, a + 1, a + row, 0, a + 1, a + row + 1, a + row, 0);
-      }
-    }
-    const mesh = this.scene.add.mesh2d(0, 0, key, vertices, indices).setDepth(DEPTH);
-    mesh.buildOrderedIndices(0, true);
-    return mesh;
   }
 
   // a map-sized canvas with the texture repeated over it

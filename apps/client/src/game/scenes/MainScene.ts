@@ -4,6 +4,8 @@ import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { Ground, loadGround } from '../world/Ground.ts';
 import { loadRocks, Rocks } from '../world/Rocks.ts';
+import { FIRE_LEVELS, FireArt, loadFireArt } from '../world/FireArt.ts';
+import { FireGlow, loadFireGlow } from '../world/FireGlow.ts';
 import { Campfire } from '../entities/Campfire.ts';
 import { Players } from '../entities/Players.ts';
 import { Resources } from '../entities/Resources.ts';
@@ -28,12 +30,18 @@ export const DEBUG_WORLD = 'debugWorld';
 const STALLED_MS = 1000;
 
 const FIRE_POINT = { x: FIRE.x, y: FIRE.y };
+// world px between the fire levels the debug world lines up
+const FIRE_PREVIEW_GAP = 200;
 
 // builds the world and wires the parts together
 export class MainScene extends Phaser.Scene {
   private campfire!: Campfire;
   private resources!: Resources;
   private rocks!: Rocks;
+  private fireArt!: FireArt;
+  private fireGlow!: FireGlow;
+  // the debug world shows the other levels above and below the fire, without light
+  private firePreviews: FireArt[] = [];
   private ground!: Ground;
   private players!: Players;
   private moveInput!: MoveInput;
@@ -55,12 +63,18 @@ export class MainScene extends Phaser.Scene {
 
   preload() {
     loadRocks(this);
+    loadFireArt(this);
+    loadFireGlow(this);
     loadGround(this);
   }
 
   create() {
     this.ground = new Ground(this);
     this.campfire = new Campfire(this, MAP.width / 2, MAP.height / 2);
+    // the drawings replace the placeholder square and its glow
+    this.campfire.container.setVisible(false);
+    this.fireGlow = new FireGlow(this, 1);
+    this.fireArt = new FireArt(this, 1);
     this.resources = new Resources(this);
     this.rocks = new Rocks(this);
     this.players = new Players(this);
@@ -122,16 +136,26 @@ export class MainScene extends Phaser.Scene {
   private placeWorld() {
     const view = this.perspective;
     this.ground.place(view);
-    this.placeCampfire(view);
+    this.placeFireArt(view);
     this.rocks.place(view);
     this.resources.place(view);
     this.players.place(view);
   }
 
-  private placeCampfire(view: Perspective) {
-    const { container } = this.campfire;
-    const at = view.project(FIRE.x, FIRE.y);
-    container.setPosition(at.x, at.y).setScale(at.scale, at.groundScaleY);
+  private placeFireArt(view: Perspective) {
+    const level = this.debugWorld?.fireLevel ?? 1;
+    this.fireGlow.setLevel(level);
+    this.fireGlow.place(view, FIRE.x, FIRE.y, this.time.now);
+    this.fireArt.setLevel(level);
+    this.fireArt.place(view, FIRE.x, FIRE.y);
+    let i = 0;
+    for (let other = 1; other <= FIRE_LEVELS; other++) {
+      if (other === level) continue;
+      const preview = this.firePreviews[i++];
+      if (preview === undefined) continue;
+      preview.setLevel(other);
+      preview.place(view, FIRE.x, FIRE.y + (other - level) * FIRE_PREVIEW_GAP);
+    }
   }
 
   // the same keys go to the server and to prediction
@@ -181,6 +205,8 @@ export class MainScene extends Phaser.Scene {
     this.debugOverlay?.destroy();
     this.debugOverlay = world === null ? null : new DebugOverlay(this);
     this.rocks.show(world?.rocks ?? []);
+    for (const preview of this.firePreviews) preview.destroy();
+    this.firePreviews = world === null ? [] : Array.from({ length: FIRE_LEVELS - 1 }, () => new FireArt(this, 1));
     this.clearWorld();
   }
 

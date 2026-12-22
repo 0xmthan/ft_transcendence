@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { PLACES, SNOW_RADIUS_RANGE, type DebugWorld, type TemperatureMode } from '../game/debug/DebugWorld.ts';
+import { FIRE_LEVELS } from '../game/world/FireArt.ts';
 import Card from './Card.tsx';
 import { HudView } from './PlayerHud.tsx';
 
@@ -77,6 +78,13 @@ export default function DebugPanel({ world }: { world: DebugWorld }) {
           <Chip onClick={() => world.dropResource('wood')}>Drop wood</Chip>
           <Chip onClick={() => world.dropResource('stone')}>Drop stone</Chip>
           <Chip onClick={() => world.emptyInventory()}>Empty bag</Chip>
+        </Row>
+        <Row label="Fire level">
+          {Array.from({ length: FIRE_LEVELS }, (_, i) => i + 1).map((level) => (
+            <Chip key={level} pressed={view.fireLevel === level} onClick={() => world.setFireLevel(level)}>
+              {level}
+            </Chip>
+          ))}
         </Row>
         <Row label={`Snow edge (${view.snowRadius} px)`}>
           <input
