@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { MAP, FIRE, type GameSnapshot, type HeldKeys } from '@ft/shared';
+import { MAP, FIRE, SNOW, type GameSnapshot, type HeldKeys } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
-import { createGround } from '../world/Ground.ts';
+import { Ground, loadGround } from '../world/Ground.ts';
+import { loadRocks, Rocks } from '../world/Rocks.ts';
 import { Campfire } from '../entities/Campfire.ts';
 import { Players } from '../entities/Players.ts';
 import { Resources } from '../entities/Resources.ts';
@@ -13,6 +14,7 @@ import type { DebugWorld } from '../debug/DebugWorld.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
 import { Interpolation } from '../net/Interpolation.ts';
 import { Prediction } from '../net/Prediction.ts';
+import { Perspective } from '../view/Perspective.ts';
 import { ServerClock } from '../net/ServerClock.ts';
 
 export const PLAYING = 'playing';
@@ -25,10 +27,14 @@ export const DEBUG_WORLD = 'debugWorld';
 // stop predicting instead of running ahead alone
 const STALLED_MS = 1000;
 
+const FIRE_POINT = { x: FIRE.x, y: FIRE.y };
+
 // builds the world and wires the parts together
 export class MainScene extends Phaser.Scene {
   private campfire!: Campfire;
   private resources!: Resources;
+  private rocks!: Rocks;
+  private ground!: Ground;
   private players!: Players;
   private moveInput!: MoveInput;
   private inputSender!: InputSender;
@@ -41,20 +47,27 @@ export class MainScene extends Phaser.Scene {
   private selfId: number | null = null;
   private debugWorld: DebugWorld | null = null;
   private debugOverlay: DebugOverlay | null = null;
+  private readonly perspective = new Perspective();
 
   constructor() {
     super('main');
   }
 
+  preload() {
+    loadRocks(this);
+    loadGround(this);
+  }
+
   create() {
-    createGround(this);
+    this.ground = new Ground(this);
     this.campfire = new Campfire(this, MAP.width / 2, MAP.height / 2);
     this.resources = new Resources(this);
+    this.rocks = new Rocks(this);
     this.players = new Players(this);
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
-    this.followCamera = new FollowCamera(this, this.campfire.container);
+    this.followCamera = new FollowCamera(this, FIRE_POINT, this.perspective);
 
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
     this.watchRegistry(SELF_ID, (value) => this.setSelfId(typeof value === 'number' ? value : null));
@@ -90,7 +103,11 @@ export class MainScene extends Phaser.Scene {
       this.applyKeys(this.playing ? this.moveInput.held() : NO_KEYS);
       this.placePlayers(this.selfId);
     }
+    this.ground.setSnowRadius(this.debugWorld?.snowRadius ?? SNOW.radius);
+    this.ground.update(delta);
     this.followCamera.update(delta);
+    this.placeWorld();
+    if (this.debugWorld !== null) this.debugOverlay?.draw(this.debugWorld, this.perspective);
   }
 
   // no server, so nothing to predict or smooth; stands still while the menu is open
@@ -99,8 +116,22 @@ export class MainScene extends Phaser.Scene {
     this.resources.sync(world.resources);
     this.players.sync(world.players, world.selfId);
     for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
-    this.followCamera.follow(this.players.get(world.selfId) ?? this.campfire.container);
-    this.debugOverlay?.draw(world);
+    this.followCamera.follow(this.players.get(world.selfId) ?? FIRE_POINT);
+  }
+
+  private placeWorld() {
+    const view = this.perspective;
+    this.ground.place(view);
+    this.placeCampfire(view);
+    this.rocks.place(view);
+    this.resources.place(view);
+    this.players.place(view);
+  }
+
+  private placeCampfire(view: Perspective) {
+    const { container } = this.campfire;
+    const at = view.project(FIRE.x, FIRE.y);
+    container.setPosition(at.x, at.y).setScale(at.scale, at.groundScaleY);
   }
 
   // the same keys go to the server and to prediction
@@ -136,7 +167,7 @@ export class MainScene extends Phaser.Scene {
 
     this.resources.sync(snapshot.resources);
     this.players.sync(snapshot.players, this.selfId);
-    this.followCamera.follow(this.players.get(this.selfId) ?? this.campfire.container);
+    this.followCamera.follow(this.players.get(this.selfId) ?? FIRE_POINT);
   }
 
   private setSelfId(selfId: number | null) {
@@ -149,6 +180,7 @@ export class MainScene extends Phaser.Scene {
     this.debugWorld = world;
     this.debugOverlay?.destroy();
     this.debugOverlay = world === null ? null : new DebugOverlay(this);
+    this.rocks.show(world?.rocks ?? []);
     this.clearWorld();
   }
 
@@ -158,7 +190,7 @@ export class MainScene extends Phaser.Scene {
     this.prediction.reset();
     this.interpolation.clear();
     this.clock.reset();
-    this.followCamera.follow(this.campfire.container);
+    this.followCamera.follow(FIRE_POINT);
   }
 
   // turning the keyboard manager off..

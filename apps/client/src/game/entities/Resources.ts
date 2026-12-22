@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { WorldResource } from '@ft/shared';
 import { color } from '../utils/color.ts';
+import type { Perspective } from '../view/Perspective.ts';
 
 const WOOD_FILL = '#8d5524';
 const WOOD_STROKE = '#3e2723';
@@ -62,6 +63,7 @@ export class Resources {
       const resource = resources[index];
       if (this.byId.has(resource.id) === false) {
         const shape = createResourceShape(this.scene, resource);
+        shape.setData('ground', { x: resource.x, y: resource.y });
         this.byId.set(resource.id, shape);
       }
       index++;
@@ -79,6 +81,14 @@ export class Resources {
         this.byId.delete(resourceId);
       }
       removeIndex++;
+    }
+  }
+
+  place(view: Perspective): void {
+    for (const shape of this.byId.values()) {
+      const ground = shape.getData('ground') as { x: number; y: number };
+      const at = view.project(ground.x, ground.y);
+      shape.setPosition(at.x, at.y).setScale(at.scale, at.groundScaleY).setDepth(at.y);
     }
   }
 

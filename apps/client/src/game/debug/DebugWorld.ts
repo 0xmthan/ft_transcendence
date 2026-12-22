@@ -2,7 +2,6 @@ import {
   FIRE,
   RESOURCES,
   SNOW,
-  isInSnow,
   movePlayer,
   type HeldKeys,
   type PlayerInventory,
@@ -19,6 +18,8 @@ const BOT_TURN_SECONDS = 1.5;
 // a slow frame or a hidden tab must not make players jump
 const MAX_STEP_SECONDS = 0.1;
 const NOTIFY_SECONDS = 0.1;
+// the snow edge slider's range
+export const SNOW_RADIUS_RANGE = { min: FIRE.radius + 50, max: 950, step: 10 };
 
 export type TemperatureMode = 'normal' | 'warm' | 'frozen';
 
@@ -39,6 +40,7 @@ export interface DebugView {
   botCount: number;
   canAddBot: boolean;
   hitboxes: boolean;
+  snowRadius: number;
 }
 
 function createPlayer(userId: number, username: string, { x, y }: Position): PlayerState {
@@ -67,7 +69,10 @@ export class DebugWorld {
   readonly self = createPlayer(SELF_ID, 'You', PLACES.fire);
   readonly bots: PlayerState[] = [];
   resources: WorldResource[] = [];
+  readonly rocks: readonly Position[] = [{ x: PLACES.fire.x + 50, y: PLACES.fire.y + 90 }];
   hitboxes = false;
+  // replaces SNOW.radius here, so the edge can be moved to try a bigger area
+  snowRadius: number = SNOW.radius;
   private temperature: TemperatureMode = 'normal';
   private nextResourceId = 1;
   private time = 0;
@@ -135,6 +140,11 @@ export class DebugWorld {
     this.notify();
   }
 
+  setSnowRadius(radius: number) {
+    this.snowRadius = radius;
+    this.notify();
+  }
+
   toggleHitboxes() {
     this.hitboxes = !this.hitboxes;
     this.notify();
@@ -159,7 +169,8 @@ export class DebugWorld {
   private updateTemperature(player: PlayerState, seconds: number) {
     if (this.temperature === 'normal') {
       const nearFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= FIRE.radius;
-      const cooling = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
+      const inSnow = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) > this.snowRadius;
+      const cooling = inSnow ? SNOW.coolPerSecond : FIRE.coolPerSecond;
       const change = (nearFire ? FIRE.heatPerSecond : -cooling) * seconds;
       player.body_temp = Math.min(Math.max(player.body_temp + change, FIRE.minTemp), FIRE.maxTemp);
     } else {
@@ -195,6 +206,7 @@ export class DebugWorld {
       botCount: this.bots.length,
       canAddBot: this.bots.length < MAX_BOTS,
       hitboxes: this.hitboxes,
+      snowRadius: this.snowRadius,
     };
   }
 }

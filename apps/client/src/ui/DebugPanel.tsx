@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { PLACES, type DebugWorld, type TemperatureMode } from '../game/debug/DebugWorld.ts';
+import { PLACES, SNOW_RADIUS_RANGE, type DebugWorld, type TemperatureMode } from '../game/debug/DebugWorld.ts';
 import Card from './Card.tsx';
 import { HudView } from './PlayerHud.tsx';
 
@@ -77,6 +77,16 @@ export default function DebugPanel({ world }: { world: DebugWorld }) {
           <Chip onClick={() => world.dropResource('wood')}>Drop wood</Chip>
           <Chip onClick={() => world.dropResource('stone')}>Drop stone</Chip>
           <Chip onClick={() => world.emptyInventory()}>Empty bag</Chip>
+        </Row>
+        <Row label={`Snow edge (${view.snowRadius} px)`}>
+          <input
+            type="range"
+            aria-label="Snow edge"
+            {...SNOW_RADIUS_RANGE}
+            value={view.snowRadius}
+            onChange={(event) => world.setSnowRadius(Number(event.target.value))}
+            className="w-full cursor-pointer accent-fire-500"
+          />
         </Row>
         <Row label="Show">
           <Chip pressed={view.hitboxes} onClick={() => world.toggleHitboxes()}>

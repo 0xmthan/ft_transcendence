@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { FIRE, PLAYER, RESOURCES, SNOW } from '@ft/shared';
+import { FIRE, PLAYER, RESOURCES } from '@ft/shared';
 import { color } from '../utils/color.ts';
+import type { Perspective } from '../view/Perspective.ts';
 import type { DebugWorld } from './DebugWorld.ts';
 
 // draws the shapes the game rules really use, to compare them with the art
@@ -11,21 +12,47 @@ export class DebugOverlay {
     this.graphics = scene.add.graphics().setDepth(Number.MAX_SAFE_INTEGER);
   }
 
-  draw(world: DebugWorld) {
+  draw(world: DebugWorld, view: Perspective) {
     const g = this.graphics.clear();
     if (!world.hitboxes) return;
+    const at = (x: number, y: number) => view.project(x, y);
+    const shape = (points: { x: number; y: number }[]) =>
+      g.strokePoints(
+        points.map((p) => new Phaser.Math.Vector2(at(p.x, p.y))),
+        true,
+      );
+    const ring = (x: number, y: number, r: number) =>
+      shape(
+        Array.from({ length: 64 }, (_, i) => ({
+          x: x + Math.cos((i / 64) * Math.PI * 2) * r,
+          y: y + Math.sin((i / 64) * Math.PI * 2) * r,
+        })),
+      );
 
-    g.lineStyle(2, color('#ffa53a')).strokeCircle(FIRE.x, FIRE.y, FIRE.radius);
-    g.lineStyle(2, color('#4fc3f7')).strokeCircle(FIRE.x, FIRE.y, SNOW.radius);
+    g.lineStyle(2, color('#ffa53a'));
+    ring(FIRE.x, FIRE.y, FIRE.radius);
+    g.lineStyle(2, color('#4fc3f7'));
+    ring(FIRE.x, FIRE.y, world.snowRadius);
 
     for (const { x, y } of world.players) {
+      const w = PLAYER.width / 2;
+      const h = PLAYER.height / 2;
       g.lineStyle(1, color('#ff00ff'));
-      g.strokeRect(x - PLAYER.width / 2, y - PLAYER.height / 2, PLAYER.width, PLAYER.height);
-      g.lineStyle(1, color('#81c784')).strokeCircle(x, y, RESOURCES.pickupRadius);
+      shape([
+        { x: x - w, y: y - h },
+        { x: x + w, y: y - h },
+        { x: x + w, y: y + h },
+        { x: x - w, y: y + h },
+      ]);
+      g.lineStyle(1, color('#81c784'));
+      ring(x, y, RESOURCES.pickupRadius);
     }
     // a piece is picked up when its center is inside the green circle
     g.fillStyle(color('#ff00ff'));
-    for (const { x, y } of world.resources) g.fillCircle(x, y, 3);
+    for (const { x, y } of world.resources) {
+      const p = at(x, y);
+      g.fillCircle(p.x, p.y, 3);
+    }
   }
 
   destroy() {

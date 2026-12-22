@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { PLAYER } from '@ft/shared';
 import { color } from '../utils/color.ts';
+import type { Perspective } from '../view/Perspective.ts';
 
 const SELF_COLOR = '#f7684f';
 const OTHER_COLOR = '#81c784';
@@ -15,9 +16,13 @@ export class Player {
   private readonly body: Phaser.GameObjects.Rectangle;
   private readonly nameTag: Phaser.GameObjects.Text;
   private readonly baseColor: number;
+  private groundX: number;
+  private groundY: number;
 
   constructor(scene: Phaser.Scene, x: number, y: number, name: string, isSelf: boolean) {
     this.baseColor = color(isSelf ? SELF_COLOR : OTHER_COLOR);
+    this.groundX = x;
+    this.groundY = y;
     this.body = scene.add.rectangle(x, y, PLAYER.width, PLAYER.height, this.baseColor);
     this.nameTag = scene.add
       .text(x, y, name, {
@@ -37,16 +42,24 @@ export class Player {
   }
 
   get x() {
-    return this.body.x;
+    return this.groundX;
   }
 
   get y() {
-    return this.body.y;
+    return this.groundY;
   }
 
   setPosition(x: number, y: number) {
+    this.groundX = x;
+    this.groundY = y;
     this.body.setPosition(x, y);
     this.nameTag.setPosition(x, y - PLAYER.height / 2 - NAME_GAP);
+  }
+
+  place(view: Perspective) {
+    const at = view.project(this.groundX, this.groundY);
+    this.body.setOrigin(0.5, 1).setScale(at.scale).setPosition(at.x, at.y).setDepth(at.y);
+    this.nameTag.setPosition(at.x, at.y - PLAYER.height * at.scale - NAME_GAP).setDepth(100_000 + at.y);
   }
 
   setConnected(connected: boolean) {
