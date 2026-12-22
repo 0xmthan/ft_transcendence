@@ -7,8 +7,9 @@ export const FIRE = {
   // radius (px) inside which players warm up (the visual ring shows this area)
   radius: 250,
   // temperature change per second inside / outside the fire's radius
+  // outside it, the forest doesn't cool you.. only the snow does (SNOW.coolPerSecond)
   heatPerSecond: 20,
-  coolPerSecond: 10,
+  coolPerSecond: 0,
   minTemp: 0,
   maxTemp: 100,
   // movement multiplier applied when a player is exhausted (temp == 0); MVP has no death
