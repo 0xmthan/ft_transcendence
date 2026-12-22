@@ -1,4 +1,4 @@
-import { movePlayer, type HeldKeys, type Position } from '@ft/shared';
+import { movePlayer, WORLD_OBSTACLES, type HeldKeys, type Position } from '@ft/shared';
 import { NO_KEYS } from '../input/MoveInput.ts';
 import { positionAt, type TimedPosition } from './timeline.ts';
 
@@ -23,7 +23,13 @@ export class Prediction {
   // keys: held from now on, the same moment they are sent to the server
   update(keys: HeldKeys, now: number) {
     if (this.current !== null) {
-      this.current = movePlayer(this.current, this.keys, (now - this.updatedAt) / 1000, this.speedMultiplier);
+      this.current = movePlayer(
+        this.current,
+        this.keys,
+        (now - this.updatedAt) / 1000,
+        this.speedMultiplier,
+        WORLD_OBSTACLES,
+      );
       this.history.push({ time: now, ...this.current });
       while (this.history[0].time < now - 2000) this.history.shift();
     }

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FIRE, PLAYER, RESOURCES } from '@ft/shared';
+import { FEET_RADIUS, FIRE, PLAYER, RESOURCES } from '@ft/shared';
 import { color } from '../utils/color.ts';
 import type { Perspective } from '../view/Perspective.ts';
 import type { DebugWorld } from './DebugWorld.ts';
@@ -33,6 +33,18 @@ export class DebugOverlay {
     ring(FIRE.x, FIRE.y, FIRE.radius);
     g.lineStyle(2, color('#4fc3f7'));
     ring(FIRE.x, FIRE.y, world.snowRadius);
+    // players can't walk into these
+    g.lineStyle(2, color('#ff5252'));
+    for (const { x, y, radius, to } of world.obstacles) {
+      const end = to ?? { x, y };
+      const angle = Math.atan2(end.y - y, end.x - x);
+      const half = (cx: number, cy: number, start: number) =>
+        Array.from({ length: 17 }, (_, i) => {
+          const a = start + (i / 16) * Math.PI;
+          return { x: cx + Math.cos(a) * radius, y: cy + Math.sin(a) * radius };
+        });
+      shape([...half(end.x, end.y, angle - Math.PI / 2), ...half(x, y, angle + Math.PI / 2)]);
+    }
 
     for (const { x, y } of world.players) {
       const w = PLAYER.width / 2;
@@ -46,6 +58,8 @@ export class DebugOverlay {
       ]);
       g.lineStyle(1, color('#81c784'));
       ring(x, y, RESOURCES.pickupRadius);
+      g.lineStyle(2, color('#ff5252'));
+      ring(x, y, FEET_RADIUS);
     }
     // a piece is picked up when its center is inside the green circle
     g.fillStyle(color('#ff00ff'));

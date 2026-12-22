@@ -3,6 +3,7 @@ import {
   SNOW,
   isInSnow,
   movePlayer,
+  WORLD_OBSTACLES,
   type GameSnapshot,
   type PlayerInventory,
   type PlayerState,
@@ -179,7 +180,7 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
     }
 
     const speedMultiplier = player.exhausted ? FIRE.exhaustedSpeedMultiplier : 1;
-    const next = movePlayer(player, player.input, deltaSeconds, speedMultiplier);
+    const next = movePlayer(player, player.input, deltaSeconds, speedMultiplier, WORLD_OBSTACLES);
     player.x = next.x;
     player.y = next.y;
   }

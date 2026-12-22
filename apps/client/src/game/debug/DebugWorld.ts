@@ -3,6 +3,9 @@ import {
   RESOURCES,
   SNOW,
   movePlayer,
+  fireObstacles,
+  ROCK_RADIUS,
+  type Obstacle,
   type HeldKeys,
   type PlayerInventory,
   type PlayerState,
@@ -82,6 +85,11 @@ export class DebugWorld {
   private sinceNotify = 0;
   private readonly listeners = new Set<() => void>();
   private view = this.createView();
+
+  // the fire of the chosen level, and the rocks
+  get obstacles(): Obstacle[] {
+    return [...fireObstacles(this.fireLevel), ...this.rocks.map((rock) => ({ ...rock, radius: ROCK_RADIUS }))];
+  }
 
   get players(): PlayerState[] {
     return [this.self, ...this.bots];
@@ -169,7 +177,8 @@ export class DebugWorld {
   readonly getView = () => this.view;
 
   private move(player: PlayerState, keys: HeldKeys, seconds: number) {
-    const next = movePlayer(player, keys, seconds, player.exhausted ? FIRE.exhaustedSpeedMultiplier : 1);
+    const multiplier = player.exhausted ? FIRE.exhaustedSpeedMultiplier : 1;
+    const next = movePlayer(player, keys, seconds, multiplier, this.obstacles);
     player.x = next.x;
     player.y = next.y;
   }
