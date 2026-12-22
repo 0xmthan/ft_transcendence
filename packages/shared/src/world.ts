@@ -16,15 +16,23 @@ export const FIRE = {
   exhaustedSpeedMultiplier: 0.35,
 } as const;
 
-// everything farther than radius from the fire is snow; the border is fixed, it doesn't move when the fire grows
+// everything farther than radius from the fire is snow.. a bigger fire melts it back (snowRadius)
 export const SNOW = {
-  radius: 700,
+  radius: 500,
   // replaces FIRE.coolPerSecond while the player stands in the snow
   coolPerSecond: 20,
 } as const;
 
 export function isInSnow(x: number, y: number): boolean {
   return Math.hypot(x - FIRE.x, y - FIRE.y) > SNOW.radius;
+}
+
+const SNOW_RADIUS_BY_LEVEL = [SNOW.radius, 900, 1300, 1700];
+
+export const MAX_SNOW_RADIUS = SNOW_RADIUS_BY_LEVEL[SNOW_RADIUS_BY_LEVEL.length - 1];
+
+export function snowRadius(fireLevel: number): number {
+  return SNOW_RADIUS_BY_LEVEL[fireLevel - 1];
 }
 
 export type ResourceKind = 'wood' | 'stone';

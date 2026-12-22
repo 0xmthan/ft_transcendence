@@ -69,7 +69,7 @@ export class MainScene extends Phaser.Scene {
   }
 
   create() {
-    this.ground = new Ground(this);
+    this.ground = new Ground(this, this.perspective);
     this.campfire = new Campfire(this, MAP.width / 2, MAP.height / 2);
     // the drawings replace the placeholder square and its glow
     this.campfire.container.setVisible(false);

@@ -36,7 +36,7 @@ export class FireGlow {
   // x, y: the fire on the ground.. time: ms, for the flicker
   place(view: Perspective, x: number, y: number, time: number) {
     const flicker = Math.sin(time * 0.007) * 0.5 + Math.sin(time * 0.019 + 1) * 0.3 + Math.sin(time * 0.041 + 2) * 0.2;
-    const radius = RADII[this.level - 1] * (1 + flicker * 0.02);
+    const radius = RADII[this.level - 1] * 1.2 * (1 + flicker * 0.02);
     placeGroundMesh(this.mesh, view, x - radius, y - radius, radius * 2, CELLS);
     this.mesh.setAlpha(0.88 + flicker * 0.12);
   }

@@ -4,8 +4,8 @@ import type { PlayerInput } from './realtime.ts';
 // if they differ, players get pulled back while walking
 
 export const MAP = {
-  width: 2000,
-  height: 2000,
+  width: 6000,
+  height: 6000,
 } as const;
 
 export const PLAYER = {

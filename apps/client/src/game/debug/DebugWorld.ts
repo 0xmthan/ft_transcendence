@@ -3,6 +3,7 @@ import {
   RESOURCES,
   SNOW,
   movePlayer,
+  snowRadius,
   fireObstacles,
   ROCK_RADIUS,
   type Obstacle,
@@ -21,8 +22,6 @@ const BOT_TURN_SECONDS = 1.5;
 // a slow frame or a hidden tab must not make players jump
 const MAX_STEP_SECONDS = 0.1;
 const NOTIFY_SECONDS = 0.1;
-// the snow edge slider's range
-export const SNOW_RADIUS_RANGE = { min: FIRE.radius + 50, max: 950, step: 10 };
 
 export type TemperatureMode = 'normal' | 'warm' | 'frozen';
 
@@ -43,7 +42,6 @@ export interface DebugView {
   botCount: number;
   canAddBot: boolean;
   hitboxes: boolean;
-  snowRadius: number;
   fireLevel: number;
 }
 
@@ -75,8 +73,6 @@ export class DebugWorld {
   resources: WorldResource[] = [];
   readonly rocks: readonly Position[] = [{ x: PLACES.fire.x + 50, y: PLACES.fire.y + 90 }];
   hitboxes = false;
-  // replaces SNOW.radius here, so the edge can be moved to try a bigger area
-  snowRadius: number = SNOW.radius;
   // which campfire drawing sits at the fire.. the others are shown above and below it
   fireLevel = 1;
   private temperature: TemperatureMode = 'normal';
@@ -89,6 +85,11 @@ export class DebugWorld {
   // the fire of the chosen level, and the rocks
   get obstacles(): Obstacle[] {
     return [...fireObstacles(this.fireLevel), ...this.rocks.map((rock) => ({ ...rock, radius: ROCK_RADIUS }))];
+  }
+
+  // the fire level melts the snow back
+  get snowRadius(): number {
+    return snowRadius(this.fireLevel);
   }
 
   get players(): PlayerState[] {
@@ -148,11 +149,6 @@ export class DebugWorld {
 
   emptyInventory() {
     this.self.inventory = { wood: 0, stone: 0 };
-    this.notify();
-  }
-
-  setSnowRadius(radius: number) {
-    this.snowRadius = radius;
     this.notify();
   }
 
@@ -223,7 +219,6 @@ export class DebugWorld {
       botCount: this.bots.length,
       canAddBot: this.bots.length < MAX_BOTS,
       hitboxes: this.hitboxes,
-      snowRadius: this.snowRadius,
       fireLevel: this.fireLevel,
     };
   }

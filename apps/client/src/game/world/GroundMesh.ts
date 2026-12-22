@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import type { Perspective } from '../view/Perspective.ts';
 
-export function createGroundMesh(scene: Phaser.Scene, key: string, cells: number, depth: number) {
+// repeat: how many times the picture is repeated across.. only works for pictures whose size is a power of 2
+export function createGroundMesh(scene: Phaser.Scene, key: string, cells: number, depth: number, repeat = 1) {
   const vertices: number[] = [];
   const indices: number[] = [];
   const row = cells + 1;
   for (let y = 0; y <= cells; y++) {
-    for (let x = 0; x <= cells; x++) vertices.push(0, 0, x / cells, y / cells);
+    for (let x = 0; x <= cells; x++) vertices.push(0, 0, (x / cells) * repeat, (y / cells) * repeat);
   }
   for (let y = 0; y < cells; y++) {
     for (let x = 0; x < cells; x++) {

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { MAP } from '@ft/shared';
-import type { Perspective } from '../view/Perspective.ts';
+import { Perspective } from '../view/Perspective.ts';
 
 // how quickly the camera catches up to its target
 const CATCH_UP = 4;
@@ -13,6 +13,10 @@ const ZOOM_PER_WHEEL_PX = 0.0015; // a typical notch is ~100px -> ~15% zoom
 const ZOOM_CATCH_UP = 10;
 
 type Target = { x: number; y: number };
+
+function clampInside(value: number, min: number, max: number) {
+  return min > max ? (min + max) / 2 : Phaser.Math.Clamp(value, min, max);
+}
 
 export class FollowCamera {
   private cam: Phaser.Cameras.Scene2D.Camera;
@@ -78,10 +82,11 @@ export class FollowCamera {
     const zt = 1 - Math.exp((-ZOOM_CATCH_UP * delta) / 1000);
     this.zoom += (this.targetZoom - this.zoom) * zt;
 
-    // keep the focus on the map
+    // the camera stops before the screen shows past the edge of the map
+    const visible = Perspective.visibleGround(this.zoom, cam.width, cam.height);
     const focus = {
-      x: Phaser.Math.Clamp(this.focus.x, 0, MAP.width),
-      y: Phaser.Math.Clamp(this.focus.y, 0, MAP.height),
+      x: clampInside(this.focus.x, visible.halfWidth, MAP.width - visible.halfWidth),
+      y: clampInside(this.focus.y, visible.ahead, MAP.height - visible.behind),
     };
     this.perspective.set(focus, this.zoom, cam.width, cam.height);
   }

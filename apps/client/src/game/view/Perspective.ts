@@ -1,11 +1,19 @@
 import type { Position } from '@ft/shared';
 
 // 90 would be straight down from above
-const TILT = (50 * Math.PI) / 180;
+export const TILT = (50 * Math.PI) / 180;
 // smaller = stronger perspective
-const DISTANCE = 900;
+export const DISTANCE = 900;
 // so nothing blows up near the bottom edge
-const MIN_DEPTH = DISTANCE * 0.25;
+export const MIN_DEPTH = DISTANCE * 0.25;
+
+// how much ground the screen shows around the focus: up to ahead px farther, behind px nearer,
+// and halfWidth px to each side at the top of the screen, where it shows the most
+export interface VisibleGround {
+  ahead: number;
+  behind: number;
+  halfWidth: number;
+}
 
 export interface Projected {
   x: number;
@@ -32,6 +40,11 @@ export class Perspective {
     this.centerY = height / 2;
   }
 
+  // what a shader needs to turn screen px back into ground px
+  get settings() {
+    return { focusX: this.focusX, focusY: this.focusY, zoom: this.zoom, centerX: this.centerX, centerY: this.centerY };
+  }
+
   project(x: number, y: number): Projected {
     const forward = this.focusY - y; // positive = farther away
     const depth = Math.max(MIN_DEPTH, DISTANCE + forward * Math.cos(TILT));
@@ -42,5 +55,17 @@ export class Perspective {
       scale,
       groundScaleY: (scale * Math.sin(TILT) * DISTANCE) / depth,
     };
+  }
+
+  // the inverse of project() for the top and bottom edges of the screen
+  static visibleGround(zoom: number, width: number, height: number): VisibleGround {
+    const half = height / 2;
+    const sin = Math.sin(TILT);
+    const cos = Math.cos(TILT);
+    // solves half = forward * sin * scale for forward, with scale = zoom * DISTANCE / (DISTANCE + forward * cos)
+    const ahead = (half * DISTANCE) / Math.max(1e-6, zoom * DISTANCE * sin - half * cos);
+    const behind = (half * DISTANCE) / (zoom * DISTANCE * sin + half * cos);
+    const topScale = (zoom * DISTANCE) / (DISTANCE + ahead * cos);
+    return { ahead, behind, halfWidth: width / 2 / topScale };
   }
 }
