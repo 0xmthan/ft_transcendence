@@ -40,6 +40,12 @@ pnpm db:up   # dev database only
 pnpm dev     # client on http://localhost:5173, server on :3000
 ```
 
+To test art and mechanics without a server, database or login, run only the client and pick **Debug world** in the main menu. It is not part of production builds.
+
+```sh
+pnpm --filter @ft/client dev
+```
+
 ## Team Information
 
 There are four of us, so everyone is a Developer and three members also hold one extra role, as the subject allows for a 4-person team. The full scope of each role and how it maps to our workflow is in [#20](https://github.com/0xmthan/ft_transcendence/issues/20).
