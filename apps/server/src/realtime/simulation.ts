@@ -197,10 +197,53 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
   }
 }
 
+//returns the squared distance between two players
+export function getDistanceSqBetweenPlayers(first: RoomPlayer, second: RoomPlayer): number {
+  const deltaX = first.x - second.x;
+  const deltaY = first.y - second.y;
+  return deltaX * deltaX + deltaY * deltaY;
+}
+
+//checks one player pair and marks both as merged when their lit torches are close enough
+function markMergedPair(first: RoomPlayer, second: RoomPlayer, mergedPlayers: Map<number, boolean>): void {
+  if (first.connected === false || second.connected === false) {
+    return;
+  }
+  if (first.torch.lit === false || second.torch.lit === false) {
+    return;
+  }
+
+  const mergeRadiusSq = TORCH.mergeRadius * TORCH.mergeRadius;
+  if (getDistanceSqBetweenPlayers(first, second) <= mergeRadiusSq) {
+    mergedPlayers.set(first.userId, true);
+    mergedPlayers.set(second.userId, true);
+  }
+}
+
+//checks every unordered player pair once (i < j) and returns userId -> isMerged
+export function findMergedPlayers(players: Map<number, RoomPlayer>): Map<number, boolean> {
+  const playerList = Array.from(players.values());
+  const mergedPlayers = new Map<number, boolean>();
+
+  let firstIndex = 0;
+  while (firstIndex < playerList.length) {
+    let secondIndex = firstIndex + 1;
+    while (secondIndex < playerList.length) {
+      markMergedPair(playerList[firstIndex], playerList[secondIndex], mergedPlayers);
+      secondIndex = secondIndex + 1;
+    }
+    firstIndex = firstIndex + 1;
+  }
+
+  return mergedPlayers;
+}
+
 //homeostasis: inside the fire radius players warm up and refill their torch, outside they cool down (faster in the snow)
-//a lit torch slows cooling; duels disable the torch; temperature is clamped to [minTemp, maxTemp]
+//a lit torch slows cooling, and two nearby lit torches merge for stronger warmth; duels disable the torch
+//temperature is clamped to [minTemp, maxTemp]
 export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds: number, mode: RoomMode): void {
   const playerList = Array.from(players.values());
+  const mergedPlayers = findMergedPlayers(players);
   let index = 0;
 
   while (index < playerList.length) {
@@ -224,8 +267,9 @@ export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds
     }
 
     const coolPerSecond = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
+    const isMerged = mergedPlayers.get(player.userId) === true;
     const litCoolMultiplier = player.torch.lit ? TORCH.warmthMultiplier : 1;
-    const rate = insideFire ? FIRE.heatPerSecond : -coolPerSecond * litCoolMultiplier;
+    const rate = insideFire ? FIRE.heatPerSecond : -coolPerSecond * litCoolMultiplier * (isMerged ? TORCH.mergedWarmthMultiplier : 1);
 
     player.body_temp = Math.min(Math.max(player.body_temp + rate * deltaSeconds, FIRE.minTemp), FIRE.maxTemp);
     player.exhausted = player.body_temp <= FIRE.minTemp;

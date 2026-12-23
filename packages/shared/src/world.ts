@@ -20,6 +20,9 @@ export const TORCH = {
   fuelSeconds: 30,
   // while lit, the outside cooling rate is multiplied by this value
   warmthMultiplier: 0.25,
+  // two lit torches within this distance (px) merge and warm more strongly
+  mergeRadius: 120,
+  mergedWarmthMultiplier: 0.1,
 } as const;
 
 // everything farther than radius from the fire is snow; the border is fixed, it doesn't move when the fire grows
