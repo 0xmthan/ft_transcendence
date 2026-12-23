@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import type { HeldKeys } from '@ft/shared';
 
-type MoveKeys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
+type MoveKeys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd' | 'e', Phaser.Input.Keyboard.Key>;
 
-export const NO_KEYS: HeldKeys = { up: false, down: false, left: false, right: false };
+export const NO_KEYS: HeldKeys = { up: false, down: false, left: false, right: false, e: false };
 
 // WASD / arrow keys -> which directions are held
 export class MoveInput {
@@ -20,6 +20,7 @@ export class MoveInput {
       a: K.A,
       s: K.S,
       d: K.D,
+      e: K.E,
     }) as MoveKeys;
   }
 
@@ -30,6 +31,7 @@ export class MoveInput {
       down: k.down.isDown || k.s.isDown,
       left: k.left.isDown || k.a.isDown,
       right: k.right.isDown || k.d.isDown,
+      e: k.e.isDown,
     };
   }
 }

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FIRE, PLAYER, RESOURCES, SNOW } from '@ft/shared';
+import { FIRE, PLAYER, RESOURCES, SNOW, getFireRadius } from '@ft/shared';
 import { color } from '../utils/color.ts';
 import type { DebugWorld } from './DebugWorld.ts';
 
@@ -15,7 +15,7 @@ export class DebugOverlay {
     const g = this.graphics.clear();
     if (!world.hitboxes) return;
 
-    g.lineStyle(2, color('#ffa53a')).strokeCircle(FIRE.x, FIRE.y, FIRE.radius);
+    g.lineStyle(2, color('#ffa53a')).strokeCircle(FIRE.x, FIRE.y, getFireRadius(world.fire.level));
     g.lineStyle(2, color('#4fc3f7')).strokeCircle(FIRE.x, FIRE.y, SNOW.radius);
 
     for (const { x, y } of world.players) {

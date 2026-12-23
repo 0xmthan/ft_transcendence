@@ -1,4 +1,12 @@
-import type { ResourceKind, RoomMode, RoomPhase, RoomResult, WorldResource } from '@ft/shared';
+import type {
+  FireState,
+  ResourceKind,
+  RoomMode,
+  RoomPhase,
+  RoomResult,
+  WorldInstance,
+  WorldResource,
+} from '@ft/shared';
 import type { ClientSocket, GameSocketServer } from '../auth.ts';
 import type { RoomPlayer } from '../simulation.ts';
 
@@ -6,6 +14,8 @@ export interface PendingRespawn {
   kind: ResourceKind;
   spawnAt: number;
 }
+
+export type RoomInstance = WorldInstance<Room, RoomPlayer>;
 
 //typedefs
 export interface Room {
@@ -22,6 +32,9 @@ export interface Room {
   tick: number;
   lastTickAt: number;
   tickInterval: ReturnType<typeof setInterval> | null;
+  startedAt: number;
+  fire: FireState;
+  instances: Set<RoomInstance>;
 }
 
 export interface RoomStore {

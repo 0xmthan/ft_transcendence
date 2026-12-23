@@ -1,4 +1,4 @@
-import { REALTIME, type PlayerState, type RoomCloseReason, type RoomState } from '@ft/shared';
+import { FIRE, PLAYER, REALTIME, type PlayerState, type RoomCloseReason, type RoomState } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { updateRoomResources } from '../resources.ts';
 import {
@@ -11,6 +11,7 @@ import {
   type RoomPlayer,
 } from '../simulation.ts';
 import type { Room, RoomStore } from './types.ts';
+import { checkCollision, checkInteractions } from '../interaction.ts';
 
 const TICK_INTERVAL_MS = 1000 / REALTIME.tickRate;
 const MAX_DELTA_SECONDS = 0.1;
@@ -33,8 +34,12 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   }
 
   stepPlayers(room.players, deltaSeconds);
-  updateTemperature(room.players, deltaSeconds);
+  updateTemperature(room.players, deltaSeconds, room.fire.level);
   updateRoomResources(room, now);
+  checkCollision(room, Array.from(room.instances));
+  checkInteractions(room, deltaSeconds * 1000);
+  checkWinState(roomList, room);
+  if (room.phase !== 'playing') return;
   room.tick = room.tick + 1;
 
   const snapshot = buildGameSnapshot(room);
@@ -98,6 +103,11 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
       wood: 0,
       stone: 0,
     },
+    width: PLAYER.width,
+    height: PLAYER.height,
+    interactionTarget: null,
+    activeInteractionKey: null,
+    strokeAmountMs: 0,
   };
 }
 
@@ -231,4 +241,15 @@ export function disposeAllRooms(roomList: RoomStore): void {
 
   roomList.roomCodeToRoom.clear();
   roomList.userIdToRoomCode.clear();
+}
+
+export function checkWinState(roomList: RoomStore, room: Room): void {
+  const maxLevel = 1 + FIRE.expansionLevels.length;
+  if (room.fire.level < maxLevel) {
+    return;
+  }
+
+  const durationSeconds = Math.max(0, Math.round((Date.now() - room.startedAt) / 1000));
+  roomList.socketServer.to(room.code).emit('room:won', { durationSeconds });
+  closeRoom(roomList, room, 'won', null); // döngüyü durdurur, timer'ları ve map kayıtlarını temizler
 }

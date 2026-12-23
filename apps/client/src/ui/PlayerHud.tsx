@@ -1,5 +1,6 @@
-import { FIRE, RESOURCES } from '@ft/shared';
+import { FIRE, RESOURCES, getFireProgress } from '@ft/shared';
 import { usePlayerHud, type PlayerHudState } from '../realtime/usePlayerHud.ts';
+import ProgressBar from './ProgressBar.tsx';
 
 export function PlayerHud({ userId }: { userId: number | null }) {
   return <HudView hud={usePlayerHud(userId)} />;
@@ -13,11 +14,20 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
   let exhausted = false;
   let wood = 0;
   let stone = 0;
+  let nearFire = false;
+  let fireWoodInPool = 0;
+  let fireRequiredWood = 0;
+  let feedProgress = 0;
   if (hud !== null) {
     temp = Math.round(hud.body_temp);
     exhausted = hud.exhausted;
     wood = hud.inventory.wood;
     stone = hud.inventory.stone;
+    nearFire = hud.interactionTarget?.kind === 'campfire';
+    feedProgress = hud.interactionTarget?.progress ?? 0;
+    const fireProgress = getFireProgress(hud.fire.woodPool);
+    fireWoodInPool = fireProgress.woodInPool;
+    fireRequiredWood = fireProgress.requiredWood;
   }
 
   const percentage = (temp / FIRE.maxTemp) * 100;
@@ -76,6 +86,33 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
             </span>
           </span>
         </div>
+        {nearFire && (
+          <div
+            data-testid="fire-panel"
+            className="flex flex-col gap-1.5 rounded-lg border border-fire-500/40 bg-black/60 px-3 py-1.5 text-xs backdrop-blur-sm"
+          >
+            <div className="flex items-center gap-4">
+              <span className="flex items-center gap-1.5">
+                <span className="text-white/70">Fire wood</span>
+                <span data-testid="fire-wood-pool" className="font-semibold tabular-nums text-fire-300">
+                  {fireWoodInPool}/{fireRequiredWood}
+                </span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="text-white/70">Your wood</span>
+                <span data-testid="fire-inventory-wood" className="font-semibold tabular-nums text-white">
+                  {wood}/{RESOURCES.carryLimit.wood}
+                </span>
+              </span>
+            </div>
+            {feedProgress > 0 && (
+              <div data-testid="fire-feed-progress" className="flex items-center gap-2">
+                <span className="text-white/70">Hold E</span>
+                <ProgressBar value={feedProgress} label="Feed fire" className="w-32" />
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </>
   );

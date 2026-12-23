@@ -136,6 +136,7 @@ export class MainScene extends Phaser.Scene {
 
     this.resources.sync(snapshot.resources);
     this.players.sync(snapshot.players, this.selfId);
+    this.campfire.setLevel(snapshot.fire.level); //TODO Campfire görsel büyümesinin getFireRadius ve BASE_BODY_SIZE / BODY_SIZE_PER_LEVEL ile eşleştiğini tarayıcıda kontrol etmelisin.
     this.followCamera.follow(this.players.get(this.selfId) ?? this.campfire.container);
   }
 

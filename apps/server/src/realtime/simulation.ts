@@ -1,15 +1,22 @@
 import {
   FIRE,
   SNOW,
+  getFireRadius,
   isInSnow,
   movePlayer,
+  type Box,
   type GameSnapshot,
+  type InteractionKey,
+  type PlayerInteractionState,
   type PlayerInventory,
+  type FireState,
   type PlayerState,
   type RoomMode,
   type RoomPhase,
+  type WorldInstance,
   type WorldResource,
 } from '@ft/shared';
+import type { Room } from './rooms/types.ts';
 
 const CAMPFIRE_X = FIRE.x;
 const CAMPFIRE_Y = FIRE.y;
@@ -48,14 +55,13 @@ export interface PlayerInputState {
   down: boolean;
   left: boolean;
   right: boolean;
+  e: boolean;
 }
 
-export interface RoomPlayer {
+export interface RoomPlayer extends Box {
   userId: number;
   username: string;
   socketId: string | null;
-  x: number;
-  y: number;
   connected: boolean;
   input: PlayerInputState;
   lastInputSeq: number;
@@ -63,6 +69,36 @@ export interface RoomPlayer {
   body_temp: number;
   exhausted: boolean;
   inventory: PlayerInventory;
+  interactionTarget: WorldInstance<Room, RoomPlayer> | null;
+  activeInteractionKey: InteractionKey | null;
+  strokeAmountMs: number; // amount of time (ms) key is held for Interactable.strokeDuration
+}
+
+function toPlayerInteractionState(player: RoomPlayer): PlayerInteractionState | null {
+  const target = player.interactionTarget;
+  if (target === null) {
+    return null;
+  }
+
+  const key = player.activeInteractionKey;
+  const interaction = key !== null ? target.interactions.get(key) : undefined;
+  if (interaction === undefined) {
+    return {
+      targetId: target.id,
+      kind: target.kind,
+      progress: 0,
+    };
+  }
+
+  const duration = interaction.strokeDuration;
+  const rawProgress = duration > 0 ? player.strokeAmountMs / duration : 1;
+  const progress = Math.min(Math.max(rawProgress, 0), 1);
+
+  return {
+    targetId: target.id,
+    kind: target.kind,
+    progress,
+  };
 }
 
 export interface SnapshotRoomContext {
@@ -72,6 +108,7 @@ export interface SnapshotRoomContext {
   hostUserId: number;
   players: Map<number, RoomPlayer>;
   resources: WorldResource[];
+  fire: FireState;
 }
 
 //returns a neutral input state with no movement keys held (used on spawn, disconnect, and reconnect)
@@ -81,6 +118,7 @@ export function createEmptyInput(): PlayerInputState {
     down: false,
     left: false,
     right: false,
+    e: false,
   };
 }
 
@@ -107,7 +145,6 @@ function findClosestPlayerDistanceSq(candidate: SpawnPoint, playerList: RoomPlay
 export function pickSpawnPoint(existingPlayers: Map<number, RoomPlayer>): SpawnPoint {
   if (existingPlayers.size === 0) {
     const firstSpawn = SPAWN_POINTS[0];
-    //TODO fikir: aslında ateşin yanında doğsa yada hemen ateşe gidebilceği yakınlıkta
     return {
       x: firstSpawn.x,
       y: firstSpawn.y,
@@ -160,6 +197,9 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
     };
     player.input = createEmptyInput();
     player.lastInputSeq = -1;
+    player.interactionTarget = null;
+    player.activeInteractionKey = null;
+    player.strokeAmountMs = 0;
     index = index + 1;
   }
 }
@@ -187,7 +227,7 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
 
 //homeostasis: inside the fire radius players warm up, outside they cool down (faster in the snow)
 //temperature is clamped to [minTemp, maxTemp]; reaching 0 marks the player as exhausted
-export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds: number): void {
+export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds: number, fireLevel: number = 1): void {
   const playerList = Array.from(players.values());
   let index = 0;
 
@@ -200,7 +240,7 @@ export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds
     }
 
     const distanceToFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y);
-    const insideFire = distanceToFire <= FIRE.radius;
+    const insideFire = distanceToFire <= getFireRadius(fireLevel);
     const coolPerSecond = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
     const rate = insideFire ? FIRE.heatPerSecond : -coolPerSecond;
 
@@ -209,8 +249,8 @@ export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds
   }
 }
 
-//we are rounding the coordinates to 2 decimal places because sending full floats 30 times a second bloats
-//JSON snapshots while keeping full precision in physics prevents rounding drift
+// we are rounding the coordinates to 2 decimal places because sending full floats 30 times a second bloats
+// JSON snapshots while keeping full precision in physics prevents rounding drift
 export function createPlayerState(player: RoomPlayer): PlayerState {
   return {
     userId: player.userId,
@@ -224,6 +264,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
       wood: player.inventory.wood,
       stone: player.inventory.stone,
     },
+    interactionTarget: toPlayerInteractionState(player),
   };
 }
 
@@ -247,5 +288,6 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     hostUserId: room.hostUserId,
     players: playerStates,
     resources: room.resources,
+    fire: room.fire,
   };
 }

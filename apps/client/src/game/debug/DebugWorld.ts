@@ -2,8 +2,10 @@ import {
   FIRE,
   RESOURCES,
   SNOW,
+  getFireRadius,
   isInSnow,
   movePlayer,
+  type FireState,
   type HeldKeys,
   type PlayerInventory,
   type PlayerState,
@@ -39,6 +41,8 @@ export interface DebugView {
   botCount: number;
   canAddBot: boolean;
   hitboxes: boolean;
+  interactionTarget: PlayerState['interactionTarget'];
+  fire: FireState;
 }
 
 function createPlayer(userId: number, username: string, { x, y }: Position): PlayerState {
@@ -51,13 +55,14 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     body_temp: FIRE.maxTemp,
     exhausted: false,
     inventory: { wood: 0, stone: 0 },
+    interactionTarget: null,
   };
 }
 
 // bots walk in a square, so every facing direction can be checked
 function botKeys(time: number): HeldKeys {
   const side = Math.floor(time / BOT_TURN_SECONDS) % 4;
-  return { right: side === 0, down: side === 1, left: side === 2, up: side === 3 };
+  return { right: side === 0, down: side === 1, left: side === 2, up: side === 3, e: false };
 }
 
 // a world without a server, for testing art and mechanics; development only
@@ -67,6 +72,14 @@ export class DebugWorld {
   readonly self = createPlayer(SELF_ID, 'You', PLACES.fire);
   readonly bots: PlayerState[] = [];
   resources: WorldResource[] = [];
+  readonly fire: FireState = {
+    level: 1,
+    woodPool: 0,
+    x: FIRE.x,
+    y: FIRE.y,
+    width: FIRE.size,
+    height: FIRE.size,
+  };
   hitboxes = false;
   private temperature: TemperatureMode = 'normal';
   private nextResourceId = 1;
@@ -158,7 +171,7 @@ export class DebugWorld {
 
   private updateTemperature(player: PlayerState, seconds: number) {
     if (this.temperature === 'normal') {
-      const nearFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= FIRE.radius;
+      const nearFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= getFireRadius(this.fire.level);
       const cooling = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
       const change = (nearFire ? FIRE.heatPerSecond : -cooling) * seconds;
       player.body_temp = Math.min(Math.max(player.body_temp + change, FIRE.minTemp), FIRE.maxTemp);
@@ -195,6 +208,8 @@ export class DebugWorld {
       botCount: this.bots.length,
       canAddBot: this.bots.length < MAX_BOTS,
       hitboxes: this.hitboxes,
+      interactionTarget: this.self.interactionTarget,
+      fire: this.fire,
     };
   }
 }
