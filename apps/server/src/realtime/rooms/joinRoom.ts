@@ -71,7 +71,7 @@ export function joinRoom(roomList: RoomStore, clientSocket: ClientSocket, rawCod
   }
 
   const spawnPoint = pickSpawnPoint(room.players);
-  const newPlayer = createRoomPlayer(clientSocket, spawnPoint.x, spawnPoint.y, room.mode);
+  const newPlayer = createRoomPlayer(clientSocket, spawnPoint.x, spawnPoint.y);
   room.players.set(userId, newPlayer);
   roomList.userIdToRoomCode.set(userId, roomCode);
   void clientSocket.join(roomCode);

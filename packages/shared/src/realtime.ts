@@ -1,5 +1,6 @@
 import * as zod from 'zod';
-import type { ResourceKind } from './world.ts';
+import type { PlayerInteractionState } from './interaction.ts';
+import type { Box, ResourceKind } from './world.ts';
 
 export const REALTIME = {
   // socket.io path behind nginx; the client connects with io({ path: REALTIME.path })
@@ -24,7 +25,7 @@ export const roomModeSchema = zod.enum(['coop', 'duel']);
 export type RoomMode = zod.infer<typeof roomModeSchema>;
 
 export type RoomPhase = 'waiting' | 'playing' | 'ended';
-export type RoomCloseReason = 'timeout' | 'host_left' | 'empty';
+export type RoomCloseReason = 'timeout' | 'host_left' | 'empty' | 'won';
 
 // player count boundaries per game mode, shared so lobby UI and server check the exact same limits
 export const ROOM_MODE_LIMITS = {
@@ -45,6 +46,7 @@ export const inputSchema = zod.object({
   down: zod.boolean(),
   left: zod.boolean(),
   right: zod.boolean(),
+  e: zod.boolean(),
 });
 
 export type PlayerInput = zod.infer<typeof inputSchema>;
@@ -61,11 +63,6 @@ export interface PlayerInventory {
   stone: number;
 }
 
-export interface PlayerTorch {
-  fuel: number;
-  lit: boolean;
-}
-
 // players are identified by their account id, not socket.id.. so a reconnecting player gets their slot back
 export interface PlayerState {
   userId: number;
@@ -75,9 +72,15 @@ export interface PlayerState {
   connected: boolean;
   body_temp: number;
   exhausted: boolean;
-  outside_fire: boolean;
   inventory: PlayerInventory;
-  torch: PlayerTorch;
+  health: number;
+  huddling: boolean;
+  interactionTarget: PlayerInteractionState | null;
+}
+
+export interface FireState extends Box {
+  woodPool: number;
+  level: number;
 }
 
 export interface RoomState {
@@ -98,6 +101,7 @@ export interface GameSnapshot {
   hostUserId: number;
   players: PlayerState[];
   resources: WorldResource[];
+  fire: FireState;
 }
 
 export type RoomErrorCode =
@@ -137,4 +141,5 @@ export interface ServerToClientEvents {
   'player:left': (payload: { userId: number; reconnectDeadline: number }) => void;
   'player:rejoined': (payload: { userId: number }) => void;
   'room:closed': (payload: { reason: RoomCloseReason }) => void;
+  'room:won': (payload: { durationSeconds: number }) => void;
 }

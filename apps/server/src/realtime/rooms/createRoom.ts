@@ -1,16 +1,19 @@
 import { randomInt } from 'node:crypto';
 import {
+  FIRE,
   REALTIME,
   ROOM_CODE_ALPHABET,
   ROOM_MODE_LIMITS,
   roomModeSchema,
+  type FireState,
   type RoomMode,
   type RoomResult,
 } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { pickSpawnPoint, type RoomPlayer } from '../simulation.ts';
 import { buildRoomState, createRoomPlayer } from './lifecycle.ts';
-import type { Room, RoomStore } from './types.ts';
+import type { Room, RoomInstance, RoomStore } from './types.ts';
+import { createCampfireInstance } from './campfire.ts';
 
 const MAX_CODE_GENERATION_ATTEMPTS = 100;
 
@@ -77,7 +80,11 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket, rawM
   const limits = ROOM_MODE_LIMITS[mode];
   const players = new Map<number, RoomPlayer>();
   const spawn = pickSpawnPoint(players);
-  const hostPlayer = createRoomPlayer(clientSocket, spawn.x, spawn.y, mode);
+  const hostPlayer = createRoomPlayer(clientSocket, spawn.x, spawn.y);
+
+  const fire: FireState = { level: 1, woodPool: 0, x: FIRE.x, y: FIRE.y, height: FIRE.size, width: FIRE.size };
+  const instances: Set<RoomInstance> = new Set();
+  instances.add(createCampfireInstance(fire));
 
   players.set(userId, hostPlayer);
 
@@ -95,6 +102,9 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket, rawM
     tick: 0,
     lastTickAt: Date.now(),
     tickInterval: null,
+    startedAt: Date.now(),
+    fire,
+    instances: instances,
   };
 
   roomList.roomCodeToRoom.set(roomCode, room);

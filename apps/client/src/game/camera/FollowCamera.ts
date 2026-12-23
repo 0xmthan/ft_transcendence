@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { MAP } from '@ft/shared';
+import { Perspective } from '../view/Perspective.ts';
 
 // how quickly the camera catches up to its target
 const CATCH_UP = 4;
@@ -13,6 +14,10 @@ const ZOOM_CATCH_UP = 10;
 
 type Target = { x: number; y: number };
 
+function clampInside(value: number, min: number, max: number) {
+  return min > max ? (min + max) / 2 : Phaser.Math.Clamp(value, min, max);
+}
+
 export class FollowCamera {
   private cam: Phaser.Cameras.Scene2D.Camera;
   private input: Phaser.Input.InputPlugin;
@@ -21,15 +26,18 @@ export class FollowCamera {
   private pointerInside = false;
   private target: Target;
   private targetZoom = 1;
+  private zoom = 1;
+  // the Phaser camera stays still..
+  // the perspective draws the tilted view instead
+  private readonly perspective: Perspective;
 
-  constructor(scene: Phaser.Scene, target: Target) {
+  constructor(scene: Phaser.Scene, target: Target, perspective: Perspective) {
+    this.perspective = perspective;
     this.target = target;
     this.cam = scene.cameras.main;
     this.input = scene.input;
 
-    this.cam.setBounds(0, 0, MAP.width, MAP.height);
     this.focus.set(target.x, target.y);
-    this.cam.centerOn(this.focus.x, this.focus.y);
 
     // 'gameover' = mouse entered the game canvas
     this.input.on(Phaser.Input.Events.GAME_OVER, () => (this.pointerInside = true));
@@ -70,9 +78,16 @@ export class FollowCamera {
     const t = 1 - Math.exp((-CATCH_UP * delta) / 1000);
     this.focus.x += (targetX - this.focus.x) * t;
     this.focus.y += (targetY - this.focus.y) * t;
-    cam.centerOn(this.focus.x, this.focus.y);
 
     const zt = 1 - Math.exp((-ZOOM_CATCH_UP * delta) / 1000);
-    cam.setZoom(cam.zoom + (this.targetZoom - cam.zoom) * zt);
+    this.zoom += (this.targetZoom - this.zoom) * zt;
+
+    // the camera stops before the screen shows past the edge of the map
+    const visible = Perspective.visibleGround(this.zoom, cam.width, cam.height);
+    const focus = {
+      x: clampInside(this.focus.x, visible.halfWidth, MAP.width - visible.halfWidth),
+      y: clampInside(this.focus.y, visible.ahead, MAP.height - visible.behind),
+    };
+    this.perspective.set(focus, this.zoom, cam.width, cam.height);
   }
 }

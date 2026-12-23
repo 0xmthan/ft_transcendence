@@ -3,15 +3,19 @@ import Phaser from 'phaser';
 import type { DebugWorld } from './debug/DebugWorld.ts';
 import { DEBUG_WORLD, MainScene, PLAYING, SELF_ID } from './scenes/MainScene.ts';
 
-export default function Game({
-  playing,
-  selfId,
-  debugWorld,
-}: {
+interface GameProps {
   playing: boolean;
   selfId: number | null;
   debugWorld: DebugWorld | null;
-}) {
+}
+
+const LOADED_AT = Date.now();
+
+export default function Game(props: GameProps) {
+  return <GameCanvas key={LOADED_AT} {...props} />;
+}
+
+function GameCanvas({ playing, selfId, debugWorld }: GameProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
 

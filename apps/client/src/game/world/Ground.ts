@@ -1,40 +1,60 @@
 import Phaser from 'phaser';
-import { FIRE, MAP, SNOW } from '@ft/shared';
-import { color } from '../utils/color.ts';
+import { MAP, SNOW } from '@ft/shared';
+import forestUrl from '../assets/ground-forest.png?no-inline';
+import snowUrl from '../assets/ground-snow.png?no-inline';
+import type { Perspective } from '../view/Perspective.ts';
+import { createGroundMesh, placeGroundMesh } from './GroundMesh.ts';
+import { addSnowEdge, type SnowEdge } from './SnowEdgeFilter.ts';
 
-const SNOW_KEY = 'snow';
-// the texture is drawn at half size and scaled up, a full 2000x2000 canvas is wasted memory
-const SNOW_SCALE = 2;
+const FOREST_KEY = 'ground-forest';
+const SNOW_KEY = 'ground-snow';
+// the textures are 1024 px and shown at half size, so they repeat every 512 px
+const TILE = 512;
+// more = smoother perspective
+const CELLS = 96;
+const DEPTH = -1;
+// px per second the snow edge melts back (or grows) when its radius changes
+const MELT_SPEED = 50;
 
-// snow everywhere except a circle of SNOW.radius around the fire
-// the edge wobbles a few px with fixed sines, so every player sees the same shape
-function createSnow(scene: Phaser.Scene) {
-  if (!scene.textures.exists(SNOW_KEY)) {
-    const texture = scene.textures.createCanvas(SNOW_KEY, MAP.width / SNOW_SCALE, MAP.height / SNOW_SCALE);
-    if (!texture) return;
-    const ctx = texture.getContext();
-    ctx.fillStyle = '#d6e2ee';
-    ctx.fillRect(0, 0, texture.width, texture.height);
-
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    for (let step = 0; step < 180; step++) {
-      const angle = (step / 180) * Math.PI * 2;
-      const radius = SNOW.radius + 6 * Math.sin(angle * 7) + 4 * Math.sin(angle * 17 + 2);
-      const x = (FIRE.x + Math.cos(angle) * radius) / SNOW_SCALE;
-      const y = (FIRE.y + Math.sin(angle) * radius) / SNOW_SCALE;
-      if (step === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.fill();
-    texture.refresh();
-  }
-  scene.add.image(0, 0, SNOW_KEY).setOrigin(0).setScale(SNOW_SCALE).setAlpha(0.85);
+export function loadGround(scene: Phaser.Scene) {
+  scene.load.image(FOREST_KEY, forestUrl);
+  scene.load.image(SNOW_KEY, snowUrl);
 }
 
-export function createGround(scene: Phaser.Scene) {
-  const cx = MAP.width / 2;
-  const cy = MAP.height / 2;
-  scene.add.grid(cx, cy, MAP.width, MAP.height, 64, 64, color('#1b2430'), 1, color('#2c3a4d'), 1);
-  createSnow(scene);
+// the forest and the snow both cover the whole map.. the snow is hidden near the fire
+export class Ground {
+  private readonly meshes: Phaser.GameObjects.Mesh2D[];
+  private readonly edge: SnowEdge;
+  private targetRadius: number = SNOW.radius;
+
+  constructor(scene: Phaser.Scene, view: Perspective) {
+    this.meshes = [FOREST_KEY, SNOW_KEY].map((key) => createGroundMesh(scene, key, CELLS, DEPTH, MAP.width / TILE));
+    this.edge = addSnowEdge(this.meshes[1], view);
+  }
+
+  // where the snow edge is right now, while it melts
+  get snowRadius() {
+    return this.edge.radius;
+  }
+
+  setSnowRadius(radius: number) {
+    this.targetRadius = radius;
+  }
+
+  // for a new match.. no melting, the edge is there right away
+  resetSnowRadius(radius: number) {
+    this.targetRadius = radius;
+    this.edge.radius = radius;
+  }
+
+  // moves the snow edge slowly toward its target radius
+  update(delta: number) {
+    const step = (MELT_SPEED * delta) / 1000;
+    const left = this.targetRadius - this.edge.radius;
+    this.edge.radius = Math.abs(left) <= step ? this.targetRadius : this.edge.radius + Math.sign(left) * step;
+  }
+
+  place(view: Perspective) {
+    for (const mesh of this.meshes) placeGroundMesh(mesh, view, 0, 0, MAP.width, CELLS);
+  }
 }

@@ -1,17 +1,26 @@
 import {
   FIRE,
+  HEALTH,
+  HUDDLE,
   SNOW,
-  TORCH,
+  getFireRadius,
+  getSpeedMultiplier,
   isInSnow,
   movePlayer,
+  worldObstacles,
+  type Box,
   type GameSnapshot,
+  type InteractionKey,
+  type PlayerInteractionState,
   type PlayerInventory,
+  type FireState,
   type PlayerState,
-  type PlayerTorch,
   type RoomMode,
   type RoomPhase,
+  type WorldInstance,
   type WorldResource,
 } from '@ft/shared';
+import type { Room } from './rooms/types.ts';
 
 const CAMPFIRE_X = FIRE.x;
 const CAMPFIRE_Y = FIRE.y;
@@ -50,23 +59,52 @@ export interface PlayerInputState {
   down: boolean;
   left: boolean;
   right: boolean;
+  e: boolean;
 }
 
-export interface RoomPlayer {
+export interface RoomPlayer extends Box {
   userId: number;
   username: string;
   socketId: string | null;
-  x: number;
-  y: number;
   connected: boolean;
   input: PlayerInputState;
   lastInputSeq: number;
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   body_temp: number;
+  health: number;
+  huddling: boolean;
   exhausted: boolean;
-  outside_fire: boolean;
   inventory: PlayerInventory;
-  torch: PlayerTorch;
+  interactionTarget: WorldInstance<Room, RoomPlayer> | null;
+  activeInteractionKey: InteractionKey | null;
+  strokeAmountMs: number; // amount of time (ms) key is held for Interactable.strokeDuration
+}
+
+function toPlayerInteractionState(player: RoomPlayer): PlayerInteractionState | null {
+  const target = player.interactionTarget;
+  if (target === null) {
+    return null;
+  }
+
+  const key = player.activeInteractionKey;
+  const interaction = key !== null ? target.interactions.get(key) : undefined;
+  if (interaction === undefined) {
+    return {
+      targetId: target.id,
+      kind: target.kind,
+      progress: 0,
+    };
+  }
+
+  const duration = interaction.strokeDuration;
+  const rawProgress = duration > 0 ? player.strokeAmountMs / duration : 1;
+  const progress = Math.min(Math.max(rawProgress, 0), 1);
+
+  return {
+    targetId: target.id,
+    kind: target.kind,
+    progress,
+  };
 }
 
 export interface SnapshotRoomContext {
@@ -76,6 +114,7 @@ export interface SnapshotRoomContext {
   hostUserId: number;
   players: Map<number, RoomPlayer>;
   resources: WorldResource[];
+  fire: FireState;
 }
 
 //returns a neutral input state with no movement keys held (used on spawn, disconnect, and reconnect)
@@ -85,15 +124,8 @@ export function createEmptyInput(): PlayerInputState {
     down: false,
     left: false,
     right: false,
+    e: false,
   };
-}
-
-//returns the initial torch state for a mode; duels disable the torch completely
-export function createTorchState(mode: RoomMode): PlayerTorch {
-  if (mode === 'duel') {
-    return { fuel: 0, lit: false };
-  }
-  return { fuel: TORCH.fuelSeconds, lit: true };
 }
 
 //returns the squared distance from a spawn candidate to the closest existing player
@@ -119,7 +151,6 @@ function findClosestPlayerDistanceSq(candidate: SpawnPoint, playerList: RoomPlay
 export function pickSpawnPoint(existingPlayers: Map<number, RoomPlayer>): SpawnPoint {
   if (existingPlayers.size === 0) {
     const firstSpawn = SPAWN_POINTS[0];
-    //TODO fikir: aslında ateşin yanında doğsa yada hemen ateşe gidebilceği yakınlıkta
     return {
       x: firstSpawn.x,
       y: firstSpawn.y,
@@ -148,7 +179,7 @@ export function pickSpawnPoint(existingPlayers: Map<number, RoomPlayer>): SpawnP
 }
 
 //places every player at equal distance around the campfire and resets match values
-export function resetPlayersForMatch(players: Map<number, RoomPlayer>, mode: RoomMode): void {
+export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
   const playerList = Array.from(players.values());
   const playerCount = playerList.length;
   if (playerCount === 0) {
@@ -165,23 +196,27 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>, mode: Roo
     player.x = spawn.x;
     player.y = spawn.y;
     player.body_temp = INITIAL_BODY_TEMP;
+    player.health = HEALTH.max;
+    player.huddling = false;
     player.exhausted = false;
-    player.outside_fire = false;
     player.inventory = {
       wood: 0,
       stone: 0,
     };
-    player.torch = createTorchState(mode);
     player.input = createEmptyInput();
     player.lastInputSeq = -1;
+    player.interactionTarget = null;
+    player.activeInteractionKey = null;
+    player.strokeAmountMs = 0;
     index = index + 1;
   }
 }
 
 //advances every connected player's position for one tick based on their held keys and deltaSeconds
 //the movement rules are in packages/shared because the client predicts its own player with the same function
-export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: number): void {
+export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: number, fireLevel: number): void {
   const playerList = Array.from(players.values());
+  const obstacles = worldObstacles(fireLevel);
   let index = 0;
 
   while (index < playerList.length) {
@@ -192,97 +227,88 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
       continue;
     }
 
-    const speedMultiplier = player.exhausted ? FIRE.exhaustedSpeedMultiplier : 1;
-    const next = movePlayer(player, player.input, deltaSeconds, speedMultiplier);
+    const speedMultiplier = getSpeedMultiplier(player.body_temp);
+    const next = movePlayer(player, player.input, deltaSeconds, speedMultiplier, obstacles);
     player.x = next.x;
     player.y = next.y;
   }
 }
 
-//returns the squared distance between two players
-export function getDistanceSqBetweenPlayers(first: RoomPlayer, second: RoomPlayer): number {
-  const deltaX = first.x - second.x;
-  const deltaY = first.y - second.y;
-  return deltaX * deltaX + deltaY * deltaY;
-}
+//checks whether another connected player is standing within HUDDLE.radius of this player
+function hasNearbyTeammate(player: RoomPlayer, playerList: RoomPlayer[]): boolean {
+  const maxDistanceSq = HUDDLE.radius * HUDDLE.radius;
+  let index = 0;
 
-//checks one player pair and marks both as merged when their lit torches are close enough
-function markMergedPair(first: RoomPlayer, second: RoomPlayer, mergedPlayers: Map<number, boolean>): void {
-  if (first.connected === false || second.connected === false) {
-    return;
-  }
-  if (first.torch.lit === false || second.torch.lit === false) {
-    return;
-  }
+  while (index < playerList.length) {
+    const other = playerList[index];
+    index++;
 
-  const mergeRadiusSq = TORCH.mergeRadius * TORCH.mergeRadius;
-  if (getDistanceSqBetweenPlayers(first, second) <= mergeRadiusSq) {
-    mergedPlayers.set(first.userId, true);
-    mergedPlayers.set(second.userId, true);
-  }
-}
-
-//checks every unordered player pair once (i < j) and returns userId -> isMerged
-export function findMergedPlayers(players: Map<number, RoomPlayer>): Map<number, boolean> {
-  const playerList = Array.from(players.values());
-  const mergedPlayers = new Map<number, boolean>();
-
-  let firstIndex = 0;
-  while (firstIndex < playerList.length) {
-    let secondIndex = firstIndex + 1;
-    while (secondIndex < playerList.length) {
-      markMergedPair(playerList[firstIndex], playerList[secondIndex], mergedPlayers);
-      secondIndex = secondIndex + 1;
+    if (other.userId === player.userId || other.connected === false) {
+      continue;
     }
-    firstIndex = firstIndex + 1;
+
+    const deltaX = other.x - player.x;
+    const deltaY = other.y - player.y;
+    const distanceSq = deltaX * deltaX + deltaY * deltaY;
+    if (distanceSq <= maxDistanceSq) {
+      return true;
+    }
   }
 
-  return mergedPlayers;
+  return false;
 }
 
-//homeostasis: inside the fire radius players warm up and refill their torch, outside they cool down (faster in the snow)
-//a lit torch slows cooling, and two nearby lit torches merge for stronger warmth; duels disable the torch
-//temperature is clamped to [minTemp, maxTemp]
-export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds: number, mode: RoomMode): void {
+//homeostasis: inside the fire radius players warm up, outside they cool down (faster in the snow)
+//temperature is clamped to [minTemp, maxTemp]; reaching 0 marks the player as exhausted
+export function updateTemperature(
+  players: Map<number, RoomPlayer>,
+  deltaSeconds: number,
+  fireLevel: number = 1,
+  mode: RoomMode = 'coop',
+): void {
   const playerList = Array.from(players.values());
-  const mergedPlayers = findMergedPlayers(players);
   let index = 0;
 
   while (index < playerList.length) {
     const player = playerList[index];
-    index = index + 1;
+    index++;
 
     if (player.connected === false) {
+      player.huddling = false;
       continue;
     }
 
     const distanceToFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y);
-    const insideFire = distanceToFire <= FIRE.radius;
-    player.outside_fire = !insideFire;
+    const insideFire = distanceToFire <= getFireRadius(fireLevel);
+    const huddling = mode === 'coop' && insideFire === false && hasNearbyTeammate(player, playerList);
+    player.huddling = huddling;
 
-    if (mode === 'duel') {
-      player.torch = { fuel: 0, lit: false };
-    } else if (insideFire) {
-      player.torch = { fuel: TORCH.fuelSeconds, lit: false };
-    } else {
-      const remainingFuel = Math.max(player.torch.fuel - deltaSeconds, 0);
-      player.torch = { fuel: remainingFuel, lit: remainingFuel > 0 };
+    let coolPerSecond: number = FIRE.coolPerSecond;
+    if (isInSnow(player.x, player.y, fireLevel) === true) {
+      coolPerSecond = SNOW.coolPerSecond;
+    }
+    if (huddling === true) {
+      coolPerSecond = coolPerSecond * HUDDLE.coolMultiplier;
     }
 
-    const coolPerSecond = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
-    const isMerged = mergedPlayers.get(player.userId) === true;
-    const litCoolMultiplier = player.torch.lit ? TORCH.warmthMultiplier : 1;
-    const rate = insideFire
-      ? FIRE.heatPerSecond
-      : -coolPerSecond * litCoolMultiplier * (isMerged ? TORCH.mergedWarmthMultiplier : 1);
+    let rate = -coolPerSecond;
+    if (insideFire === true) {
+      rate = FIRE.heatPerSecond;
+    }
 
     player.body_temp = Math.min(Math.max(player.body_temp + rate * deltaSeconds, FIRE.minTemp), FIRE.maxTemp);
+    if (player.body_temp <= FIRE.minTemp) {
+      player.health = Math.max(player.health - HEALTH.freezeDamagePerSecond * deltaSeconds, HEALTH.min);
+    }
+    if (mode === 'coop' && insideFire === true && player.body_temp > HEALTH.healTempThreshold) {
+      player.health = Math.min(player.health + HEALTH.healPerSecond * deltaSeconds, HEALTH.max);
+    }
     player.exhausted = player.body_temp <= FIRE.minTemp;
   }
 }
 
-//we are rounding the coordinates to 2 decimal places because sending full floats 30 times a second bloats
-//JSON snapshots while keeping full precision in physics prevents rounding drift
+// we are rounding the coordinates to 2 decimal places because sending full floats 30 times a second bloats
+// JSON snapshots while keeping full precision in physics prevents rounding drift
 export function createPlayerState(player: RoomPlayer): PlayerState {
   return {
     userId: player.userId,
@@ -291,16 +317,14 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
     y: Math.round(player.y * 100) / 100,
     connected: player.connected,
     body_temp: player.body_temp,
+    health: player.health,
+    huddling: player.huddling,
     exhausted: player.exhausted,
-    outside_fire: player.outside_fire,
     inventory: {
       wood: player.inventory.wood,
       stone: player.inventory.stone,
     },
-    torch: {
-      fuel: Math.round(player.torch.fuel * 100) / 100,
-      lit: player.torch.lit,
-    },
+    interactionTarget: toPlayerInteractionState(player),
   };
 }
 
@@ -324,5 +348,6 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     hostUserId: room.hostUserId,
     players: playerStates,
     resources: room.resources,
+    fire: room.fire,
   };
 }

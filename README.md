@@ -226,7 +226,14 @@ To be filled by each team member with their concrete features, modules, and chal
 - [ky readme](https://github.com/sindresorhus/ky/blob/main/readme.md)
 - [Drizzle ORM docs](https://orm.drizzle.team/docs/get-started/postgresql-new)
 - [Tailwindcss using-vite](https://tailwindcss.com/docs/installation/using-vite)
+- [The Book of Shaders](https://thebookofshaders.com/)
+  - [Uniforms](https://thebookofshaders.com/03/)
+  - [Shaping functions](https://thebookofshaders.com/05/)
+  - [Random](https://thebookofshaders.com/10/)
+  - [Noise](https://thebookofshaders.com/11/)
 
 ### AI Usage
+
+- **Game assets:** all the game assets were generated with Claude by `mtaheri`.
 
 To be filled with a transparent summary of how AI tools were used across tasks and parts of the project before evaluation.

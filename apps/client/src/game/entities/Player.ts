@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { PLAYER } from '@ft/shared';
 import { color } from '../utils/color.ts';
+import type { Perspective } from '../view/Perspective.ts';
 
 const SELF_COLOR = '#f7684f';
 const OTHER_COLOR = '#81c784';
@@ -9,41 +10,44 @@ const DISCONNECTED_ALPHA = 0.4;
 const NAME_FONT_SIZE = '16px';
 const NAME_FONT_FAMILY = '"Inter Variable", sans-serif';
 const NAME_GAP = 6; // px between the top of the body and the name
-const TORCH_GLOW_KEY = 'torch-glow';
-const TORCH_GLOW_SIZE = 36;
-const TORCH_GLOW_CENTER_ALPHA = 0.6;
-const TORCH_GLOW_OFFSET_X = PLAYER.width / 2;
-const TORCH_GLOW_OFFSET_Y = -PLAYER.height / 2;
+const HUDDLE_GLOW_KEY = 'player-huddle-glow';
+const HUDDLE_GLOW_RADIUS = 56;
+const HUDDLE_GLOW_ALPHA = 0.42;
 
-// small radial gradient built once as a canvas texture, matching the campfire glow
-function createTorchGlow(scene: Phaser.Scene): Phaser.GameObjects.Image {
-  if (!scene.textures.exists(TORCH_GLOW_KEY)) {
-    const texture = scene.textures.createCanvas(TORCH_GLOW_KEY, TORCH_GLOW_SIZE, TORCH_GLOW_SIZE);
-    if (texture) {
-      const ctx = texture.getContext();
-      const center = TORCH_GLOW_SIZE / 2;
-      const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
-      gradient.addColorStop(0, `rgba(255, 140, 0, ${TORCH_GLOW_CENTER_ALPHA})`);
+function createHuddleGlow(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Image {
+  if (scene.textures.exists(HUDDLE_GLOW_KEY) === false) {
+    const size = HUDDLE_GLOW_RADIUS * 2;
+    const texture = scene.textures.createCanvas(HUDDLE_GLOW_KEY, size, size);
+    if (texture !== null) {
+      const context = texture.getContext();
+      const center = size / 2;
+      const gradient = context.createRadialGradient(center, center, 0, center, center, HUDDLE_GLOW_RADIUS);
+      gradient.addColorStop(0, `rgba(255, 165, 58, ${HUDDLE_GLOW_ALPHA})`);
+      gradient.addColorStop(0.5, 'rgba(255, 140, 0, 0.18)');
       gradient.addColorStop(1, 'rgba(255, 140, 0, 0)');
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, TORCH_GLOW_SIZE, TORCH_GLOW_SIZE);
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, size, size);
       texture.refresh();
     }
   }
-  return scene.add.image(0, 0, TORCH_GLOW_KEY);
+  return scene.add.image(x, y, HUDDLE_GLOW_KEY).setVisible(false);
 }
 
 // only draws.. whoever owns it decides where the player is
 export class Player {
+  private readonly warmthGlow: Phaser.GameObjects.Image;
   private readonly body: Phaser.GameObjects.Rectangle;
   private readonly nameTag: Phaser.GameObjects.Text;
-  private readonly torchGlow: Phaser.GameObjects.Image;
   private readonly baseColor: number;
+  private groundX: number;
+  private groundY: number;
 
   constructor(scene: Phaser.Scene, x: number, y: number, name: string, isSelf: boolean) {
     this.baseColor = color(isSelf ? SELF_COLOR : OTHER_COLOR);
+    this.groundX = x;
+    this.groundY = y;
+    this.warmthGlow = createHuddleGlow(scene, x, y);
     this.body = scene.add.rectangle(x, y, PLAYER.width, PLAYER.height, this.baseColor);
-    this.torchGlow = createTorchGlow(scene).setVisible(false);
     this.nameTag = scene.add
       .text(x, y, name, {
         fontSize: NAME_FONT_SIZE,
@@ -62,30 +66,42 @@ export class Player {
   }
 
   get x() {
-    return this.body.x;
+    return this.groundX;
   }
 
   get y() {
-    return this.body.y;
+    return this.groundY;
   }
 
   setPosition(x: number, y: number) {
+    this.groundX = x;
+    this.groundY = y;
     this.body.setPosition(x, y);
-    this.torchGlow.setPosition(x + TORCH_GLOW_OFFSET_X, y + TORCH_GLOW_OFFSET_Y);
     this.nameTag.setPosition(x, y - PLAYER.height / 2 - NAME_GAP);
+  }
+
+  place(view: Perspective) {
+    const at = view.project(this.groundX, this.groundY);
+    // lies on the ground, under everything that stands
+    this.warmthGlow.setScale(at.scale, at.groundScaleY).setPosition(at.x, at.y).setDepth(-0.4);
+    this.body.setOrigin(0.5, 1).setScale(at.scale).setPosition(at.x, at.y).setDepth(at.y);
+    this.nameTag.setPosition(at.x, at.y - PLAYER.height * at.scale - NAME_GAP).setDepth(100_000 + at.y);
   }
 
   setConnected(connected: boolean) {
     const alpha = connected ? 1 : DISCONNECTED_ALPHA;
     this.body.setAlpha(alpha);
     this.nameTag.setAlpha(alpha);
+    if (connected === false) {
+      this.warmthGlow.setVisible(false);
+    }
   }
 
-  setTorchLit(lit: boolean) {
-    this.torchGlow.setVisible(lit);
+  setHuddling(huddling: boolean) {
+    this.warmthGlow.setVisible(huddling);
   }
 
-  setTemprature(is_exhausted: boolean) {
+  setTemperature(is_exhausted: boolean) {
     const thisColor = Phaser.Display.Color.ValueToColor(this.baseColor);
     const iceBlue = Phaser.Display.Color.ValueToColor(color(FROZEN_COLOR));
     if (!is_exhausted) {
@@ -100,8 +116,8 @@ export class Player {
   }
 
   destroy() {
+    this.warmthGlow.destroy();
     this.body.destroy();
-    this.torchGlow.destroy();
     this.nameTag.destroy();
   }
 }
