@@ -1,4 +1,4 @@
-import { FIRE, PLAYER, REALTIME, type PlayerState, type RoomCloseReason, type RoomState } from '@ft/shared';
+import { FIRE, HEALTH, PLAYER, REALTIME, type PlayerState, type RoomCloseReason, type RoomState } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { updateRoomResources } from '../resources.ts';
 import {
@@ -34,7 +34,7 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   }
 
   stepPlayers(room.players, deltaSeconds);
-  updateTemperature(room.players, deltaSeconds, room.fire.level);
+  updateTemperature(room.players, deltaSeconds, room.fire.level, room.mode);
   updateRoomResources(room, now);
   checkCollision(room, Array.from(room.instances));
   checkInteractions(room, deltaSeconds * 1000);
@@ -98,6 +98,8 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     lastInputSeq: -1,
     reconnectTimer: null,
     body_temp: INITIAL_BODY_TEMP,
+    health: HEALTH.max,
+    huddling: false,
     exhausted: false,
     inventory: {
       wood: 0,

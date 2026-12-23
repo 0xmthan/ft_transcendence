@@ -30,6 +30,7 @@ export class Players {
       if (state.connected) {
         player.setTemperature(state.exhausted);
       }
+      player.setHuddling(state.connected === true && state.huddling === true);
     }
 
     for (const [userId, player] of this.byId) {
