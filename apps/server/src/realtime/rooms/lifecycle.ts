@@ -1,4 +1,4 @@
-import { FIRE, PLAYER, REALTIME, type PlayerState, type RoomCloseReason, type RoomState } from '@ft/shared';
+import { FIRE, HEALTH, PLAYER, REALTIME, type PlayerState, type RoomCloseReason, type RoomState } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { updateRoomResources } from '../resources.ts';
 import {
@@ -98,6 +98,7 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     lastInputSeq: -1,
     reconnectTimer: null,
     body_temp: INITIAL_BODY_TEMP,
+    health: HEALTH.max,
     exhausted: false,
     inventory: {
       wood: 0,

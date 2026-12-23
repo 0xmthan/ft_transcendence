@@ -73,6 +73,7 @@ export interface PlayerState {
   body_temp: number;
   exhausted: boolean;
   inventory: PlayerInventory;
+  health: number;
   interactionTarget: PlayerInteractionState | null;
 }
 

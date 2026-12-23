@@ -1,5 +1,6 @@
 import {
   FIRE,
+  HEALTH,
   RESOURCES,
   SNOW,
   getFireRadius,
@@ -36,6 +37,7 @@ export interface DebugView {
   y: number;
   body_temp: number;
   exhausted: boolean;
+  health: number;
   inventory: PlayerInventory;
   temperature: TemperatureMode;
   botCount: number;
@@ -53,6 +55,7 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     y,
     connected: true,
     body_temp: FIRE.maxTemp,
+    health: HEALTH.max,
     exhausted: false,
     inventory: { wood: 0, stone: 0 },
     interactionTarget: null,
@@ -202,6 +205,7 @@ export class DebugWorld {
       x: Math.round(this.self.x),
       y: Math.round(this.self.y),
       body_temp: this.self.body_temp,
+      health: this.self.health,
       exhausted: this.self.exhausted,
       inventory: { ...this.self.inventory },
       temperature: this.temperature,

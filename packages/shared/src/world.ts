@@ -119,3 +119,9 @@ export const RESOURCES = {
   minSpacing: number;
   snowSpawnChance: number;
 };
+
+export const HEALTH = {
+  max: 100,
+  min: 0,
+  healPerSecond: 4,
+} as const;

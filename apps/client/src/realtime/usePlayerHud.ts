@@ -4,6 +4,7 @@ import type { FireState, GameSnapshot, PlayerInteractionState, PlayerInventory }
 
 export interface PlayerHudState {
   body_temp: number;
+  health: number;
   exhausted: boolean;
   inventory: PlayerInventory;
   interactionTarget: PlayerInteractionState | null;
@@ -31,6 +32,7 @@ export function usePlayerHud(userId: number | null): PlayerHudState | null {
       }
       setHud({
         body_temp: player.body_temp,
+        health: player.health,
         exhausted: player.exhausted,
         inventory: player.inventory,
         interactionTarget: player.interactionTarget,

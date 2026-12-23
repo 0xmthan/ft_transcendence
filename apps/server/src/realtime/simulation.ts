@@ -1,5 +1,6 @@
 import {
   FIRE,
+  HEALTH,
   SNOW,
   getFireRadius,
   isInSnow,
@@ -67,6 +68,7 @@ export interface RoomPlayer extends Box {
   lastInputSeq: number;
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   body_temp: number;
+  health: number;
   exhausted: boolean;
   inventory: PlayerInventory;
   interactionTarget: WorldInstance<Room, RoomPlayer> | null;
@@ -190,6 +192,7 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
     player.x = spawn.x;
     player.y = spawn.y;
     player.body_temp = INITIAL_BODY_TEMP;
+    player.health = HEALTH.max;
     player.exhausted = false;
     player.inventory = {
       wood: 0,
@@ -259,6 +262,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
     y: Math.round(player.y * 100) / 100,
     connected: player.connected,
     body_temp: player.body_temp,
+    health: player.health,
     exhausted: player.exhausted,
     inventory: {
       wood: player.inventory.wood,
