@@ -93,6 +93,6 @@ export interface ServerToClientEvents {
   // reconnectDeadline is a server timestamp (ms); after it passes the player is removed from the room
   'player:left': (payload: { userId: number; reconnectDeadline: number }) => void;
   'player:rejoined': (payload: { userId: number }) => void;
-  'room:closed': (payload: { reason: 'timeout' | 'host_left' }) => void;
+  'room:closed': (payload: { reason: 'timeout' | 'host_left' | 'won' }) => void;
   'room:won': (payload: { durationSeconds: number }) => void;
 }

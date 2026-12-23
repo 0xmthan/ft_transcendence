@@ -110,8 +110,13 @@ export function useRoom(userId: number | null) {
       setNotices((current) => [...current.filter((n) => !news.some((m) => m.userId === n.userId)), ...news]);
     };
 
-    const onClosed = ({ reason }: { reason: 'timeout' | 'host_left' }) =>
+    const onClosed = ({ reason }: { reason: 'timeout' | 'host_left' | 'won' }) => {
+      if (reason === 'won') {
+        exit(null);
+        return;
+      }
       exit(reason === 'host_left' ? 'The host left the game' : 'The host did not come back in time');
+    };
 
     socket.on('connect', onConnect);
     socket.on('state', onState);

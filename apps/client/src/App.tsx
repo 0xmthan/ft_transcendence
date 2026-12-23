@@ -14,7 +14,7 @@ import PingBadge from './ui/PingBadge.tsx';
 import { PlayerHud } from './ui/PlayerHud.tsx';
 import RoomNotices from './ui/RoomNotices.tsx';
 import { JoinPanel, RoomMessage, RoomPanel } from './ui/RoomPanels.tsx';
-import { socket } from './realtime/socket.ts'; //TODO TEST
+import { socket } from './realtime/socket.ts';
 
 type MenuKind = 'main' | 'auth' | 'join' | 'room' | 'pause';
 
@@ -117,7 +117,6 @@ export default function App() {
       </>
     ) : undefined;
 
-  //TODO TEST
   const [winDuration, setWinDuration] = useState<number | null>(null);
 
   useEffect(() => {
@@ -134,7 +133,6 @@ export default function App() {
     setWinDuration(null);
     leaveRoom();
   };
-  //TEST
 
   return (
     <>
@@ -190,35 +188,24 @@ export default function App() {
       {username !== null && <PingBadge status={connection} />}
       {username !== null && !menuOpen && legal.page === null && <PlayerHud userId={userId} />}
       {legal.page !== null && <LegalModal page={legal.page} onClose={legal.close} />}
-      {//TODO TEST winduration ve tag'i sil
-      }
-      {winDuration !== null && (
-        <VictoryOverlay durationSeconds={winDuration} onReturnMenu={handleReturnMenu} />
-      )}
+      {winDuration !== null && <VictoryOverlay durationSeconds={winDuration} onReturnMenu={handleReturnMenu} />}
     </>
   );
 }
 
-//TODO TEST aşağısını sil
 function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
   return mins > 0 ? `${mins} dk ${secs} sn` : `${secs} sn`;
 }
 
-function VictoryOverlay({
-  durationSeconds,
-  onReturnMenu,
-}: {
-  durationSeconds: number;
-  onReturnMenu: () => void;
-}) {
+function VictoryOverlay({ durationSeconds, onReturnMenu }: { durationSeconds: number; onReturnMenu: () => void }) {
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-night-950/80 px-4">
       <div className="w-full max-w-sm rounded-xl border border-white/15 bg-night-900 p-6 text-center text-snow">
         <h2 className="font-display text-2xl font-bold text-amber-300">Tebrikler!</h2>
         <p className="mt-2 text-sm text-snow/80">
-          Ateşi 4. seviyeye taşıdınız. Süre: {durationSeconds} sn
+          Ateşi 4. seviyeye taşıdınız. Süre: {formatDuration(durationSeconds)}
         </p>
         <div className="mt-5 flex justify-center">
           <Button onClick={onReturnMenu}>Ana Menüye Dön</Button>
