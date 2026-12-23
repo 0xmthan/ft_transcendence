@@ -95,6 +95,7 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     reconnectTimer: null,
     body_temp: INITIAL_BODY_TEMP,
     exhausted: false,
+    outside_fire: false,
     inventory: {
       wood: 0,
       stone: 0,

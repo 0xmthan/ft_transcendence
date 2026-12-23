@@ -27,6 +27,7 @@ export class Players {
         this.byId.set(state.userId, player);
       }
       player.setConnected(state.connected);
+      player.setTorchLit(state.connected && state.torch.lit);
       if (state.connected) {
         player.setTemprature(state.exhausted);
       }

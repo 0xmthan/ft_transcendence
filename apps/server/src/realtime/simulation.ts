@@ -64,6 +64,7 @@ export interface RoomPlayer {
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   body_temp: number;
   exhausted: boolean;
+  outside_fire: boolean;
   inventory: PlayerInventory;
   torch: PlayerTorch;
 }
@@ -165,6 +166,7 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>, mode: Roo
     player.y = spawn.y;
     player.body_temp = INITIAL_BODY_TEMP;
     player.exhausted = false;
+    player.outside_fire = false;
     player.inventory = {
       wood: 0,
       stone: 0,
@@ -256,11 +258,12 @@ export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds
 
     const distanceToFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y);
     const insideFire = distanceToFire <= FIRE.radius;
+    player.outside_fire = !insideFire;
 
     if (mode === 'duel') {
       player.torch = { fuel: 0, lit: false };
     } else if (insideFire) {
-      player.torch = { fuel: TORCH.fuelSeconds, lit: true };
+      player.torch = { fuel: TORCH.fuelSeconds, lit: false };
     } else {
       const remainingFuel = Math.max(player.torch.fuel - deltaSeconds, 0);
       player.torch = { fuel: remainingFuel, lit: remainingFuel > 0 };
@@ -269,7 +272,9 @@ export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds
     const coolPerSecond = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
     const isMerged = mergedPlayers.get(player.userId) === true;
     const litCoolMultiplier = player.torch.lit ? TORCH.warmthMultiplier : 1;
-    const rate = insideFire ? FIRE.heatPerSecond : -coolPerSecond * litCoolMultiplier * (isMerged ? TORCH.mergedWarmthMultiplier : 1);
+    const rate = insideFire
+      ? FIRE.heatPerSecond
+      : -coolPerSecond * litCoolMultiplier * (isMerged ? TORCH.mergedWarmthMultiplier : 1);
 
     player.body_temp = Math.min(Math.max(player.body_temp + rate * deltaSeconds, FIRE.minTemp), FIRE.maxTemp);
     player.exhausted = player.body_temp <= FIRE.minTemp;
@@ -287,6 +292,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
     connected: player.connected,
     body_temp: player.body_temp,
     exhausted: player.exhausted,
+    outside_fire: player.outside_fire,
     inventory: {
       wood: player.inventory.wood,
       stone: player.inventory.stone,

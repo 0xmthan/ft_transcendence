@@ -8,6 +8,7 @@ import {
   type HeldKeys,
   type PlayerInventory,
   type PlayerState,
+  type PlayerTorch,
   type Position,
   type ResourceKind,
   type WorldResource,
@@ -36,6 +37,8 @@ export interface DebugView {
   body_temp: number;
   exhausted: boolean;
   inventory: PlayerInventory;
+  torch: PlayerTorch;
+  outsideFire: boolean;
   temperature: TemperatureMode;
   botCount: number;
   canAddBot: boolean;
@@ -51,6 +54,7 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     connected: true,
     body_temp: FIRE.maxTemp,
     exhausted: false,
+    outside_fire: false,
     inventory: { wood: 0, stone: 0 },
     torch: { fuel: TORCH.fuelSeconds, lit: true },
   };
@@ -159,10 +163,18 @@ export class DebugWorld {
   }
 
   private updateTemperature(player: PlayerState, seconds: number) {
+    const nearFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= FIRE.radius;
+    player.outside_fire = !nearFire;
     if (this.temperature === 'normal') {
-      const nearFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= FIRE.radius;
+      if (nearFire) {
+        player.torch = { fuel: TORCH.fuelSeconds, lit: true };
+      } else {
+        const remainingFuel = Math.max(player.torch.fuel - seconds, 0);
+        player.torch = { fuel: remainingFuel, lit: remainingFuel > 0 };
+      }
       const cooling = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
-      const change = (nearFire ? FIRE.heatPerSecond : -cooling) * seconds;
+      const litMultiplier = player.torch.lit ? TORCH.warmthMultiplier : 1;
+      const change = (nearFire ? FIRE.heatPerSecond : -cooling * litMultiplier) * seconds;
       player.body_temp = Math.min(Math.max(player.body_temp + change, FIRE.minTemp), FIRE.maxTemp);
     } else {
       player.body_temp = this.temperature === 'warm' ? FIRE.maxTemp : FIRE.minTemp;
@@ -193,6 +205,8 @@ export class DebugWorld {
       body_temp: this.self.body_temp,
       exhausted: this.self.exhausted,
       inventory: { ...this.self.inventory },
+      torch: { ...this.self.torch },
+      outsideFire: this.self.outside_fire,
       temperature: this.temperature,
       botCount: this.bots.length,
       canAddBot: this.bots.length < MAX_BOTS,

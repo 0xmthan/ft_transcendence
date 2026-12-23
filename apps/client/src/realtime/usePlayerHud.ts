@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
+import type { GameSnapshot, PlayerInventory, PlayerTorch } from '@ft/shared';
 import { socket } from './socket.ts';
-import type { GameSnapshot, PlayerInventory } from '@ft/shared';
 
 export interface PlayerHudState {
   body_temp: number;
   exhausted: boolean;
   inventory: PlayerInventory;
+  torch: PlayerTorch;
+  outsideFire: boolean;
 }
 
 //subscribes to the 30hz state event and pulls only our own player's HUD fields (temperature and inventory)
@@ -29,6 +31,8 @@ export function usePlayerHud(userId: number | null): PlayerHudState | null {
         body_temp: player.body_temp,
         exhausted: player.exhausted,
         inventory: player.inventory,
+        torch: player.torch,
+        outsideFire: player.outside_fire,
       });
     };
 

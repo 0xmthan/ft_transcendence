@@ -75,6 +75,7 @@ export interface PlayerState {
   connected: boolean;
   body_temp: number;
   exhausted: boolean;
+  outside_fire: boolean;
   inventory: PlayerInventory;
   torch: PlayerTorch;
 }
