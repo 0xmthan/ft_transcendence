@@ -10,10 +10,11 @@ export interface PlayerHudState {
   fire: FireState;
 }
 
-//TODO DOC
-//subscribes to the 30hz state event and pulls only our own player's HUD fields (temperature and inventory)
-//keeps React state isolated to the local user so the HUD updates live when server updates temp or picks up a piece
-//cleans up the socket listener on unmount or userId change so no stale callbacks leak
+// React hook that subscribes to the shared socket's 30Hz 'state' snapshots and returns only the local player's
+// HUD data plus room fire state and interaction target/progress. Components use it for read-only UI; input is sent
+// through the game/input path, never here.
+// Returns null when userId is null or the player is missing from the latest snapshot (e.g. before first state arrives).
+// Re-subscribes when userId changes and removes the socket listener on unmount to avoid stale updates.
 export function usePlayerHud(userId: number | null): PlayerHudState | null {
   const [hud, setHud] = useState<PlayerHudState | null>(null);
 

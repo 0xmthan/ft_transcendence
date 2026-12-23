@@ -1,19 +1,25 @@
 import type { InstanceInteractions, Interaction, InteractionKey } from './interaction.ts';
 import { MAP } from './movement.ts';
 
-//TODO DOC box. bir nesnenin en temel girişi
+// Axis-aligned rectangle in world coordinates. x/y is the CENTER, width/height are full sizes.
+// Used by players, world instances, and the server's AABB overlap check (see server interaction.ts).
 export type Box = {
-  //x,y center of the object
   x: number;
   y: number;
   width: number;
   height: number;
 };
 
-//TODO DOC
+// A static interactable object placed in the room (for example the campfire or a future tree/chest).
+// The server owns instances in Room.instances and runs their interactions; clients only render them from snapshots.
+// Contract for adding a new interactable:
+// - id must be unique within the room (sent to the client as PlayerInteractionState.targetId)
+// - kind identifies the object type (sent to the client as PlayerInteractionState.kind); interactions[].targetKind should match it
+// - interactions maps each held key to the interaction definition that runs while that key is held inside this Box
+// - coordinates/size use Box semantics (center + width/height), because the server tests overlap against the player Box
 export type WorldInstance<TContext = unknown, TPlayer = unknown> = Box & {
-  id: string;   //unique identifier of the object, such as "tree 1," "tree 2," etc.
-  kind: string; //the type of the object such as tree
+  id: string;
+  kind: string;
   interactions: InstanceInteractions<TContext, TPlayer>;
 };
 
@@ -33,7 +39,7 @@ export const FIRE = {
   exhaustedSpeedMultiplier: 0.35,
 
   //fire expantion things
-  expansionLevels: [1, 1, 2], //required wood for every level
+  expansionLevels: [3, 5, 8], //required wood for every level
   expansionAmount: 100, //expanion raius to fire amount per level
 
   //fire inventory interactions

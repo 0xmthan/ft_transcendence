@@ -3,8 +3,13 @@ import type { Room } from './rooms/types.ts';
 import type { RoomPlayer } from './simulation.ts';
 
 
-//TODO interactions Guide
-
+// Server interaction engine, run every room tick after stepPlayers() (see createRoom.ts).
+// checkCollision() sets player.interactionTarget to the first overlapping Room.instances entry (single target).
+// checkInteractions() locks onto the first held key whose Interaction.condition passes, accumulates deltaMs
+// while key + condition stay valid, and calls Interaction.run() once when strokeDuration is reached.
+// Any interruption (release, target loss, failed condition) resets the stroke without side effects.
+// Interactions are the server-authoritative way to add interactable gameplay objects; run() mutates
+// room/player state synchronously inside the tick. Clients only render PlayerInteractionState from snapshots.
 type RoomInstance = WorldInstance<Room, RoomPlayer>;
 type RoomInteraction = Interaction<Room, RoomPlayer>;
 
