@@ -5,6 +5,7 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_MODE_LIMITS,
   roomModeSchema,
+  type FireState,
   type RoomMode,
   type RoomResult,
 } from '@ft/shared';
@@ -81,8 +82,9 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket, rawM
   const spawn = pickSpawnPoint(players);
   const hostPlayer = createRoomPlayer(clientSocket, spawn.x, spawn.y);
 
+  const fire: FireState = { level: 1, woodPool: 0, x: FIRE.x, y: FIRE.y, height: FIRE.size, width: FIRE.size };
   const instances: Set<RoomInstance> = new Set();
-  instances.add(createCampfireInstance());
+  instances.add(createCampfireInstance(fire));
 
   players.set(userId, hostPlayer);
 
@@ -101,7 +103,7 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket, rawM
     lastTickAt: Date.now(),
     tickInterval: null,
     startedAt: Date.now(),
-    fire: { level: 1, woodPool: 0, x: FIRE.x, y: FIRE.y, height: FIRE.size, width: FIRE.size },
+    fire,
     instances: instances,
   };
 

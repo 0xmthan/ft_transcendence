@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { PlayerState } from '@ft/shared';
+import type { Perspective } from '../view/Perspective.ts';
 import { Player } from './Player.ts';
 
 // the players in the room.. the scene moves them every frame
@@ -38,6 +39,10 @@ export class Players {
       player.destroy();
       this.byId.delete(userId);
     }
+  }
+
+  place(view: Perspective) {
+    for (const player of this.byId.values()) player.place(view);
   }
 
   clear() {

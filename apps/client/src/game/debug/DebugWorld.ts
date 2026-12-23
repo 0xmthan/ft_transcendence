@@ -8,12 +8,20 @@ import {
   getSpeedMultiplier,
   isInSnow,
   movePlayer,
+  snowRadius,
+  fireObstacles,
+  ROCK_RADIUS,
+  SCENERY,
+  SCENERY_VARIANTS,
+  treeObstacles,
   type FireState,
+  type Obstacle,
   type HeldKeys,
   type PlayerInventory,
   type PlayerState,
   type Position,
   type ResourceKind,
+  type SceneryPiece,
   type WorldResource,
 } from '@ft/shared';
 
@@ -99,7 +107,25 @@ export class DebugWorld {
   readonly selfId = SELF_ID;
   readonly self = createPlayer(SELF_ID, 'You', PLACES.fire);
   readonly bots: PlayerState[] = [];
-  resources: WorldResource[] = [];
+  resources: WorldResource[] = (['wood', 'stone'] as const).flatMap((kind, column) =>
+    [-110, 0, 110].map((dy, row) => ({
+      id: column * 3 + row + 1,
+      kind,
+      x: PLACES.fire.x + 230 + column * 130,
+      y: PLACES.fire.y + dy,
+    })),
+  );
+  readonly rocks: readonly Position[] = [{ x: PLACES.fire.x + 50, y: PLACES.fire.y + 90 }];
+  readonly scenery: readonly SceneryPiece[] = (['tree', 'bush'] as const).flatMap((kind) =>
+    Array.from({ length: SCENERY_VARIANTS }, (_, variant) => ({
+      kind,
+      variant,
+      x: PLACES.fire.x + 140 + variant * (kind === 'tree' ? 170 : 130),
+      y: PLACES.fire.y + (kind === 'tree' ? -330 : 280),
+    })),
+  );
+  private readonly trees = treeObstacles([...SCENERY, ...this.scenery]);
+  // its level also picks the campfire drawing.. the others are shown above and below it
   readonly fire: FireState = {
     level: 1,
     woodPool: 0,
@@ -110,11 +136,25 @@ export class DebugWorld {
   };
   hitboxes = false;
   private temperature: TemperatureMode = 'normal';
-  private nextResourceId = 1;
+  private nextResourceId = this.resources.length + 1;
   private time = 0;
   private sinceNotify = 0;
   private readonly listeners = new Set<() => void>();
   private view = this.createView();
+
+  // the fire of the chosen level, the rocks and the tree trunks
+  get obstacles(): Obstacle[] {
+    return [
+      ...fireObstacles(this.fire.level),
+      ...this.rocks.map((rock) => ({ ...rock, radius: ROCK_RADIUS })),
+      ...this.trees,
+    ];
+  }
+
+  // the fire level melts the snow back
+  get snowRadius(): number {
+    return snowRadius(this.fire.level);
+  }
 
   get players(): PlayerState[] {
     return [this.self, ...this.bots];
@@ -178,6 +218,11 @@ export class DebugWorld {
     this.notify();
   }
 
+  setFireLevel(level: number) {
+    this.fire.level = level;
+    this.notify();
+  }
+
   toggleHitboxes() {
     this.hitboxes = !this.hitboxes;
     this.notify();
@@ -194,7 +239,7 @@ export class DebugWorld {
   readonly getView = () => this.view;
 
   private move(player: PlayerState, keys: HeldKeys, seconds: number) {
-    const next = movePlayer(player, keys, seconds, getSpeedMultiplier(player.body_temp));
+    const next = movePlayer(player, keys, seconds, getSpeedMultiplier(player.body_temp), this.obstacles);
     player.x = next.x;
     player.y = next.y;
   }
@@ -206,7 +251,7 @@ export class DebugWorld {
 
     if (this.temperature === 'normal') {
       let cooling: number = FIRE.coolPerSecond;
-      if (isInSnow(player.x, player.y) === true) {
+      if (isInSnow(player.x, player.y, this.fire.level) === true) {
         cooling = SNOW.coolPerSecond;
       }
       if (huddling === true) {
@@ -258,7 +303,7 @@ export class DebugWorld {
       canAddBot: this.bots.length < MAX_BOTS,
       hitboxes: this.hitboxes,
       interactionTarget: this.self.interactionTarget,
-      fire: this.fire,
+      fire: { ...this.fire },
     };
   }
 }

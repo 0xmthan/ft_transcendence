@@ -1,11 +1,20 @@
-import { randomInt } from 'node:crypto';
-import { FIRE, MAP, RESOURCES, isInSnow, type Position, type ResourceKind, type WorldResource } from '@ft/shared';
+import {
+  FIRE,
+  RESOURCES,
+  SCENERY,
+  TREE_TRUNK_RADIUS,
+  getFireRadius,
+  snowRadius,
+  type Position,
+  type ResourceKind,
+  type WorldResource,
+} from '@ft/shared';
 import type { PendingRespawn, Room } from './rooms/types.ts';
 import type { RoomPlayer } from './simulation.ts';
-import { getFireRadius } from '@ft/shared';
 
-const MAX_STRICT_SPAWN_ATTEMPTS = 50;
-const MAX_FALLBACK_SPAWN_ATTEMPTS = 50;
+const MAX_SPAWN_ATTEMPTS = 50;
+//px around a tree where its picture covers the ground
+const HIDDEN_BY_TREE = { halfWidth: 80, behind: 250 };
 
 //checks that a candidate position keeps at least minSpacing px distance from every existing resource
 function isFarEnoughFromExisting(candidate: Position, existing: WorldResource[]): boolean {
@@ -26,52 +35,49 @@ function isFarEnoughFromExisting(candidate: Position, existing: WorldResource[])
   return true;
 }
 
-//generates a random integer coordinate inside the map keeping edgeMargin px away from borders
-function pickRandomMapPosition(): Position {
-  const minX = RESOURCES.edgeMargin;
-  const maxX = MAP.width - RESOURCES.edgeMargin;
-  const minY = RESOURCES.edgeMargin;
-  const maxY = MAP.height - RESOURCES.edgeMargin;
+//picks a random point between two distances from the fire, spread evenly over that ring
+function pickPositionInRing(minRadius: number, maxRadius: number): Position {
+  const minSq = minRadius * minRadius;
+  const maxSq = maxRadius * maxRadius;
+  const distance = Math.sqrt(minSq + Math.random() * (maxSq - minSq));
+  const angle = Math.random() * 2 * Math.PI;
 
   return {
-    x: randomInt(minX, maxX + 1),
-    y: randomInt(minY, maxY + 1),
+    x: Math.round(FIRE.x + Math.cos(angle) * distance),
+    y: Math.round(FIRE.y + Math.sin(angle) * distance),
   };
 }
 
-//picks a spawn position outside the fire warming ring, favoring the snow zone based on snowSpawnChance
-//falls back to any valid position outside the fire ring if strict zone/spacing attempts run out
-function pickResourcePosition(existing: WorldResource[], fireRadius: number): Position | null {
+//trees are drawn standing up, so a piece just behind one (smaller y) can't be seen
+function isHiddenByTree(candidate: Position): boolean {
+  return SCENERY.some(
+    (piece) =>
+      piece.kind === 'tree' &&
+      Math.abs(piece.x - candidate.x) < HIDDEN_BY_TREE.halfWidth &&
+      candidate.y > piece.y - HIDDEN_BY_TREE.behind &&
+      candidate.y < piece.y + TREE_TRUNK_RADIUS,
+  );
+}
+
+//picks a spawn position in the forest around the fire or in the snow just past its edge, based on snowSpawnChance
+//both zones move outward as the fire grows, so there is always enough within reach
+//falls back to any position in the zone if the spacing and tree checks run out of attempts
+function pickResourcePosition(existing: WorldResource[], fireRadius: number, fireLevel: number): Position {
+  const snowEdge = snowRadius(fireLevel);
   const wantSnow = Math.random() < RESOURCES.snowSpawnChance;
+  const minRadius = wantSnow ? snowEdge : fireRadius;
+  const maxRadius = wantSnow ? snowEdge + RESOURCES.snowReach : snowEdge;
   let attempt = 0;
 
-  while (attempt < MAX_STRICT_SPAWN_ATTEMPTS) {
-    const candidate = pickRandomMapPosition();
-    const distanceToFire = Math.hypot(candidate.x - FIRE.x, candidate.y - FIRE.y);
-    const inSnowZone = isInSnow(candidate.x, candidate.y);
-
-    if (
-      distanceToFire > fireRadius &&
-      inSnowZone === wantSnow &&
-      isFarEnoughFromExisting(candidate, existing) === true
-    ) {
+  while (attempt < MAX_SPAWN_ATTEMPTS) {
+    const candidate = pickPositionInRing(minRadius, maxRadius);
+    if (isFarEnoughFromExisting(candidate, existing) === true && isHiddenByTree(candidate) === false) {
       return candidate;
     }
     attempt++;
   }
 
-  let fallbackAttempt = 0;
-  while (fallbackAttempt < MAX_FALLBACK_SPAWN_ATTEMPTS) {
-    const candidate = pickRandomMapPosition();
-    const distanceToFire = Math.hypot(candidate.x - FIRE.x, candidate.y - FIRE.y);
-
-    if (distanceToFire > fireRadius) {
-      return candidate;
-    }
-    fallbackAttempt++;
-  }
-
-  return null;
+  return pickPositionInRing(minRadius, maxRadius);
 }
 
 //counts how many resources of the given kind are currently lying on the map
@@ -157,11 +163,7 @@ function collectResources(room: Room, now: number): void {
 
 //spawns a single resource of the given kind into room.resources with a unique monotonically increasing id
 function spawnSingleResource(room: Room, kind: ResourceKind, fireRadius: number): void {
-  const position = pickResourcePosition(room.resources, fireRadius);
-  if (position === null) {
-    return;
-  }
-
+  const position = pickResourcePosition(room.resources, fireRadius, room.fire.level);
   const resource: WorldResource = {
     id: room.nextResourceId,
     kind,

@@ -1,11 +1,15 @@
 import Phaser from 'phaser';
-import { MAP, getSpeedMultiplier, type GameSnapshot, type HeldKeys } from '@ft/shared';
+import { MAP, FIRE, SCENERY, getSpeedMultiplier, snowRadius, type GameSnapshot, type HeldKeys } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
-import { createGround } from '../world/Ground.ts';
+import { Ground, loadGround } from '../world/Ground.ts';
+import { loadRocks, Rocks } from '../world/Rocks.ts';
+import { loadScenery, Scenery } from '../world/Scenery.ts';
+import { FIRE_LEVELS, FireArt, loadFireArt } from '../world/FireArt.ts';
+import { FireGlow, loadFireGlow } from '../world/FireGlow.ts';
 import { Campfire } from '../entities/Campfire.ts';
 import { Players } from '../entities/Players.ts';
-import { Resources } from '../entities/Resources.ts';
+import { loadResources, Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
 import { DebugOverlay } from '../debug/DebugOverlay.ts';
@@ -13,6 +17,7 @@ import type { DebugWorld } from '../debug/DebugWorld.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
 import { Interpolation } from '../net/Interpolation.ts';
 import { Prediction } from '../net/Prediction.ts';
+import { Perspective } from '../view/Perspective.ts';
 import { ServerClock } from '../net/ServerClock.ts';
 
 export const PLAYING = 'playing';
@@ -25,10 +30,21 @@ export const DEBUG_WORLD = 'debugWorld';
 // stop predicting instead of running ahead alone
 const STALLED_MS = 1000;
 
+const FIRE_POINT = { x: FIRE.x, y: FIRE.y };
+// world px between the fire levels the debug world lines up
+const FIRE_PREVIEW_GAP = 200;
+
 // builds the world and wires the parts together
 export class MainScene extends Phaser.Scene {
   private campfire!: Campfire;
   private resources!: Resources;
+  private rocks!: Rocks;
+  private scenery!: Scenery;
+  private fireArt!: FireArt;
+  private fireGlow!: FireGlow;
+  // the debug world shows the other levels above and below the fire, without light
+  private firePreviews: FireArt[] = [];
+  private ground!: Ground;
   private players!: Players;
   private moveInput!: MoveInput;
   private inputSender!: InputSender;
@@ -38,23 +54,42 @@ export class MainScene extends Phaser.Scene {
   private readonly interpolation = new Interpolation();
   private lastSnapshotAt = 0;
   private playing = false;
+  // from the server, or from the debug world
+  private fireLevel = 1;
   private selfId: number | null = null;
   private debugWorld: DebugWorld | null = null;
   private debugOverlay: DebugOverlay | null = null;
+  private readonly perspective = new Perspective();
 
   constructor() {
     super('main');
   }
 
+  preload() {
+    loadRocks(this);
+    loadScenery(this);
+    loadResources(this);
+    loadFireArt(this);
+    loadFireGlow(this);
+    loadGround(this);
+  }
+
   create() {
-    createGround(this);
+    this.ground = new Ground(this, this.perspective);
     this.campfire = new Campfire(this, MAP.width / 2, MAP.height / 2);
+    // the drawings replace the placeholder square and its glow
+    this.campfire.container.setVisible(false);
+    this.fireGlow = new FireGlow(this, 1);
+    this.fireArt = new FireArt(this, 1);
     this.resources = new Resources(this);
+    this.rocks = new Rocks(this);
+    this.scenery = new Scenery(this);
+    this.scenery.show(SCENERY);
     this.players = new Players(this);
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
-    this.followCamera = new FollowCamera(this, this.campfire.container);
+    this.followCamera = new FollowCamera(this, FIRE_POINT, this.perspective);
 
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
     this.watchRegistry(SELF_ID, (value) => this.setSelfId(typeof value === 'number' ? value : null));
@@ -90,17 +125,48 @@ export class MainScene extends Phaser.Scene {
       this.applyKeys(this.playing ? this.moveInput.held() : NO_KEYS);
       this.placePlayers(this.selfId);
     }
+    this.ground.setSnowRadius(snowRadius(this.fireLevel));
+    this.ground.update(delta);
+    this.scenery.update(delta, this.ground.snowRadius);
     this.followCamera.update(delta);
+    this.placeWorld();
+    if (this.debugWorld !== null) this.debugOverlay?.draw(this.debugWorld, this.perspective);
   }
 
   // no server, so nothing to predict or smooth; stands still while the menu is open
   private updateDebugWorld(world: DebugWorld, delta: number) {
     if (this.playing) world.step(this.moveInput.held(), delta / 1000);
+    this.fireLevel = world.fire.level;
     this.resources.sync(world.resources);
     this.players.sync(world.players, world.selfId);
     for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
-    this.followCamera.follow(this.players.get(world.selfId) ?? this.campfire.container);
-    this.debugOverlay?.draw(world);
+    this.followCamera.follow(this.players.get(world.selfId) ?? FIRE_POINT);
+  }
+
+  private placeWorld() {
+    const view = this.perspective;
+    this.ground.place(view);
+    this.placeFireArt(view);
+    this.rocks.place(view);
+    this.scenery.place(view);
+    this.resources.place(view);
+    this.players.place(view);
+  }
+
+  private placeFireArt(view: Perspective) {
+    const level = this.fireLevel;
+    this.fireGlow.setLevel(level);
+    this.fireGlow.place(view, FIRE.x, FIRE.y, this.time.now);
+    this.fireArt.setLevel(level);
+    this.fireArt.place(view, FIRE.x, FIRE.y);
+    let i = 0;
+    for (let other = 1; other <= FIRE_LEVELS; other++) {
+      if (other === level) continue;
+      const preview = this.firePreviews[i++];
+      if (preview === undefined) continue;
+      preview.setLevel(other);
+      preview.place(view, FIRE.x, FIRE.y + (other - level) * FIRE_PREVIEW_GAP);
+    }
   }
 
   // the same keys go to the server and to prediction
@@ -132,12 +198,13 @@ export class MainScene extends Phaser.Scene {
       this.prediction.setSpeedMultiplier(getSpeedMultiplier(self.body_temp));
       this.prediction.correct(self, arrival - roundTripMs());
     }
+    this.fireLevel = snapshot.fire.level;
+    this.prediction.setFireLevel(this.fireLevel);
     this.interpolation.add(snapshot.players, arrival);
 
     this.resources.sync(snapshot.resources);
     this.players.sync(snapshot.players, this.selfId);
-    this.campfire.setLevel(snapshot.fire.level); //TODO Campfire görsel büyümesinin getFireRadius ve BASE_BODY_SIZE / BODY_SIZE_PER_LEVEL ile eşleştiğini tarayıcıda kontrol etmelisin.
-    this.followCamera.follow(this.players.get(this.selfId) ?? this.campfire.container);
+    this.followCamera.follow(this.players.get(this.selfId) ?? FIRE_POINT);
   }
 
   private setSelfId(selfId: number | null) {
@@ -150,16 +217,22 @@ export class MainScene extends Phaser.Scene {
     this.debugWorld = world;
     this.debugOverlay?.destroy();
     this.debugOverlay = world === null ? null : new DebugOverlay(this);
+    this.rocks.show(world?.rocks ?? []);
+    this.scenery.show(world === null ? SCENERY : [...SCENERY, ...world.scenery]);
+    for (const preview of this.firePreviews) preview.destroy();
+    this.firePreviews = world === null ? [] : Array.from({ length: FIRE_LEVELS - 1 }, () => new FireArt(this, 1));
     this.clearWorld();
   }
 
   private clearWorld() {
+    this.fireLevel = 1;
+    this.ground.resetSnowRadius(snowRadius(1));
     this.resources.clear();
     this.players.clear();
     this.prediction.reset();
     this.interpolation.clear();
     this.clock.reset();
-    this.followCamera.follow(this.campfire.container);
+    this.followCamera.follow(FIRE_POINT);
   }
 
   // turning the keyboard manager off..

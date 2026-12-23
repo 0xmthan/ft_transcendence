@@ -1,4 +1,4 @@
-import { FIRE, type Interaction, type InteractionKey } from '@ft/shared';
+import { FIRE, fireFeedBox, type FireState, type Interaction, type InteractionKey } from '@ft/shared';
 import type { Room, RoomInstance } from './types.ts';
 import type { RoomPlayer } from '../simulation.ts';
 
@@ -20,7 +20,8 @@ function calculateFireLevel(woodPool: number, expansionLevels: readonly number[]
   return level;
 }
 
-export function createCampfireInstance(): RoomInstance {
+// fire: the room's fire.. the feeding area follows its level
+export function createCampfireInstance(fire: FireState): RoomInstance {
   const interactions: InstanceInteractions<Room, RoomPlayer> = new Map();
 
   interactions.set('e', {
@@ -42,8 +43,12 @@ export function createCampfireInstance(): RoomInstance {
   return {
     x: FIRE.x,
     y: FIRE.y,
-    width: FIRE.size * 1.5,
-    height: FIRE.size * 1.5,
+    get width() {
+      return fireFeedBox(fire.level).width;
+    },
+    get height() {
+      return fireFeedBox(fire.level).height;
+    },
     id: 'fire',
     kind: 'campfire',
     interactions,

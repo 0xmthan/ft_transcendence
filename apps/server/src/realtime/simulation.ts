@@ -7,6 +7,7 @@ import {
   getSpeedMultiplier,
   isInSnow,
   movePlayer,
+  worldObstacles,
   type Box,
   type GameSnapshot,
   type InteractionKey,
@@ -213,8 +214,9 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
 
 //advances every connected player's position for one tick based on their held keys and deltaSeconds
 //the movement rules are in packages/shared because the client predicts its own player with the same function
-export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: number): void {
+export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: number, fireLevel: number): void {
   const playerList = Array.from(players.values());
+  const obstacles = worldObstacles(fireLevel);
   let index = 0;
 
   while (index < playerList.length) {
@@ -226,7 +228,7 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
     }
 
     const speedMultiplier = getSpeedMultiplier(player.body_temp);
-    const next = movePlayer(player, player.input, deltaSeconds, speedMultiplier);
+    const next = movePlayer(player, player.input, deltaSeconds, speedMultiplier, obstacles);
     player.x = next.x;
     player.y = next.y;
   }
@@ -282,7 +284,7 @@ export function updateTemperature(
     player.huddling = huddling;
 
     let coolPerSecond: number = FIRE.coolPerSecond;
-    if (isInSnow(player.x, player.y) === true) {
+    if (isInSnow(player.x, player.y, fireLevel) === true) {
       coolPerSecond = SNOW.coolPerSecond;
     }
     if (huddling === true) {

@@ -1,4 +1,13 @@
-import { FIRE, HEALTH, PLAYER, REALTIME, type PlayerState, type RoomCloseReason, type RoomState } from '@ft/shared';
+import {
+  FIRE,
+  HEALTH,
+  PLAYER,
+  REALTIME,
+  getFireProgress,
+  type PlayerState,
+  type RoomCloseReason,
+  type RoomState,
+} from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { updateRoomResources } from '../resources.ts';
 import {
@@ -33,7 +42,7 @@ function tickRoom(roomList: RoomStore, room: Room): void {
     deltaSeconds = MAX_DELTA_SECONDS;
   }
 
-  stepPlayers(room.players, deltaSeconds);
+  stepPlayers(room.players, deltaSeconds, room.fire.level);
   updateTemperature(room.players, deltaSeconds, room.fire.level, room.mode);
   updateRoomResources(room, now);
   checkCollision(room, Array.from(room.instances));
@@ -246,8 +255,9 @@ export function disposeAllRooms(roomList: RoomStore): void {
 }
 
 export function checkWinState(roomList: RoomStore, room: Room): void {
+  const { level, woodInPool } = getFireProgress(room.fire.woodPool);
   const maxLevel = 1 + FIRE.expansionLevels.length;
-  if (room.fire.level < maxLevel) {
+  if (level < maxLevel || woodInPool < FIRE.winWood) {
     return;
   }
 
