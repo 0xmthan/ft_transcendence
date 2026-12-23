@@ -1,6 +1,7 @@
 import {
   FIRE,
   HEALTH,
+  HUDDLE,
   RESOURCES,
   SNOW,
   getFireRadius,
@@ -64,6 +65,28 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
   };
 }
 
+function hasNearbyPlayer(player: PlayerState, allPlayers: PlayerState[]): boolean {
+  const maxDistanceSq = HUDDLE.radius * HUDDLE.radius;
+  let index = 0;
+
+  while (index < allPlayers.length) {
+    const other = allPlayers[index];
+    index++;
+
+    if (other.userId === player.userId || other.connected === false) {
+      continue;
+    }
+
+    const deltaX = other.x - player.x;
+    const deltaY = other.y - player.y;
+    if (deltaX * deltaX + deltaY * deltaY <= maxDistanceSq) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 // bots walk in a square, so every facing direction can be checked
 function botKeys(time: number): HeldKeys {
   const side = Math.floor(time / BOT_TURN_SECONDS) % 4;
@@ -102,7 +125,8 @@ export class DebugWorld {
     this.time += seconds;
     this.move(this.self, keys, seconds);
     for (const bot of this.bots) this.move(bot, botKeys(this.time), seconds);
-    for (const player of this.players) this.updateTemperature(player, seconds);
+    const allPlayers = this.players;
+    for (const player of allPlayers) this.updateTemperature(player, allPlayers, seconds);
     this.collect();
 
     this.sinceNotify += seconds;
@@ -118,8 +142,9 @@ export class DebugWorld {
   setTemperature(mode: TemperatureMode) {
     this.temperature = mode;
     // leave the frozen state right away instead of waiting to warm up
-    if (mode === 'normal') for (const player of this.players) player.body_temp = FIRE.maxTemp;
-    for (const player of this.players) this.updateTemperature(player, 0);
+    const allPlayers = this.players;
+    if (mode === 'normal') for (const player of allPlayers) player.body_temp = FIRE.maxTemp;
+    for (const player of allPlayers) this.updateTemperature(player, allPlayers, 0);
     this.notify();
   }
 
@@ -174,11 +199,23 @@ export class DebugWorld {
     player.y = next.y;
   }
 
-  private updateTemperature(player: PlayerState, seconds: number) {
+  private updateTemperature(player: PlayerState, allPlayers: PlayerState[], seconds: number) {
     const nearFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= getFireRadius(this.fire.level);
+    const huddling = nearFire === false && hasNearbyPlayer(player, allPlayers);
+    player.huddling = huddling;
+
     if (this.temperature === 'normal') {
-      const cooling = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
-      const change = (nearFire ? FIRE.heatPerSecond : -cooling) * seconds;
+      let cooling: number = FIRE.coolPerSecond;
+      if (isInSnow(player.x, player.y) === true) {
+        cooling = SNOW.coolPerSecond;
+      }
+      if (huddling === true) {
+        cooling = cooling * HUDDLE.coolMultiplier;
+      }
+      let change = -cooling * seconds;
+      if (nearFire === true) {
+        change = FIRE.heatPerSecond * seconds;
+      }
       player.body_temp = Math.min(Math.max(player.body_temp + change, FIRE.minTemp), FIRE.maxTemp);
     } else {
       player.body_temp = this.temperature === 'warm' ? FIRE.maxTemp : FIRE.minTemp;
