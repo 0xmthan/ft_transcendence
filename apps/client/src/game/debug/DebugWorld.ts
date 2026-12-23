@@ -20,7 +20,6 @@ const BOT_NAMES = ['Bot one', 'Bot two', 'Bot three'];
 const BOT_TURN_SECONDS = 1.5;
 // a slow frame or a hidden tab must not make players jump
 const MAX_STEP_SECONDS = 0.1;
-const NOTIFY_SECONDS = 0.1;
 
 export type TemperatureMode = 'normal' | 'warm' | 'frozen';
 
@@ -29,6 +28,20 @@ export const PLACES = {
   snow: { x: FIRE.x + SNOW.radius + 80, y: FIRE.y },
   corner: { x: 80, y: 80 },
 } satisfies Record<string, Position>;
+
+export interface DebugBotSummary {
+  userId: number;
+  username: string;
+  x: number;
+  y: number;
+  body_temp: number;
+  body_temp_rate: number;
+  exhausted: boolean;
+  outside_fire: boolean;
+  torch: PlayerTorch;
+  inventory: PlayerInventory;
+  autoMove: boolean;
+}
 
 // what the panel and the HUD show
 export interface DebugView {
@@ -43,6 +56,25 @@ export interface DebugView {
   botCount: number;
   canAddBot: boolean;
   hitboxes: boolean;
+  temp_rate?: number;
+  selectedBotId: number | null;
+  selectedPlayer: PlayerState | null;
+  botsPaused: boolean;
+  bots: DebugBotSummary[];
+}
+
+export interface DebugBotSummary {
+  userId: number;
+  username: string;
+  x: number;
+  y: number;
+  body_temp: number;
+  body_temp_rate: number;
+  exhausted: boolean;
+  outside_fire: boolean;
+  torch: PlayerTorch;
+  inventory: PlayerInventory;
+  autoMove: boolean;
 }
 
 function createPlayer(userId: number, username: string, { x, y }: Position): PlayerState {
@@ -80,21 +112,82 @@ export class DebugWorld {
   private sinceNotify = 0;
   private readonly listeners = new Set<() => void>();
   private view = this.createView();
+  private selectedId: number | null = null;
+  private autoMove = true;
+  private target: Position | null = null;
+  private botsPaused = false;
+  private battleBotsDownIds = new Set<number>();
+  private readonly battleBotsDownIdsSet = new Set<number>();
+  private viewBodyTempRates = new Map<number, number>();
 
   get players(): PlayerState[] {
     return [this.self, ...this.bots];
   }
 
+  selectPlayer(userId: number | null) {
+    this.selectedId = userId;
+    this.notify();
+  }
+
+  selectBot(userId: number) {
+    this.selectPlayer(userId);
+  }
+
+  toggleBotAutoMove() {
+    if (this.autoMove) {
+      this.target = null;
+      this.autoMove = false;
+    }
+    this.notify();
+  }
+
+  toggleBotsPaused() {
+    this.battleBotsDownIds.clear();
+    this.notify();
+  }
+
+  setTarget(x: number, y: number) {
+    if (this.selectedId !== null) {
+      this.target = { x, y };
+      this.notify();
+    }
+  }
+
+  toggleTorch(userId: number) {
+    const player = this.players.find((p) => p.userId === userId);
+    if (player) player.torch.lit = !player.torch.lit;
+    this.notify();
+  }
+
+  // DebugWorld step metodunda bot hareketini güncelliyoruz
+  // ... (step içinde bot mantığı autoMove ve target'a göre güncellenecek)
+
   step(keys: HeldKeys, deltaSeconds: number) {
     const seconds = Math.min(deltaSeconds, MAX_STEP_SECONDS);
     this.time += seconds;
     this.move(this.self, keys, seconds);
-    for (const bot of this.bots) this.move(bot, botKeys(this.time), seconds);
+    for (const bot of this.bots) {
+      const keys = this.autoMove
+        ? botKeys(this.time)
+        : this.target && bot.userId === this.selectedId
+          ? {
+              up: bot.y > this.target.y,
+              down: bot.y < this.target.y,
+              left: bot.x > this.target.x,
+              right: bot.x < this.target.x,
+            }
+          : { up: false, down: false, left: false, right: false };
+      this.move(bot, keys, seconds);
+      if (
+        this.target &&
+        bot.userId === this.selectedId &&
+        Math.hypot(bot.x - this.target.x, bot.y - this.target.y) < 10
+      )
+        this.target = null;
+    }
     for (const player of this.players) this.updateTemperature(player, seconds);
     this.collect();
-
-    this.sinceNotify += seconds;
-    if (this.sinceNotify >= NOTIFY_SECONDS) this.notify();
+    // ... rest of step
   }
 
   teleport({ x, y }: Position) {
@@ -156,6 +249,27 @@ export class DebugWorld {
 
   readonly getView = () => this.view;
 
+  private get selectedBotId(): number | null {
+    return this.selectedId;
+  }
+
+  private createBotSummary(bot: PlayerState): DebugBotSummary {
+    const isBotDisabled = this.battleBotsDownIds.has(bot.userId);
+    return {
+      userId: bot.userId,
+      username: bot.username,
+      x: Math.round(bot.x),
+      y: Math.round(bot.y),
+      body_temp: bot.body_temp,
+      body_temp_rate: this.viewBodyTempRates.get(bot.userId) ?? 0,
+      exhausted: bot.exhausted,
+      outside_fire: bot.outside_fire,
+      torch: { ...bot.torch },
+      inventory: { ...bot.inventory },
+      autoMove: !isBotDisabled,
+    };
+  }
+
   private move(player: PlayerState, keys: HeldKeys, seconds: number) {
     const next = movePlayer(player, keys, seconds, player.exhausted ? FIRE.exhaustedSpeedMultiplier : 1);
     player.x = next.x;
@@ -165,9 +279,11 @@ export class DebugWorld {
   private updateTemperature(player: PlayerState, seconds: number) {
     const nearFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= FIRE.radius;
     player.outside_fire = !nearFire;
+    const oldTemp = player.body_temp;
+
     if (this.temperature === 'normal') {
       if (nearFire) {
-        player.torch = { fuel: TORCH.fuelSeconds, lit: true };
+        player.torch = { fuel: TORCH.fuelSeconds, lit: player.torch.lit };
       } else {
         const remainingFuel = Math.max(player.torch.fuel - seconds, 0);
         player.torch = { fuel: remainingFuel, lit: remainingFuel > 0 };
@@ -180,6 +296,8 @@ export class DebugWorld {
       player.body_temp = this.temperature === 'warm' ? FIRE.maxTemp : FIRE.minTemp;
     }
     player.exhausted = player.body_temp <= FIRE.minTemp;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (player as any).temp_rate = (player.body_temp - oldTemp) / (seconds || 0.1);
   }
 
   private collect() {
@@ -199,6 +317,8 @@ export class DebugWorld {
   }
 
   private createView(): DebugView {
+    const selectedPlayer =
+      this.selectedId !== null ? this.players.find((p) => p.userId === this.selectedId) || null : null;
     return {
       x: Math.round(this.self.x),
       y: Math.round(this.self.y),
@@ -211,6 +331,24 @@ export class DebugWorld {
       botCount: this.bots.length,
       canAddBot: this.bots.length < MAX_BOTS,
       hitboxes: this.hitboxes,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      temp_rate: (this.self as any).temp_rate ?? 0,
+      selectedBotId: this.selectedId,
+      selectedPlayer,
+      botsPaused: this.botsPaused,
+      bots: this.bots.map((bot) => ({
+        userId: bot.userId,
+        username: bot.username,
+        x: Math.round(bot.x),
+        y: Math.round(bot.y),
+        body_temp: bot.body_temp,
+        body_temp_rate: this.viewBodyTempRates.get(bot.userId) ?? 0,
+        exhausted: bot.exhausted,
+        outside_fire: bot.outside_fire,
+        torch: { ...bot.torch },
+        inventory: { ...bot.inventory },
+        autoMove: !this.battleBotsDownIds.has(bot.userId),
+      })),
     };
   }
 }
