@@ -1,11 +1,12 @@
 import {
   FIRE,
   HEALTH,
+  HUDDLE,
   SNOW,
   getFireRadius,
+  getSpeedMultiplier,
   isInSnow,
   movePlayer,
-  getSpeedMultiplier,
   type Box,
   type GameSnapshot,
   type InteractionKey,
@@ -70,6 +71,7 @@ export interface RoomPlayer extends Box {
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   body_temp: number;
   health: number;
+  huddling: boolean;
   exhausted: boolean;
   inventory: PlayerInventory;
   interactionTarget: WorldInstance<Room, RoomPlayer> | null;
@@ -194,6 +196,7 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
     player.y = spawn.y;
     player.body_temp = INITIAL_BODY_TEMP;
     player.health = HEALTH.max;
+    player.huddling = false;
     player.exhausted = false;
     player.inventory = {
       wood: 0,
@@ -229,6 +232,30 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
   }
 }
 
+//checks whether another connected player is standing within HUDDLE.radius of this player
+function hasNearbyTeammate(player: RoomPlayer, playerList: RoomPlayer[]): boolean {
+  const maxDistanceSq = HUDDLE.radius * HUDDLE.radius;
+  let index = 0;
+
+  while (index < playerList.length) {
+    const other = playerList[index];
+    index++;
+
+    if (other.userId === player.userId || other.connected === false) {
+      continue;
+    }
+
+    const deltaX = other.x - player.x;
+    const deltaY = other.y - player.y;
+    const distanceSq = deltaX * deltaX + deltaY * deltaY;
+    if (distanceSq <= maxDistanceSq) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 //homeostasis: inside the fire radius players warm up, outside they cool down (faster in the snow)
 //temperature is clamped to [minTemp, maxTemp]; reaching 0 marks the player as exhausted
 export function updateTemperature(
@@ -242,16 +269,30 @@ export function updateTemperature(
 
   while (index < playerList.length) {
     const player = playerList[index];
-    index = index + 1;
+    index++;
 
     if (player.connected === false) {
+      player.huddling = false;
       continue;
     }
 
     const distanceToFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y);
     const insideFire = distanceToFire <= getFireRadius(fireLevel);
-    const coolPerSecond = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
-    const rate = insideFire ? FIRE.heatPerSecond : -coolPerSecond;
+    const huddling = mode === 'coop' && insideFire === false && hasNearbyTeammate(player, playerList);
+    player.huddling = huddling;
+
+    let coolPerSecond: number = FIRE.coolPerSecond;
+    if (isInSnow(player.x, player.y) === true) {
+      coolPerSecond = SNOW.coolPerSecond;
+    }
+    if (huddling === true) {
+      coolPerSecond = coolPerSecond * HUDDLE.coolMultiplier;
+    }
+
+    let rate = -coolPerSecond;
+    if (insideFire === true) {
+      rate = FIRE.heatPerSecond;
+    }
 
     player.body_temp = Math.min(Math.max(player.body_temp + rate * deltaSeconds, FIRE.minTemp), FIRE.maxTemp);
     if (player.body_temp <= FIRE.minTemp) {
@@ -275,6 +316,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
     connected: player.connected,
     body_temp: player.body_temp,
     health: player.health,
+    huddling: player.huddling,
     exhausted: player.exhausted,
     inventory: {
       wood: player.inventory.wood,

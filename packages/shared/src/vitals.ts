@@ -4,10 +4,16 @@ import { FIRE } from './world.ts';
 export const HEALTH = {
   max: 100,
   min: 0,
+  lowThreshold: 25,
   healPerSecond: 4,
   freezeDamagePerSecond: 5,
   healTempThreshold: 50,
   coldTempThreshold: 25,
+} as const;
+
+export const HUDDLE = {
+  radius: 80,
+  coolMultiplier: 0.5,
 } as const;
 
 export function getSpeedMultiplier(bodyTemp: number): number {

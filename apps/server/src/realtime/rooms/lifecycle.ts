@@ -99,6 +99,7 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     reconnectTimer: null,
     body_temp: INITIAL_BODY_TEMP,
     health: HEALTH.max,
+    huddling: false,
     exhausted: false,
     inventory: {
       wood: 0,

@@ -50,7 +50,7 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
 
   let healthBarColor = '#81c784';
   let healthTextClass = 'text-moss-400';
-  if (health <= 25) {
+  if (health <= HEALTH.lowThreshold) {
     healthBarColor = '#ff7a6b';
     healthTextClass = 'text-ember-400';
   }

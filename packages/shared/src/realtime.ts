@@ -74,6 +74,7 @@ export interface PlayerState {
   exhausted: boolean;
   inventory: PlayerInventory;
   health: number;
+  huddling: boolean;
   interactionTarget: PlayerInteractionState | null;
 }
 

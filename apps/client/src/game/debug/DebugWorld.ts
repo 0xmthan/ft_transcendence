@@ -57,6 +57,7 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     connected: true,
     body_temp: FIRE.maxTemp,
     health: HEALTH.max,
+    huddling: false,
     exhausted: false,
     inventory: { wood: 0, stone: 0 },
     interactionTarget: null,
