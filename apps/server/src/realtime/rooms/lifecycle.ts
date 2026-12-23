@@ -1,14 +1,88 @@
-import { FIRE, PLAYER, type PlayerState } from '@ft/shared';
+import { FIRE, PLAYER, REALTIME, type PlayerState, type RoomCloseReason, type RoomState } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
-import { createEmptyInput, createPlayerState, type RoomPlayer } from '../simulation.ts';
+import { updateRoomResources } from '../resources.ts';
+import {
+  INITIAL_BODY_TEMP,
+  buildGameSnapshot,
+  createEmptyInput,
+  createPlayerState,
+  stepPlayers,
+  updateTemperature,
+  type RoomPlayer,
+} from '../simulation.ts';
 import type { Room, RoomStore } from './types.ts';
+import { checkCollision, checkInteractions } from '../interaction.ts';
+
+const TICK_INTERVAL_MS = 1000 / REALTIME.tickRate;
+const MAX_DELTA_SECONDS = 0.1;
+
+function tickRoom(roomList: RoomStore, room: Room): void {
+  if (room.phase !== 'playing') {
+    stopRoomLoop(room);
+    return;
+  }
+
+  const now = Date.now();
+  let deltaSeconds = (now - room.lastTickAt) / 1000;
+  room.lastTickAt = now;
+
+  if (deltaSeconds < 0) {
+    deltaSeconds = 0;
+  }
+  if (deltaSeconds > MAX_DELTA_SECONDS) {
+    deltaSeconds = MAX_DELTA_SECONDS;
+  }
+
+  stepPlayers(room.players, deltaSeconds);
+  updateTemperature(room.players, deltaSeconds, room.fire.level);
+  updateRoomResources(room, now);
+  checkCollision(room, Array.from(room.instances));
+  checkInteractions(room, deltaSeconds * 1000);
+  checkWinState(roomList, room);
+  if (room.phase !== 'playing') return;
+  room.tick = room.tick + 1;
+
+  const snapshot = buildGameSnapshot(room);
+  roomList.socketServer.to(room.code).emit('state', snapshot);
+}
 
 //stops the room's 30hz setInterval loop if it is running
-function stopRoomLoop(room: Room): void {
+export function stopRoomLoop(room: Room): void {
   if (room.tickInterval !== null) {
     clearInterval(room.tickInterval);
     room.tickInterval = null;
   }
+}
+
+//starts the 30hz room loop when a match enters playing phase
+export function startRoomLoop(roomList: RoomStore, room: Room): void {
+  stopRoomLoop(room);
+  room.lastTickAt = Date.now();
+  room.tickInterval = setInterval(() => {
+    tickRoom(roomList, room);
+  }, TICK_INTERVAL_MS);
+}
+
+//resolves the active room owned by this live socket (ignores stale maps and second-tab sockets)
+export function findActivePlayerRoom(roomList: RoomStore, clientSocket: ClientSocket): Room | null {
+  const userId = clientSocket.data.userId;
+  const roomCode = roomList.userIdToRoomCode.get(userId);
+  if (roomCode === undefined) {
+    return null;
+  }
+
+  const room = roomList.roomCodeToRoom.get(roomCode);
+  if (room === undefined) {
+    roomList.userIdToRoomCode.delete(userId);
+    return null;
+  }
+
+  const player = room.players.get(userId);
+  if (player === undefined || player.connected === false || player.socketId !== clientSocket.id) {
+    return null;
+  }
+
+  return room;
 }
 
 //builds a fresh RoomPlayer object for a newly created or joined player at the given spawn coordinates
@@ -23,7 +97,7 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     input: createEmptyInput(),
     lastInputSeq: -1,
     reconnectTimer: null,
-    body_temp: 50,
+    body_temp: INITIAL_BODY_TEMP,
     exhausted: false,
     inventory: {
       wood: 0,
@@ -49,6 +123,58 @@ export function getRoomPlayerStates(room: Room): PlayerState[] {
   return playerStates;
 }
 
+//packs the public room metadata and current player roster into one RoomState object
+export function buildRoomState(room: Room): RoomState {
+  return {
+    code: room.code,
+    mode: room.mode,
+    phase: room.phase,
+    hostUserId: room.hostUserId,
+    minPlayers: room.minPlayers,
+    maxPlayers: room.maxPlayers,
+    players: getRoomPlayerStates(room),
+  };
+}
+
+//sends the latest RoomState to every socket in the room (used across waiting, playing, and ended phases)
+export function broadcastRoomUpdate(roomList: RoomStore, room: Room): void {
+  roomList.socketServer.to(room.code).emit('room:updated', buildRoomState(room));
+}
+
+//transfers host to a remaining player (preferring a connected one) when the previous host leaves or times out
+export function reassignHostIfNeeded(roomList: RoomStore, room: Room, removedUserId: number): void {
+  if (room.hostUserId !== removedUserId) {
+    return;
+  }
+
+  const remainingPlayers = Array.from(room.players.values());
+  if (remainingPlayers.length === 0) {
+    return;
+  }
+
+  let nextHost: RoomPlayer = remainingPlayers[0];
+  let index = 0;
+  while (index < remainingPlayers.length) {
+    if (remainingPlayers[index].connected === true) {
+      nextHost = remainingPlayers[index];
+      break;
+    }
+    index = index + 1;
+  }
+
+  room.hostUserId = nextHost.userId;
+  roomList.socketServer.to(room.code).emit('room:host_changed', {
+    hostUserId: nextHost.userId,
+  });
+}
+
+//clears ground resources and pending respawns and resets the resource id counter
+export function clearRoomResources(room: Room): void {
+  room.resources = [];
+  room.pendingRespawns = [];
+  room.nextResourceId = 1;
+}
+
 //cancels a player's 30s reconnect timeout timer if one is active
 export function clearPlayerReconnectTimer(player: RoomPlayer): void {
   if (player.reconnectTimer !== null) {
@@ -57,13 +183,13 @@ export function clearPlayerReconnectTimer(player: RoomPlayer): void {
   }
 }
 
-//shuts down a single room cleanly (called on host_left or timeout):
+//shuts down a single room cleanly (called when empty or timed out):
 //stops the 30hz loop, clears all player timers and map entries, emits room:closed to remaining players
-//if skipSocket is passed (e.g. the host who clicked leave), we remove them from the channel first so they dont get room:closed
+//if skipSocket is passed, we remove them from the channel first so they dont get room:closed
 export function closeRoom(
   roomList: RoomStore,
   room: Room,
-  reason: 'timeout' | 'host_left' | 'won',
+  reason: RoomCloseReason,
   skipSocket: ClientSocket | null,
 ): void {
   if (roomList.roomCodeToRoom.get(room.code) !== room) {
@@ -90,8 +216,7 @@ export function closeRoom(
   roomList.socketServer.to(room.code).emit('room:closed', { reason });
   roomList.socketServer.in(room.code).socketsLeave(room.code);
   room.players.clear();
-  room.resources = [];
-  room.pendingRespawns = [];
+  clearRoomResources(room);
 }
 
 //cleans up every active room's loop and timers when the server shuts down
@@ -110,8 +235,7 @@ export function disposeAllRooms(roomList: RoomStore): void {
     }
 
     room.players.clear();
-    room.resources = [];
-    room.pendingRespawns = [];
+    clearRoomResources(room);
     roomIndex = roomIndex + 1;
   }
 

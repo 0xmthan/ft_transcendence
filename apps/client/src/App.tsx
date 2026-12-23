@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
+import type { RoomState } from '@ft/shared';
 import { useLogout, useMe } from './auth/useAuth.ts';
+import { DebugWorld } from './game/debug/DebugWorld.ts';
 import Game from './game/Game.tsx';
 import LegalModal, { LegalFooter } from './legal/LegalModal.tsx';
 import { useLegalPage } from './legal/useLegalPage.ts';
 import { useConnection } from './realtime/useConnection.ts';
+import { MODE_LABELS, startProblem } from './realtime/startProblem.ts';
 import { forgetRoom, useRoom } from './realtime/useRoom.ts';
 import AuthPanel from './ui/AuthPanel.tsx';
 import Avatar from './ui/Avatar.tsx';
 import Button from './ui/Button.tsx';
+import DebugPanel from './ui/DebugPanel.tsx';
 import Icon from './ui/Icon.tsx';
 import { MenuScreen } from './ui/Menu.tsx';
 import PingBadge from './ui/PingBadge.tsx';
@@ -16,20 +20,19 @@ import RoomNotices from './ui/RoomNotices.tsx';
 import { JoinPanel, RoomMessage, RoomPanel } from './ui/RoomPanels.tsx';
 import { socket } from './realtime/socket.ts';
 
-type MenuKind = 'main' | 'auth' | 'join' | 'room' | 'pause';
+type MenuKind = 'main' | 'auth' | 'create' | 'join' | 'room' | 'pause';
 
-// where Esc and the back button go
-const BACK: Partial<Record<MenuKind, MenuKind>> = { auth: 'main', join: 'main' };
+const BACK: Partial<Record<MenuKind, MenuKind>> = { auth: 'main', create: 'main', join: 'main' };
 
-// the menu to really show.. a room can open or close while any menu is selected
-function visibleMenu(menu: MenuKind, loggedIn: boolean, inRoom: boolean): MenuKind {
+function visibleMenu(menu: MenuKind, loggedIn: boolean, room: RoomState | null, debugging: boolean): MenuKind {
+  if (debugging) return menu === 'pause' ? 'pause' : 'main';
   if (!loggedIn) return menu === 'auth' ? 'auth' : 'main';
-  if (inRoom) return menu === 'pause' ? 'pause' : 'room';
-  return menu === 'join' ? 'join' : 'main';
+  if (room !== null) return 'room'; // the lobby, and the pause menu during a match
+  return menu === 'create' || menu === 'join' ? menu : 'main';
 }
 
 export default function App() {
-  const [menuWanted, setMenuOpen] = useState(true);
+  const [menuWanted, setMenuOpen] = useState(false);
   const [selectedMenu, setMenu] = useState<MenuKind>('main');
   const me = useMe();
   const logout = useLogout();
@@ -37,10 +40,20 @@ export default function App() {
   const username = me.data?.username ?? null;
   const userId = me.data?.id ?? null;
   const connection = useConnection(userId);
-  const { room, pending, message, clearMessage, notices, dismissNotice, create, join, leave } = useRoom(userId);
+  const { room, pending, message, clearMessage, notices, dismissNotice, create, join, start, leave } = useRoom(userId);
   const roomDisabled = pending || connection !== 'connected';
-  const menu = visibleMenu(selectedMenu, username !== null, room !== null);
-  const menuOpen = menuWanted || room === null; // the game is only playable in a room
+  // development only: a local world that needs no login, server or database
+  const [debugWorld, setDebugWorld] = useState<DebugWorld | null>(null);
+  const debugging = debugWorld !== null;
+  const menu = visibleMenu(selectedMenu, username !== null, room, debugging);
+  const canStart = room?.phase === 'waiting' && !roomDisabled && startProblem(room, userId) === null;
+  const playable = debugging || room?.phase === 'playing';
+  const menuOpen = menuWanted || !playable;
+  const [wasPlayable, setWasPlayable] = useState(playable);
+  if (playable !== wasPlayable) {
+    setWasPlayable(playable);
+    setMenuOpen(false);
+  }
   const legal = useLegalPage();
 
   const openMenu = (next: MenuKind) => {
@@ -48,16 +61,24 @@ export default function App() {
     setMenu(next);
   };
 
-  // a new room always starts on its menu, even if the last one closed during play
   const openRoom = async (enter: () => Promise<boolean>) => {
-    setMenuOpen(true);
     if (await enter()) setMenu('room');
   };
 
   const leaveRoom = () => {
     leave();
     setMenu('main');
-    setMenuOpen(true);
+  };
+
+  const enterDebugWorld = () => {
+    clearMessage();
+    setDebugWorld(new DebugWorld());
+  };
+
+  const leaveDebugWorld = () => {
+    setDebugWorld(null);
+    setMenu('main');
+    setMenuOpen(false);
   };
 
   useEffect(() => {
@@ -70,9 +91,9 @@ export default function App() {
         if (menu === 'main' && !checking && username === null) {
           event.preventDefault();
           setMenu('auth');
-        } else if (menu === 'room') {
+        } else if (menu === 'room' && canStart) {
           event.preventDefault();
-          setMenuOpen(false);
+          void start();
         }
         return;
       }
@@ -80,7 +101,7 @@ export default function App() {
       if (!menuOpen) {
         setMenu('pause');
         setMenuOpen(true);
-      } else if (menu === 'pause') {
+      } else if (playable) {
         setMenuOpen(false);
       } else if (BACK[menu] !== undefined) {
         clearMessage();
@@ -89,7 +110,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen, menu, checking, username, legal.page, clearMessage]);
+  });
 
   const back = BACK[menu];
   const topLeft =
@@ -136,7 +157,11 @@ export default function App() {
 
   return (
     <>
-      <Game playing={!menuOpen && legal.page === null} selfId={room === null ? null : userId} />
+      <Game
+        playing={!menuOpen && legal.page === null}
+        selfId={playable && !debugging ? userId : null}
+        debugWorld={debugWorld}
+      />
       <div className="pointer-events-none fixed inset-0" inert={legal.page !== null}>
         <MenuScreen open={menuOpen} topLeft={topLeft} topRight={topRight} footer={<LegalFooter onOpen={legal.open} />}>
           {menu === 'main' && (
@@ -152,16 +177,26 @@ export default function App() {
               )}
               {username !== null && (
                 <>
-                  <Button onClick={() => void openRoom(create)} disabled={roomDisabled}>
-                    Create game
-                  </Button>
+                  <Button onClick={() => openMenu('create')}>Create game</Button>
                   <Button onClick={() => openMenu('join')}>Join game</Button>
                 </>
               )}
+              {import.meta.env.DEV && <Button onClick={enterDebugWorld}>Debug world</Button>}
               <RoomMessage>{message}</RoomMessage>
             </>
           )}
           {menu === 'auth' && <AuthPanel onLoggedIn={() => setMenu('main')} onOpenLegal={legal.open} />}
+          {menu === 'create' && (
+            <>
+              <Button onClick={() => void openRoom(() => create('coop'))} disabled={roomDisabled}>
+                {MODE_LABELS.coop}
+              </Button>
+              <Button onClick={() => void openRoom(() => create('duel'))} disabled={roomDisabled}>
+                {MODE_LABELS.duel}
+              </Button>
+              <RoomMessage>{message}</RoomMessage>
+            </>
+          )}
           {menu === 'join' && (
             <JoinPanel
               disabled={roomDisabled}
@@ -171,22 +206,32 @@ export default function App() {
             />
           )}
           {menu === 'room' && room !== null && (
-            <RoomPanel room={room} userId={userId} onEnter={() => setMenuOpen(false)} onLeave={leaveRoom} />
+            <RoomPanel
+              room={room}
+              userId={userId}
+              disabled={roomDisabled}
+              message={message}
+              onStart={() => void start()}
+              onResume={() => setMenuOpen(false)}
+              onLeave={leaveRoom}
+            />
           )}
           {menu === 'pause' && (
             <>
               <Button onClick={() => setMenuOpen(false)} hint="Esc">
                 Resume
               </Button>
-              <Button onClick={() => setMenu('room')}>Game room</Button>
-              <Button onClick={leaveRoom}>Leave game</Button>
+              <Button onClick={leaveDebugWorld}>Leave debug</Button>
             </>
           )}
         </MenuScreen>
       </div>
       <RoomNotices notices={notices} onDone={dismissNotice} />
       {username !== null && <PingBadge status={connection} />}
-      {username !== null && !menuOpen && legal.page === null && <PlayerHud userId={userId} />}
+      {import.meta.env.DEV && debugWorld !== null && !menuOpen && legal.page === null && (
+        <DebugPanel world={debugWorld} />
+      )}
+      {username !== null && !debugging && !menuOpen && legal.page === null && <PlayerHud userId={userId} />}
       {legal.page !== null && <LegalModal page={legal.page} onClose={legal.close} />}
       {winDuration !== null && <VictoryOverlay durationSeconds={winDuration} onReturnMenu={handleReturnMenu} />}
     </>

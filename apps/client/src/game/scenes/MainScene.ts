@@ -8,6 +8,8 @@ import { Players } from '../entities/Players.ts';
 import { Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
+import { DebugOverlay } from '../debug/DebugOverlay.ts';
+import type { DebugWorld } from '../debug/DebugWorld.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
 import { Interpolation } from '../net/Interpolation.ts';
 import { Prediction } from '../net/Prediction.ts';
@@ -16,6 +18,8 @@ import { ServerClock } from '../net/ServerClock.ts';
 export const PLAYING = 'playing';
 // our user id while we are in a room, null otherwise
 export const SELF_ID = 'selfId';
+// a DebugWorld while it replaces the server, null otherwise
+export const DEBUG_WORLD = 'debugWorld';
 
 // no update for this long means the connection is stuck..
 // stop predicting instead of running ahead alone
@@ -35,6 +39,8 @@ export class MainScene extends Phaser.Scene {
   private lastSnapshotAt = 0;
   private playing = false;
   private selfId: number | null = null;
+  private debugWorld: DebugWorld | null = null;
+  private debugOverlay: DebugOverlay | null = null;
 
   constructor() {
     super('main');
@@ -52,6 +58,7 @@ export class MainScene extends Phaser.Scene {
 
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
     this.watchRegistry(SELF_ID, (value) => this.setSelfId(typeof value === 'number' ? value : null));
+    this.watchRegistry(DEBUG_WORLD, (value) => this.setDebugWorld((value as DebugWorld | null | undefined) ?? null));
 
     const onState = (snapshot: GameSnapshot) => this.applySnapshot(snapshot);
     const onHidden = () => this.releaseKeys();
@@ -77,11 +84,23 @@ export class MainScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
-    if (this.selfId !== null) {
+    if (this.debugWorld !== null) {
+      this.updateDebugWorld(this.debugWorld, delta);
+    } else if (this.selfId !== null) {
       this.applyKeys(this.playing ? this.moveInput.held() : NO_KEYS);
       this.placePlayers(this.selfId);
     }
     this.followCamera.update(delta);
+  }
+
+  // no server, so nothing to predict or smooth; stands still while the menu is open
+  private updateDebugWorld(world: DebugWorld, delta: number) {
+    if (this.playing) world.step(this.moveInput.held(), delta / 1000);
+    this.resources.sync(world.resources);
+    this.players.sync(world.players, world.selfId);
+    for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
+    this.followCamera.follow(this.players.get(world.selfId) ?? this.campfire.container);
+    this.debugOverlay?.draw(world);
   }
 
   // the same keys go to the server and to prediction
@@ -123,7 +142,18 @@ export class MainScene extends Phaser.Scene {
 
   private setSelfId(selfId: number | null) {
     this.selfId = selfId;
-    if (selfId !== null) return;
+    if (selfId === null) this.clearWorld();
+  }
+
+  private setDebugWorld(world: DebugWorld | null) {
+    if (world === this.debugWorld) return;
+    this.debugWorld = world;
+    this.debugOverlay?.destroy();
+    this.debugOverlay = world === null ? null : new DebugOverlay(this);
+    this.clearWorld();
+  }
+
+  private clearWorld() {
     this.resources.clear();
     this.players.clear();
     this.prediction.reset();

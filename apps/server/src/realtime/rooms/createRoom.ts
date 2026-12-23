@@ -1,50 +1,20 @@
 import { randomInt } from 'node:crypto';
-import { FIRE, REALTIME, ROOM_CODE_ALPHABET, type RoomResult } from '@ft/shared';
+import {
+  FIRE,
+  REALTIME,
+  ROOM_CODE_ALPHABET,
+  ROOM_MODE_LIMITS,
+  roomModeSchema,
+  type RoomMode,
+  type RoomResult,
+} from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
-import { initializeRoomResources, updateRoomResources } from '../resources.ts';
-import { buildGameSnapshot, pickSpawnPoint, stepPlayers, updateTemperature, type RoomPlayer } from '../simulation.ts';
-import { checkWinState, createRoomPlayer, getRoomPlayerStates } from './lifecycle.ts';
+import { pickSpawnPoint, type RoomPlayer } from '../simulation.ts';
+import { buildRoomState, createRoomPlayer } from './lifecycle.ts';
 import type { Room, RoomInstance, RoomStore } from './types.ts';
-import { checkCollision, checkInteractions } from '../interaction.ts';
 import { createCampfireInstance } from './campfire.ts';
 
-const TICK_INTERVAL_MS = 1000 / REALTIME.tickRate;
-const MAX_DELTA_SECONDS = 0.1;
 const MAX_CODE_GENERATION_ATTEMPTS = 100;
-
-function tickRoom(roomList: RoomStore, room: Room): void {
-  const now = Date.now();
-  let deltaSeconds = (now - room.lastTickAt) / 1000;
-  room.lastTickAt = now;
-
-  if (deltaSeconds < 0) {
-    deltaSeconds = 0;
-  }
-  if (deltaSeconds > MAX_DELTA_SECONDS) {
-    deltaSeconds = MAX_DELTA_SECONDS;
-  }
-
-  stepPlayers(room.players, deltaSeconds);
-  updateTemperature(room.players, deltaSeconds, room.fire.level);
-  updateRoomResources(room, now);
-  checkCollision(room, Array.from(room.instances));
-  checkInteractions(room, deltaSeconds * 1000);
-  checkWinState(roomList, room);
-  room.tick = room.tick + 1;
-
-  const snapshot = buildGameSnapshot(room);
-  roomList.socketServer.to(room.code).emit('state', snapshot);
-}
-
-//starts the 30hz room loop by calling tickRoom every TICK_INTERVAL_MS (~33ms)
-//each tick moves players with deltaSeconds (clamped to 0..0.1s), builds a snapshot and emits state to the room
-//stores the interval handle in room.tickInterval so we can stop it cleanly when the room closes
-function startRoomLoop(roomList: RoomStore, room: Room): void {
-  room.lastTickAt = Date.now();
-  room.tickInterval = setInterval(() => {
-    tickRoom(roomList, room);
-  }, TICK_INTERVAL_MS);
-}
 
 //core function to generate a random roomcode
 function generateRoomCode(): string {
@@ -72,14 +42,33 @@ function generateUniqueRoomCode(roomList: RoomStore): string | null {
   return null;
 }
 
+//validates the requested room mode (defaults to coop if omitted)
+function parseRoomMode(rawMode: unknown): RoomMode | null {
+  if (rawMode === undefined) {
+    return 'coop';
+  }
+
+  const parsed = roomModeSchema.safeParse(rawMode);
+  if (parsed.success === false) {
+    return null;
+  }
+
+  return parsed.data;
+}
+
 //when a user clicks the create room button, we are checking if the user is already in a room
 //(maybe we could prevent it in frontend but lets tread safely)
 //after that we are creating a roomcode, players map for room, and a spawnpoint and a player object
 //the user created the room is hostplayer, so we set it. and we are storing all the info in room, then push it to roomstore
-export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): RoomResult {
+export function createRoom(roomList: RoomStore, clientSocket: ClientSocket, rawMode: unknown): RoomResult {
   const userId = clientSocket.data.userId;
   if (roomList.userIdToRoomCode.has(userId) === true) {
     return { ok: false, error: 'ALREADY_IN_ROOM' };
+  }
+
+  const mode = parseRoomMode(rawMode);
+  if (mode === null) {
+    return { ok: false, error: 'INVALID_MODE' };
   }
 
   const roomCode = generateUniqueRoomCode(roomList);
@@ -87,6 +76,7 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
     return { ok: false, error: 'ROOM_FULL' };
   }
 
+  const limits = ROOM_MODE_LIMITS[mode];
   const players = new Map<number, RoomPlayer>();
   const spawn = pickSpawnPoint(players);
   const hostPlayer = createRoomPlayer(clientSocket, spawn.x, spawn.y);
@@ -98,8 +88,11 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
 
   const room: Room = {
     code: roomCode,
+    mode,
+    phase: 'waiting',
     hostUserId: userId,
-    maxPlayers: REALTIME.maxPlayers,
+    minPlayers: limits.minPlayers,
+    maxPlayers: limits.maxPlayers,
     players,
     resources: [],
     nextResourceId: 1,
@@ -112,15 +105,12 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
     instances: instances,
   };
 
-  initializeRoomResources(room);
   roomList.roomCodeToRoom.set(roomCode, room);
   roomList.userIdToRoomCode.set(userId, roomCode);
   void clientSocket.join(roomCode);
-  startRoomLoop(roomList, room);
 
   return {
     ok: true,
-    code: roomCode,
-    players: getRoomPlayerStates(room),
+    ...buildRoomState(room),
   };
 }

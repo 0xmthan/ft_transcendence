@@ -1,10 +1,11 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
-import { REALTIME, roomCodeSchema } from '@ft/shared';
-import type { Room } from '../realtime/useRoom.ts';
+import { REALTIME, roomCodeSchema, type RoomState } from '@ft/shared';
+import { MODE_LABELS, startProblem } from '../realtime/startProblem.ts';
 import Avatar from './Avatar.tsx';
 import Badge from './Badge.tsx';
 import Button from './Button.tsx';
 import Card from './Card.tsx';
+import Icon from './Icon.tsx';
 import Input from './Input.tsx';
 import Tooltip from './Tooltip.tsx';
 
@@ -71,17 +72,24 @@ export function JoinPanel({
 export function RoomPanel({
   room,
   userId,
-  onEnter,
+  disabled,
+  message,
+  onStart,
+  onResume,
   onLeave,
 }: {
-  room: Room;
+  room: RoomState;
   userId: number | null;
-  onEnter: () => void;
+  disabled: boolean;
+  message: string | null;
+  onStart: () => void;
+  onResume: () => void;
   onLeave: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const playing = room.phase === 'playing';
+  const problem = startProblem(room, userId);
 
-  // "Copied" goes back to "Copy" after a moment so the code can be copied again
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 2000);
@@ -120,9 +128,9 @@ export function RoomPanel({
       </div>
       <Card className="mt-5 mb-5 flex max-w-xs flex-col gap-3 p-4">
         <p className="flex justify-between text-caption tracking-wide text-snow/60">
-          Players
+          Players · {MODE_LABELS[room.mode]}
           <span className="tabular-nums">
-            {room.players.length}/{REALTIME.maxPlayers}
+            {room.players.length}/{room.maxPlayers}
           </span>
         </p>
         <ul className="flex flex-col gap-2 text-body">
@@ -132,21 +140,37 @@ export function RoomPanel({
               <li key={player.userId} className="flex items-center gap-3">
                 <Avatar name={player.username} tone={!player.connected ? 'away' : self ? 'self' : 'other'} />
                 <span className={`flex-1 ${player.connected ? '' : 'text-snow/60'}`}>{player.username}</span>
-                {self && <Badge tone="frost">you</Badge>}
-                {!player.connected && (
-                  <Badge tone="warning" dot>
-                    disconnected
-                  </Badge>
+                {player.userId === room.hostUserId && (
+                  <Icon name="crown" label="Host" className="size-4 text-fire-300" />
                 )}
+                {self && <Badge tone="frost">you</Badge>}
+                {!player.connected && <Icon name="plug" label="Disconnected" className="size-4 text-ember-400" />}
               </li>
             );
           })}
-          {room.players.length === 1 && <li className="text-snow/60">Waiting for players…</li>}
         </ul>
       </Card>
-      <Button onClick={onEnter} hint="Enter">
-        Enter game
-      </Button>
+      {playing ? (
+        <Button onClick={onResume} hint="Esc">
+          Resume
+        </Button>
+      ) : (
+        <>
+          <p role="status" className="min-h-6 max-w-xs text-body text-snow/60">
+            {problem}
+          </p>
+          {room.hostUserId === userId && (
+            <Button
+              onClick={onStart}
+              hint={problem === null ? 'Enter' : undefined}
+              disabled={disabled || problem !== null}
+            >
+              Start game
+            </Button>
+          )}
+        </>
+      )}
+      <RoomMessage>{message}</RoomMessage>
       <Button onClick={onLeave}>Leave</Button>
     </>
   );

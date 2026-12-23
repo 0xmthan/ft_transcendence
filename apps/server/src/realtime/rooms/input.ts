@@ -4,10 +4,10 @@ import type { RoomStore } from './types.ts';
 
 //we are processing rawInput (which expected as an inputSchema) right after receiving it from the client
 //if its not as expected structure, we simply return and dont continue to execution
-//after that we are extracting the user and room from the clientSocket
+//after that we are extracting the user and room from the clientSocket (ignoring input outside playing phase)
 //by checking player.socketId !== clientSocket.id we are preventing user from controlling the sprite
 //with 2 sockets in same time (duplicate tab)
-//after that we are saving the input to the player but it must have higher seq number than the last input
+//after that we are saving the input to the player but it must have a higher seq number than the last input
 export function handleInput(roomList: RoomStore, clientSocket: ClientSocket, rawInput: unknown): void {
   const parsed = inputSchema.safeParse(rawInput);
   if (parsed.success === false) {
@@ -21,7 +21,7 @@ export function handleInput(roomList: RoomStore, clientSocket: ClientSocket, raw
   }
 
   const room = roomList.roomCodeToRoom.get(roomCode);
-  if (room === undefined) {
+  if (room === undefined || room.phase !== 'playing') {
     return;
   }
 

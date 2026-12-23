@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GameSnapshot, PlayerState, RoomErrorCode, RoomResult } from '@ft/shared';
+import type { PlayerState, RoomCloseReason, RoomErrorCode, RoomMode, RoomResult, RoomState } from '@ft/shared';
 import { roomNotices, type RoomNotice } from './roomNotices.ts';
 import { socket } from './socket.ts';
-
-export interface Room {
-  code: string;
-  players: PlayerState[]; // who is in the room.. x and y here are not kept up to date
-}
 
 const ACK_TIMEOUT_MS = 5000;
 const REJOIN_RETRY_MS = 2000;
@@ -17,7 +12,17 @@ const ERRORS: Record<RoomErrorCode, string> = {
   ROOM_NOT_FOUND: 'No game found with this code',
   ROOM_FULL: 'This game is full',
   INVALID_CODE: 'This code is not valid',
+  INVALID_MODE: 'This game mode is not valid',
   ALREADY_IN_ROOM: 'You are already in a game, maybe in another tab',
+  NOT_IN_ROOM: 'You are not in a game room',
+  NOT_HOST: 'Only the host can do this',
+  NOT_ENOUGH_PLAYERS: 'Not enough players to start the game',
+  MATCH_ALREADY_STARTED: 'This game has already started',
+  INVALID_ROOM_PHASE: 'This action is not allowed right now',
+};
+const REJOIN_ERRORS: Partial<Record<RoomErrorCode, string>> = {
+  ROOM_NOT_FOUND: 'This game has ended',
+  MATCH_ALREADY_STARTED: 'You were away too long, the game continues without you',
 };
 const NO_ANSWER = 'The server did not answer, try again';
 
@@ -35,11 +40,6 @@ export function forgetRoom() {
   localStorage.removeItem(STORAGE_KEY);
 }
 
-function samePlayers(a: PlayerState[], b: PlayerState[]) {
-  return a.length === b.length && a.every((p, i) => p.userId === b[i].userId && p.connected === b[i].connected);
-}
-
-// null when the server doesn't answer
 async function request(send: () => Promise<RoomResult>): Promise<RoomResult | null> {
   try {
     return await send();
@@ -48,16 +48,18 @@ async function request(send: () => Promise<RoomResult>): Promise<RoomResult | nu
   }
 }
 
-const requestCreate = () => request(() => socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:create'));
+const requestCreate = (mode: RoomMode) =>
+  request(() => socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:create', mode));
 const requestJoin = (code: string) => request(() => socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:join', code));
+const requestStart = () => request(() => socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:start'));
 
 export function useRoom(userId: number | null) {
-  const [room, setRoom] = useState<Room | null>(null);
+  // x and y of the players are not kept up to date
+  const [room, setRoom] = useState<RoomState | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [notices, setNotices] = useState<RoomNotice[]>([]);
   const inRoom = useRef(false);
-  // players in the last server update, to notice what changed
   const lastPlayers = useRef<PlayerState[] | null>(null);
 
   const exit = useCallback((reason: string | null) => {
@@ -85,9 +87,10 @@ export function useRoom(userId: number | null) {
 
       if (result.ok) {
         inRoom.current = true;
-        setRoom({ code: result.code, players: result.players });
+        lastPlayers.current = result.players;
+        setRoom(result);
       } else if (result.error !== 'ALREADY_IN_ROOM') {
-        exit(inRoom.current ? 'This game has ended' : null);
+        exit(inRoom.current ? (REJOIN_ERRORS[result.error] ?? ERRORS[result.error]) : null);
       } else if (inRoom.current) {
         // the server hasn't noticed yet that our old connection is gone
         retryTimer = window.setTimeout(() => void rejoin(), REJOIN_RETRY_MS);
@@ -96,30 +99,26 @@ export function useRoom(userId: number | null) {
 
     const onConnect = () => void rejoin();
 
-    // arrives 30 times a second.. only re-render when someone joins, leaves or drops
-    const onState = ({ players }: GameSnapshot) => {
+    const onRoomUpdated = (updated: RoomState) => {
       if (!inRoom.current) return;
       const before = lastPlayers.current;
-      lastPlayers.current = players;
-      if (before !== null && samePlayers(before, players)) return;
-
-      setRoom((current) => current && { ...current, players });
-      const news = before === null ? [] : roomNotices(before, players, userId);
+      lastPlayers.current = updated.players;
+      setRoom(updated);
+      const news = before === null ? [] : roomNotices(before, updated.players, userId);
       if (news.length === 0) return;
-      // only the latest news about each player
       setNotices((current) => [...current.filter((n) => !news.some((m) => m.userId === n.userId)), ...news]);
     };
 
-    const onClosed = ({ reason }: { reason: 'timeout' | 'host_left' | 'won' }) => {
+    const onClosed = ({ reason }: { reason: RoomCloseReason }) => {
       if (reason === 'won') {
         exit(null);
         return;
       }
-      exit(reason === 'host_left' ? 'The host left the game' : 'The host did not come back in time');
+      exit(reason === 'host_left' ? 'The host left the game' : 'This game has ended');
     };
 
     socket.on('connect', onConnect);
-    socket.on('state', onState);
+    socket.on('room:updated', onRoomUpdated);
     socket.on('room:closed', onClosed);
     if (socket.connected) onConnect();
 
@@ -127,7 +126,7 @@ export function useRoom(userId: number | null) {
       stopped = true;
       window.clearTimeout(retryTimer);
       socket.off('connect', onConnect);
-      socket.off('state', onState);
+      socket.off('room:updated', onRoomUpdated);
       socket.off('room:closed', onClosed);
       inRoom.current = false;
       lastPlayers.current = null;
@@ -140,9 +139,8 @@ export function useRoom(userId: number | null) {
   const clearMessage = useCallback(() => setMessage(null), []);
   const dismissNotice = useCallback((id: number) => setNotices((current) => current.filter((n) => n.id !== id)), []);
 
-  // true when we got into the room
-  const enter = async (send: () => Promise<RoomResult | null>): Promise<boolean> => {
-    if (userId === null || pending) return false;
+  const ask = async (send: () => Promise<RoomResult | null>): Promise<RoomState | null> => {
+    if (userId === null || pending) return null;
     setPending(true);
     setMessage(null);
     const result = await send();
@@ -153,12 +151,19 @@ export function useRoom(userId: number | null) {
     } else if (!result.ok) {
       setMessage(ERRORS[result.error]);
     } else {
-      inRoom.current = true;
-      saveCode(userId, result.code);
-      setRoom({ code: result.code, players: result.players });
-      return true;
+      return result;
     }
-    return false;
+    return null;
+  };
+
+  const enter = async (send: () => Promise<RoomResult | null>): Promise<boolean> => {
+    const entered = await ask(send);
+    if (entered === null || userId === null) return false;
+    inRoom.current = true;
+    lastPlayers.current = entered.players;
+    saveCode(userId, entered.code);
+    setRoom(entered);
+    return true;
   };
 
   return {
@@ -168,8 +173,12 @@ export function useRoom(userId: number | null) {
     clearMessage,
     notices,
     dismissNotice,
-    create: () => enter(requestCreate),
+    create: (mode: RoomMode) => enter(() => requestCreate(mode)),
     join: (code: string) => enter(() => requestJoin(code)),
+    // the new phase reaches everyone, us too, with room:updated
+    start: async () => {
+      await ask(requestStart);
+    },
     leave: () => {
       socket.emit('room:leave');
       exit(null);

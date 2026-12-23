@@ -1,13 +1,15 @@
 import { FIRE, RESOURCES, getFireProgress } from '@ft/shared';
-import { usePlayerHud } from '../realtime/usePlayerHud.ts';
+import { usePlayerHud, type PlayerHudState } from '../realtime/usePlayerHud.ts';
 import ProgressBar from './ProgressBar.tsx';
+
+export function PlayerHud({ userId }: { userId: number | null }) {
+  return <HudView hud={usePlayerHud(userId)} />;
+}
 
 //renders the top-right gameplay HUD: body temperature bar, freezing screen vignette, and wood/stone inventory counts
 //carry limits come straight from shared RESOURCES so HUD and server always agree on the cap
-//read-only display driven completely by server state snapshots
-export function PlayerHud({ userId }: { userId: number | null }) {
-  const hud = usePlayerHud(userId);
-
+//read-only display driven completely by server state snapshots (or by the debug world)
+export function HudView({ hud }: { hud: PlayerHudState | null }) {
   let temp = 0;
   let exhausted = false;
   let wood = 0;
