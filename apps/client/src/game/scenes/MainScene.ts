@@ -9,6 +9,7 @@ import { Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
 import { DebugOverlay } from '../debug/DebugOverlay.ts';
+import { DebugBotTargets } from '../debug/DebugBotTargets.ts';
 import type { DebugWorld } from '../debug/DebugWorld.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
 import { Interpolation } from '../net/Interpolation.ts';
@@ -41,6 +42,7 @@ export class MainScene extends Phaser.Scene {
   private selfId: number | null = null;
   private debugWorld: DebugWorld | null = null;
   private debugOverlay: DebugOverlay | null = null;
+  private debugBotTargets: DebugBotTargets | null = null;
 
   constructor() {
     super('main');
@@ -69,6 +71,10 @@ export class MainScene extends Phaser.Scene {
     const cleanUp = () => {
       socket.off('state', onState);
       this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden);
+      this.debugOverlay?.destroy();
+      this.debugOverlay = null;
+      this.debugBotTargets?.destroy();
+      this.debugBotTargets = null;
     };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanUp);
     this.events.once(Phaser.Scenes.Events.DESTROY, cleanUp);
@@ -101,6 +107,7 @@ export class MainScene extends Phaser.Scene {
     for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
     this.followCamera.follow(this.players.get(world.selfId) ?? this.campfire.container);
     this.debugOverlay?.draw(world);
+    this.debugBotTargets?.draw(world.getBotTargets());
   }
 
   // the same keys go to the server and to prediction
@@ -149,6 +156,8 @@ export class MainScene extends Phaser.Scene {
     this.debugWorld = world;
     this.debugOverlay?.destroy();
     this.debugOverlay = world === null ? null : new DebugOverlay(this);
+    this.debugBotTargets?.destroy();
+    this.debugBotTargets = world === null ? null : new DebugBotTargets(this, world);
     this.clearWorld();
   }
 
