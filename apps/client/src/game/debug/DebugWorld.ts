@@ -2,6 +2,7 @@ import {
   FIRE,
   RESOURCES,
   SNOW,
+  TORCH,
   isInSnow,
   movePlayer,
   type HeldKeys,
@@ -51,6 +52,7 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     body_temp: FIRE.maxTemp,
     exhausted: false,
     inventory: { wood: 0, stone: 0 },
+    torch: { fuel: TORCH.fuelSeconds, lit: true },
   };
 }
 

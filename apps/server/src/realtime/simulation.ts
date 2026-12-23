@@ -1,11 +1,13 @@
 import {
   FIRE,
   SNOW,
+  TORCH,
   isInSnow,
   movePlayer,
   type GameSnapshot,
   type PlayerInventory,
   type PlayerState,
+  type PlayerTorch,
   type RoomMode,
   type RoomPhase,
   type WorldResource,
@@ -63,6 +65,7 @@ export interface RoomPlayer {
   body_temp: number;
   exhausted: boolean;
   inventory: PlayerInventory;
+  torch: PlayerTorch;
 }
 
 export interface SnapshotRoomContext {
@@ -82,6 +85,14 @@ export function createEmptyInput(): PlayerInputState {
     left: false,
     right: false,
   };
+}
+
+//returns the initial torch state for a mode; duels disable the torch completely
+export function createTorchState(mode: RoomMode): PlayerTorch {
+  if (mode === 'duel') {
+    return { fuel: 0, lit: false };
+  }
+  return { fuel: TORCH.fuelSeconds, lit: true };
 }
 
 //returns the squared distance from a spawn candidate to the closest existing player
@@ -136,7 +147,7 @@ export function pickSpawnPoint(existingPlayers: Map<number, RoomPlayer>): SpawnP
 }
 
 //places every player at equal distance around the campfire and resets match values
-export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
+export function resetPlayersForMatch(players: Map<number, RoomPlayer>, mode: RoomMode): void {
   const playerList = Array.from(players.values());
   const playerCount = playerList.length;
   if (playerCount === 0) {
@@ -158,6 +169,7 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
       wood: 0,
       stone: 0,
     };
+    player.torch = createTorchState(mode);
     player.input = createEmptyInput();
     player.lastInputSeq = -1;
     index = index + 1;
@@ -185,9 +197,9 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
   }
 }
 
-//homeostasis: inside the fire radius players warm up, outside they cool down (faster in the snow)
-//temperature is clamped to [minTemp, maxTemp]; reaching 0 marks the player as exhausted
-export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds: number): void {
+//homeostasis: inside the fire radius players warm up and refill their torch, outside they cool down (faster in the snow)
+//a lit torch slows cooling; duels disable the torch; temperature is clamped to [minTemp, maxTemp]
+export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds: number, mode: RoomMode): void {
   const playerList = Array.from(players.values());
   let index = 0;
 
@@ -201,8 +213,19 @@ export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds
 
     const distanceToFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y);
     const insideFire = distanceToFire <= FIRE.radius;
+
+    if (mode === 'duel') {
+      player.torch = { fuel: 0, lit: false };
+    } else if (insideFire) {
+      player.torch = { fuel: TORCH.fuelSeconds, lit: true };
+    } else {
+      const remainingFuel = Math.max(player.torch.fuel - deltaSeconds, 0);
+      player.torch = { fuel: remainingFuel, lit: remainingFuel > 0 };
+    }
+
     const coolPerSecond = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
-    const rate = insideFire ? FIRE.heatPerSecond : -coolPerSecond;
+    const litCoolMultiplier = player.torch.lit ? TORCH.warmthMultiplier : 1;
+    const rate = insideFire ? FIRE.heatPerSecond : -coolPerSecond * litCoolMultiplier;
 
     player.body_temp = Math.min(Math.max(player.body_temp + rate * deltaSeconds, FIRE.minTemp), FIRE.maxTemp);
     player.exhausted = player.body_temp <= FIRE.minTemp;
@@ -223,6 +246,10 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
     inventory: {
       wood: player.inventory.wood,
       stone: player.inventory.stone,
+    },
+    torch: {
+      fuel: Math.round(player.torch.fuel * 100) / 100,
+      lit: player.torch.lit,
     },
   };
 }

@@ -21,7 +21,7 @@ export function playAgain(roomList: RoomStore, clientSocket: ClientSocket): Room
 
   room.phase = 'waiting';
   room.tick = 0;
-  resetPlayersForMatch(room.players);
+  resetPlayersForMatch(room.players, room.mode);
   clearRoomResources(room);
   broadcastRoomUpdate(roomList, room);
 

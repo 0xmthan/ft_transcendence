@@ -15,6 +15,13 @@ export const FIRE = {
   exhaustedSpeedMultiplier: 0.35,
 } as const;
 
+// personal torch: burns for fuelSeconds, refills at the fire, and slows cooling while lit
+export const TORCH = {
+  fuelSeconds: 30,
+  // while lit, the outside cooling rate is multiplied by this value
+  warmthMultiplier: 0.25,
+} as const;
+
 // everything farther than radius from the fire is snow; the border is fixed, it doesn't move when the fire grows
 export const SNOW = {
   radius: 700,

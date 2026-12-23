@@ -48,7 +48,7 @@ export function startMatch(roomList: RoomStore, clientSocket: ClientSocket): Roo
 
   room.phase = 'playing';
   room.tick = 0;
-  resetPlayersForMatch(room.players);
+  resetPlayersForMatch(room.players, room.mode);
   clearRoomResources(room);
   initializeRoomResources(room);
   startRoomLoop(roomList, room);

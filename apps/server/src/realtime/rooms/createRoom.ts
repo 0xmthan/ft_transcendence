@@ -77,7 +77,7 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket, rawM
   const limits = ROOM_MODE_LIMITS[mode];
   const players = new Map<number, RoomPlayer>();
   const spawn = pickSpawnPoint(players);
-  const hostPlayer = createRoomPlayer(clientSocket, spawn.x, spawn.y);
+  const hostPlayer = createRoomPlayer(clientSocket, spawn.x, spawn.y, mode);
 
   players.set(userId, hostPlayer);
 

@@ -61,6 +61,11 @@ export interface PlayerInventory {
   stone: number;
 }
 
+export interface PlayerTorch {
+  fuel: number;
+  lit: boolean;
+}
+
 // players are identified by their account id, not socket.id.. so a reconnecting player gets their slot back
 export interface PlayerState {
   userId: number;
@@ -71,6 +76,7 @@ export interface PlayerState {
   body_temp: number;
   exhausted: boolean;
   inventory: PlayerInventory;
+  torch: PlayerTorch;
 }
 
 export interface RoomState {

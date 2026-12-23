@@ -1,4 +1,4 @@
-import { REALTIME, type PlayerState, type RoomCloseReason, type RoomState } from '@ft/shared';
+import { REALTIME, type PlayerState, type RoomCloseReason, type RoomMode, type RoomState } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { updateRoomResources } from '../resources.ts';
 import {
@@ -6,6 +6,7 @@ import {
   buildGameSnapshot,
   createEmptyInput,
   createPlayerState,
+  createTorchState,
   stepPlayers,
   updateTemperature,
   type RoomPlayer,
@@ -33,7 +34,7 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   }
 
   stepPlayers(room.players, deltaSeconds);
-  updateTemperature(room.players, deltaSeconds);
+  updateTemperature(room.players, deltaSeconds, room.mode);
   updateRoomResources(room, now);
   room.tick = room.tick + 1;
 
@@ -81,7 +82,7 @@ export function findActivePlayerRoom(roomList: RoomStore, clientSocket: ClientSo
 }
 
 //builds a fresh RoomPlayer object for a newly created or joined player at the given spawn coordinates
-export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: number): RoomPlayer {
+export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: number, mode: RoomMode): RoomPlayer {
   return {
     userId: clientSocket.data.userId,
     username: clientSocket.data.username,
@@ -98,6 +99,7 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
       wood: 0,
       stone: 0,
     },
+    torch: createTorchState(mode),
   };
 }
 
