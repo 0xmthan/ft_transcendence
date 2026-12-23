@@ -81,7 +81,7 @@ export default function DebugPanel({ world }: { world: DebugWorld }) {
         </Row>
         <Row label="Fire level">
           {Array.from({ length: FIRE_LEVELS }, (_, i) => i + 1).map((level) => (
-            <Chip key={level} pressed={view.fireLevel === level} onClick={() => world.setFireLevel(level)}>
+            <Chip key={level} pressed={view.fire.level === level} onClick={() => world.setFireLevel(level)}>
               {level}
             </Chip>
           ))}

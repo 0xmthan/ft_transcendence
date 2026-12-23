@@ -1,7 +1,12 @@
 import {
   FIRE,
+  HEALTH,
+  HUDDLE,
   RESOURCES,
   SNOW,
+  getFireRadius,
+  getSpeedMultiplier,
+  isInSnow,
   movePlayer,
   snowRadius,
   fireObstacles,
@@ -9,6 +14,7 @@ import {
   SCENERY,
   SCENERY_VARIANTS,
   treeObstacles,
+  type FireState,
   type Obstacle,
   type HeldKeys,
   type PlayerInventory,
@@ -41,12 +47,14 @@ export interface DebugView {
   y: number;
   body_temp: number;
   exhausted: boolean;
+  health: number;
   inventory: PlayerInventory;
   temperature: TemperatureMode;
   botCount: number;
   canAddBot: boolean;
   hitboxes: boolean;
-  fireLevel: number;
+  interactionTarget: PlayerState['interactionTarget'];
+  fire: FireState;
 }
 
 function createPlayer(userId: number, username: string, { x, y }: Position): PlayerState {
@@ -57,15 +65,40 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     y,
     connected: true,
     body_temp: FIRE.maxTemp,
+    health: HEALTH.max,
+    huddling: false,
     exhausted: false,
     inventory: { wood: 0, stone: 0 },
+    interactionTarget: null,
   };
+}
+
+function hasNearbyPlayer(player: PlayerState, allPlayers: PlayerState[]): boolean {
+  const maxDistanceSq = HUDDLE.radius * HUDDLE.radius;
+  let index = 0;
+
+  while (index < allPlayers.length) {
+    const other = allPlayers[index];
+    index++;
+
+    if (other.userId === player.userId || other.connected === false) {
+      continue;
+    }
+
+    const deltaX = other.x - player.x;
+    const deltaY = other.y - player.y;
+    if (deltaX * deltaX + deltaY * deltaY <= maxDistanceSq) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 // bots walk in a square, so every facing direction can be checked
 function botKeys(time: number): HeldKeys {
   const side = Math.floor(time / BOT_TURN_SECONDS) % 4;
-  return { right: side === 0, down: side === 1, left: side === 2, up: side === 3 };
+  return { right: side === 0, down: side === 1, left: side === 2, up: side === 3, e: false };
 }
 
 // a world without a server, for testing art and mechanics; development only
@@ -92,9 +125,16 @@ export class DebugWorld {
     })),
   );
   private readonly trees = treeObstacles([...SCENERY, ...this.scenery]);
+  // its level also picks the campfire drawing.. the others are shown above and below it
+  readonly fire: FireState = {
+    level: 1,
+    woodPool: 0,
+    x: FIRE.x,
+    y: FIRE.y,
+    width: FIRE.size,
+    height: FIRE.size,
+  };
   hitboxes = false;
-  // which campfire drawing sits at the fire.. the others are shown above and below it
-  fireLevel = 1;
   private temperature: TemperatureMode = 'normal';
   private nextResourceId = this.resources.length + 1;
   private time = 0;
@@ -105,7 +145,7 @@ export class DebugWorld {
   // the fire of the chosen level, the rocks and the tree trunks
   get obstacles(): Obstacle[] {
     return [
-      ...fireObstacles(this.fireLevel),
+      ...fireObstacles(this.fire.level),
       ...this.rocks.map((rock) => ({ ...rock, radius: ROCK_RADIUS })),
       ...this.trees,
     ];
@@ -113,7 +153,7 @@ export class DebugWorld {
 
   // the fire level melts the snow back
   get snowRadius(): number {
-    return snowRadius(this.fireLevel);
+    return snowRadius(this.fire.level);
   }
 
   get players(): PlayerState[] {
@@ -125,7 +165,8 @@ export class DebugWorld {
     this.time += seconds;
     this.move(this.self, keys, seconds);
     for (const bot of this.bots) this.move(bot, botKeys(this.time), seconds);
-    for (const player of this.players) this.updateTemperature(player, seconds);
+    const allPlayers = this.players;
+    for (const player of allPlayers) this.updateTemperature(player, allPlayers, seconds);
     this.collect();
 
     this.sinceNotify += seconds;
@@ -141,8 +182,9 @@ export class DebugWorld {
   setTemperature(mode: TemperatureMode) {
     this.temperature = mode;
     // leave the frozen state right away instead of waiting to warm up
-    if (mode === 'normal') for (const player of this.players) player.body_temp = FIRE.maxTemp;
-    for (const player of this.players) this.updateTemperature(player, 0);
+    const allPlayers = this.players;
+    if (mode === 'normal') for (const player of allPlayers) player.body_temp = FIRE.maxTemp;
+    for (const player of allPlayers) this.updateTemperature(player, allPlayers, 0);
     this.notify();
   }
 
@@ -177,7 +219,7 @@ export class DebugWorld {
   }
 
   setFireLevel(level: number) {
-    this.fireLevel = level;
+    this.fire.level = level;
     this.notify();
   }
 
@@ -197,21 +239,37 @@ export class DebugWorld {
   readonly getView = () => this.view;
 
   private move(player: PlayerState, keys: HeldKeys, seconds: number) {
-    const multiplier = player.exhausted ? FIRE.exhaustedSpeedMultiplier : 1;
-    const next = movePlayer(player, keys, seconds, multiplier, this.obstacles);
+    const next = movePlayer(player, keys, seconds, getSpeedMultiplier(player.body_temp), this.obstacles);
     player.x = next.x;
     player.y = next.y;
   }
 
-  private updateTemperature(player: PlayerState, seconds: number) {
+  private updateTemperature(player: PlayerState, allPlayers: PlayerState[], seconds: number) {
+    const nearFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= getFireRadius(this.fire.level);
+    const huddling = nearFire === false && hasNearbyPlayer(player, allPlayers);
+    player.huddling = huddling;
+
     if (this.temperature === 'normal') {
-      const nearFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= FIRE.radius;
-      const inSnow = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) > this.snowRadius;
-      const cooling = inSnow ? SNOW.coolPerSecond : FIRE.coolPerSecond;
-      const change = (nearFire ? FIRE.heatPerSecond : -cooling) * seconds;
+      let cooling: number = FIRE.coolPerSecond;
+      if (isInSnow(player.x, player.y, this.fire.level) === true) {
+        cooling = SNOW.coolPerSecond;
+      }
+      if (huddling === true) {
+        cooling = cooling * HUDDLE.coolMultiplier;
+      }
+      let change = -cooling * seconds;
+      if (nearFire === true) {
+        change = FIRE.heatPerSecond * seconds;
+      }
       player.body_temp = Math.min(Math.max(player.body_temp + change, FIRE.minTemp), FIRE.maxTemp);
     } else {
       player.body_temp = this.temperature === 'warm' ? FIRE.maxTemp : FIRE.minTemp;
+    }
+    if (player.body_temp <= FIRE.minTemp) {
+      player.health = Math.max(player.health - HEALTH.freezeDamagePerSecond * seconds, HEALTH.min);
+    }
+    if (nearFire === true && player.body_temp > HEALTH.healTempThreshold) {
+      player.health = Math.min(player.health + HEALTH.healPerSecond * seconds, HEALTH.max);
     }
     player.exhausted = player.body_temp <= FIRE.minTemp;
   }
@@ -237,13 +295,15 @@ export class DebugWorld {
       x: Math.round(this.self.x),
       y: Math.round(this.self.y),
       body_temp: this.self.body_temp,
+      health: this.self.health,
       exhausted: this.self.exhausted,
       inventory: { ...this.self.inventory },
       temperature: this.temperature,
       botCount: this.bots.length,
       canAddBot: this.bots.length < MAX_BOTS,
       hitboxes: this.hitboxes,
-      fireLevel: this.fireLevel,
+      interactionTarget: this.self.interactionTarget,
+      fire: { ...this.fire },
     };
   }
 }

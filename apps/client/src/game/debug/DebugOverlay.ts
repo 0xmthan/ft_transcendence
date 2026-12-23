@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FEET_RADIUS, FIRE, PLAYER, RESOURCES } from '@ft/shared';
+import { FEET_RADIUS, FIRE, PLAYER, RESOURCES, fireFeedBox, getFireRadius, type Box } from '@ft/shared';
 import { color } from '../utils/color.ts';
 import type { Perspective } from '../view/Perspective.ts';
 import type { DebugWorld } from './DebugWorld.ts';
@@ -29,8 +29,16 @@ export class DebugOverlay {
         })),
       );
 
+    const box = ({ x, y, width, height }: Box) =>
+      shape([
+        { x: x - width / 2, y: y - height / 2 },
+        { x: x + width / 2, y: y - height / 2 },
+        { x: x + width / 2, y: y + height / 2 },
+        { x: x - width / 2, y: y + height / 2 },
+      ]);
+
     g.lineStyle(2, color('#ffa53a'));
-    ring(FIRE.x, FIRE.y, FIRE.radius);
+    ring(FIRE.x, FIRE.y, getFireRadius(world.fire.level));
     g.lineStyle(2, color('#4fc3f7'));
     ring(FIRE.x, FIRE.y, world.snowRadius);
     // players can't walk into these
@@ -46,16 +54,13 @@ export class DebugOverlay {
       shape([...half(end.x, end.y, angle - Math.PI / 2), ...half(x, y, angle + Math.PI / 2)]);
     }
 
+    // the fire can be fed when a player's box touches this one
+    g.lineStyle(1, color('#ff00ff'));
+    box(fireFeedBox(world.fire.level));
+
     for (const { x, y } of world.players) {
-      const w = PLAYER.width / 2;
-      const h = PLAYER.height / 2;
       g.lineStyle(1, color('#ff00ff'));
-      shape([
-        { x: x - w, y: y - h },
-        { x: x + w, y: y - h },
-        { x: x + w, y: y + h },
-        { x: x - w, y: y + h },
-      ]);
+      box({ x, y, width: PLAYER.width, height: PLAYER.height });
       g.lineStyle(1, color('#81c784'));
       ring(x, y, RESOURCES.pickupRadius);
       g.lineStyle(2, color('#ff5252'));

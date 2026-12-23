@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { MAP, FIRE, SCENERY, SNOW, type GameSnapshot, type HeldKeys } from '@ft/shared';
+import { MAP, FIRE, SCENERY, getSpeedMultiplier, snowRadius, type GameSnapshot, type HeldKeys } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { Ground, loadGround } from '../world/Ground.ts';
@@ -54,6 +54,8 @@ export class MainScene extends Phaser.Scene {
   private readonly interpolation = new Interpolation();
   private lastSnapshotAt = 0;
   private playing = false;
+  // from the server, or from the debug world
+  private fireLevel = 1;
   private selfId: number | null = null;
   private debugWorld: DebugWorld | null = null;
   private debugOverlay: DebugOverlay | null = null;
@@ -123,7 +125,7 @@ export class MainScene extends Phaser.Scene {
       this.applyKeys(this.playing ? this.moveInput.held() : NO_KEYS);
       this.placePlayers(this.selfId);
     }
-    this.ground.setSnowRadius(this.debugWorld?.snowRadius ?? SNOW.radius);
+    this.ground.setSnowRadius(snowRadius(this.fireLevel));
     this.ground.update(delta);
     this.scenery.update(delta, this.ground.snowRadius);
     this.followCamera.update(delta);
@@ -134,6 +136,7 @@ export class MainScene extends Phaser.Scene {
   // no server, so nothing to predict or smooth; stands still while the menu is open
   private updateDebugWorld(world: DebugWorld, delta: number) {
     if (this.playing) world.step(this.moveInput.held(), delta / 1000);
+    this.fireLevel = world.fire.level;
     this.resources.sync(world.resources);
     this.players.sync(world.players, world.selfId);
     for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
@@ -151,7 +154,7 @@ export class MainScene extends Phaser.Scene {
   }
 
   private placeFireArt(view: Perspective) {
-    const level = this.debugWorld?.fireLevel ?? 1;
+    const level = this.fireLevel;
     this.fireGlow.setLevel(level);
     this.fireGlow.place(view, FIRE.x, FIRE.y, this.time.now);
     this.fireArt.setLevel(level);
@@ -192,9 +195,11 @@ export class MainScene extends Phaser.Scene {
     const self = snapshot.players.find((state) => state.userId === this.selfId);
     // the server had only seen the keys we sent a full round trip before this arrived
     if (self !== undefined) {
-      this.prediction.setSpeedMultiplier(self.exhausted ? FIRE.exhaustedSpeedMultiplier : 1);
+      this.prediction.setSpeedMultiplier(getSpeedMultiplier(self.body_temp));
       this.prediction.correct(self, arrival - roundTripMs());
     }
+    this.fireLevel = snapshot.fire.level;
+    this.prediction.setFireLevel(this.fireLevel);
     this.interpolation.add(snapshot.players, arrival);
 
     this.resources.sync(snapshot.resources);
@@ -220,6 +225,8 @@ export class MainScene extends Phaser.Scene {
   }
 
   private clearWorld() {
+    this.fireLevel = 1;
+    this.ground.resetSnowRadius(snowRadius(1));
     this.resources.clear();
     this.players.clear();
     this.prediction.reset();

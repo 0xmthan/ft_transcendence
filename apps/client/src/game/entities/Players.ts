@@ -29,8 +29,9 @@ export class Players {
       }
       player.setConnected(state.connected);
       if (state.connected) {
-        player.setTemprature(state.exhausted);
+        player.setTemperature(state.exhausted);
       }
+      player.setHuddling(state.connected === true && state.huddling === true);
     }
 
     for (const [userId, player] of this.byId) {

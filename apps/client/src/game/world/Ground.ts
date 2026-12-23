@@ -41,6 +41,12 @@ export class Ground {
     this.targetRadius = radius;
   }
 
+  // for a new match.. no melting, the edge is there right away
+  resetSnowRadius(radius: number) {
+    this.targetRadius = radius;
+    this.edge.radius = radius;
+  }
+
   // moves the snow edge slowly toward its target radius
   update(delta: number) {
     const step = (MELT_SPEED * delta) / 1000;

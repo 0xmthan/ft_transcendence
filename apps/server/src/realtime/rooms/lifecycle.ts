@@ -1,4 +1,13 @@
-import { REALTIME, type PlayerState, type RoomCloseReason, type RoomState } from '@ft/shared';
+import {
+  FIRE,
+  HEALTH,
+  PLAYER,
+  REALTIME,
+  getFireProgress,
+  type PlayerState,
+  type RoomCloseReason,
+  type RoomState,
+} from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { updateRoomResources } from '../resources.ts';
 import {
@@ -11,6 +20,7 @@ import {
   type RoomPlayer,
 } from '../simulation.ts';
 import type { Room, RoomStore } from './types.ts';
+import { checkCollision, checkInteractions } from '../interaction.ts';
 
 const TICK_INTERVAL_MS = 1000 / REALTIME.tickRate;
 const MAX_DELTA_SECONDS = 0.1;
@@ -32,9 +42,13 @@ function tickRoom(roomList: RoomStore, room: Room): void {
     deltaSeconds = MAX_DELTA_SECONDS;
   }
 
-  stepPlayers(room.players, deltaSeconds);
-  updateTemperature(room.players, deltaSeconds);
+  stepPlayers(room.players, deltaSeconds, room.fire.level);
+  updateTemperature(room.players, deltaSeconds, room.fire.level, room.mode);
   updateRoomResources(room, now);
+  checkCollision(room, Array.from(room.instances));
+  checkInteractions(room, deltaSeconds * 1000);
+  checkWinState(roomList, room);
+  if (room.phase !== 'playing') return;
   room.tick = room.tick + 1;
 
   const snapshot = buildGameSnapshot(room);
@@ -93,11 +107,18 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     lastInputSeq: -1,
     reconnectTimer: null,
     body_temp: INITIAL_BODY_TEMP,
+    health: HEALTH.max,
+    huddling: false,
     exhausted: false,
     inventory: {
       wood: 0,
       stone: 0,
     },
+    width: PLAYER.width,
+    height: PLAYER.height,
+    interactionTarget: null,
+    activeInteractionKey: null,
+    strokeAmountMs: 0,
   };
 }
 
@@ -231,4 +252,16 @@ export function disposeAllRooms(roomList: RoomStore): void {
 
   roomList.roomCodeToRoom.clear();
   roomList.userIdToRoomCode.clear();
+}
+
+export function checkWinState(roomList: RoomStore, room: Room): void {
+  const { level, woodInPool } = getFireProgress(room.fire.woodPool);
+  const maxLevel = 1 + FIRE.expansionLevels.length;
+  if (level < maxLevel || woodInPool < FIRE.winWood) {
+    return;
+  }
+
+  const durationSeconds = Math.max(0, Math.round((Date.now() - room.startedAt) / 1000));
+  roomList.socketServer.to(room.code).emit('room:won', { durationSeconds });
+  closeRoom(roomList, room, 'won', null); // döngüyü durdurur, timer'ları ve map kayıtlarını temizler
 }

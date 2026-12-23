@@ -1,4 +1,4 @@
-import { movePlayer, WORLD_OBSTACLES, type HeldKeys, type Position } from '@ft/shared';
+import { movePlayer, worldObstacles, type HeldKeys, type Position } from '@ft/shared';
 import { NO_KEYS } from '../input/MoveInput.ts';
 import { positionAt, type TimedPosition } from './timeline.ts';
 
@@ -10,6 +10,7 @@ export class Prediction {
   private updatedAt = 0;
   private history: TimedPosition[] = [];
   private speedMultiplier = 1;
+  private fireLevel = 1;
 
   get position() {
     return this.current;
@@ -20,6 +21,11 @@ export class Prediction {
     this.speedMultiplier = multiplier;
   }
 
+  // a bigger fire takes more room; the server blocks us with the same level
+  setFireLevel(level: number) {
+    this.fireLevel = level;
+  }
+
   // keys: held from now on, the same moment they are sent to the server
   update(keys: HeldKeys, now: number) {
     if (this.current !== null) {
@@ -28,7 +34,7 @@ export class Prediction {
         this.keys,
         (now - this.updatedAt) / 1000,
         this.speedMultiplier,
-        WORLD_OBSTACLES,
+        worldObstacles(this.fireLevel),
       );
       this.history.push({ time: now, ...this.current });
       while (this.history[0].time < now - 2000) this.history.shift();
@@ -64,6 +70,7 @@ export class Prediction {
     this.keys = NO_KEYS;
     this.history = [];
     this.speedMultiplier = 1;
+    this.fireLevel = 1;
   }
 
   private jumpTo(position: Position) {

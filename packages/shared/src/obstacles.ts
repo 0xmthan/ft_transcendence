@@ -1,5 +1,5 @@
 import type { Obstacle } from './movement.ts';
-import { FIRE } from './world.ts';
+import { FIRE, type Box } from './world.ts';
 import { SCENERY, treeObstacles } from './scenery.ts';
 
 const FIRE_SHAPES: readonly (readonly Obstacle[])[] = [
@@ -24,4 +24,26 @@ export function fireObstacles(level: number): Obstacle[] {
   }));
 }
 
-export const WORLD_OBSTACLES: readonly Obstacle[] = [...fireObstacles(1), ...treeObstacles(SCENERY)];
+const TREES = treeObstacles(SCENERY);
+const WORLD_OBSTACLES = FIRE_SHAPES.map((_, i): readonly Obstacle[] => [...fireObstacles(i + 1), ...TREES]);
+
+// everything players can't walk through in a match.. the fire takes more room as it grows
+export function worldObstacles(fireLevel: number): readonly Obstacle[] {
+  return WORLD_OBSTACLES[fireLevel - 1];
+}
+
+// px the feeding area reaches past the solid part of the fire, so players can feed it from any side
+const FEED_REACH = 30;
+
+const FEED_BOXES = FIRE_SHAPES.map((shapes): Box => {
+  const reach = (axis: 'x' | 'y') =>
+    Math.max(
+      ...shapes.map((shape) => Math.max(Math.abs(shape[axis]), Math.abs((shape.to ?? shape)[axis])) + shape.radius),
+    );
+  return { x: FIRE.x, y: FIRE.y, width: (reach('x') + FEED_REACH) * 2, height: (reach('y') + FEED_REACH) * 2 };
+});
+
+// players whose box overlaps this one can feed the fire
+export function fireFeedBox(fireLevel: number): Box {
+  return FEED_BOXES[fireLevel - 1];
+}

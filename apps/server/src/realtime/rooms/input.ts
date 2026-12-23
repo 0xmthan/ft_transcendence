@@ -40,5 +40,6 @@ export function handleInput(roomList: RoomStore, clientSocket: ClientSocket, raw
     down: parsed.data.down,
     left: parsed.data.left,
     right: parsed.data.right,
+    e: parsed.data.e,
   };
 }

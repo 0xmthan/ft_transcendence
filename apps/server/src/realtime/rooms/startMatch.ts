@@ -1,4 +1,4 @@
-import type { RoomResult } from '@ft/shared';
+import { FIRE, type RoomResult } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { initializeRoomResources } from '../resources.ts';
 import { buildGameSnapshot, resetPlayersForMatch } from '../simulation.ts';
@@ -48,6 +48,13 @@ export function startMatch(roomList: RoomStore, clientSocket: ClientSocket): Roo
 
   room.phase = 'playing';
   room.tick = 0;
+  room.startedAt = Date.now();
+  room.fire.level = 1;
+  room.fire.woodPool = 0;
+  room.fire.x = FIRE.x;
+  room.fire.y = FIRE.y;
+  room.fire.width = FIRE.size;
+  room.fire.height = FIRE.size;
   resetPlayersForMatch(room.players);
   clearRoomResources(room);
   initializeRoomResources(room);

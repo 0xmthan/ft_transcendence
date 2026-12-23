@@ -10,9 +10,32 @@ const DISCONNECTED_ALPHA = 0.4;
 const NAME_FONT_SIZE = '16px';
 const NAME_FONT_FAMILY = '"Inter Variable", sans-serif';
 const NAME_GAP = 6; // px between the top of the body and the name
+const HUDDLE_GLOW_KEY = 'player-huddle-glow';
+const HUDDLE_GLOW_RADIUS = 56;
+const HUDDLE_GLOW_ALPHA = 0.42;
+
+function createHuddleGlow(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Image {
+  if (scene.textures.exists(HUDDLE_GLOW_KEY) === false) {
+    const size = HUDDLE_GLOW_RADIUS * 2;
+    const texture = scene.textures.createCanvas(HUDDLE_GLOW_KEY, size, size);
+    if (texture !== null) {
+      const context = texture.getContext();
+      const center = size / 2;
+      const gradient = context.createRadialGradient(center, center, 0, center, center, HUDDLE_GLOW_RADIUS);
+      gradient.addColorStop(0, `rgba(255, 165, 58, ${HUDDLE_GLOW_ALPHA})`);
+      gradient.addColorStop(0.5, 'rgba(255, 140, 0, 0.18)');
+      gradient.addColorStop(1, 'rgba(255, 140, 0, 0)');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, size, size);
+      texture.refresh();
+    }
+  }
+  return scene.add.image(x, y, HUDDLE_GLOW_KEY).setVisible(false);
+}
 
 // only draws.. whoever owns it decides where the player is
 export class Player {
+  private readonly warmthGlow: Phaser.GameObjects.Image;
   private readonly body: Phaser.GameObjects.Rectangle;
   private readonly nameTag: Phaser.GameObjects.Text;
   private readonly baseColor: number;
@@ -23,6 +46,7 @@ export class Player {
     this.baseColor = color(isSelf ? SELF_COLOR : OTHER_COLOR);
     this.groundX = x;
     this.groundY = y;
+    this.warmthGlow = createHuddleGlow(scene, x, y);
     this.body = scene.add.rectangle(x, y, PLAYER.width, PLAYER.height, this.baseColor);
     this.nameTag = scene.add
       .text(x, y, name, {
@@ -58,6 +82,8 @@ export class Player {
 
   place(view: Perspective) {
     const at = view.project(this.groundX, this.groundY);
+    // lies on the ground, under everything that stands
+    this.warmthGlow.setScale(at.scale, at.groundScaleY).setPosition(at.x, at.y).setDepth(-0.4);
     this.body.setOrigin(0.5, 1).setScale(at.scale).setPosition(at.x, at.y).setDepth(at.y);
     this.nameTag.setPosition(at.x, at.y - PLAYER.height * at.scale - NAME_GAP).setDepth(100_000 + at.y);
   }
@@ -66,12 +92,19 @@ export class Player {
     const alpha = connected ? 1 : DISCONNECTED_ALPHA;
     this.body.setAlpha(alpha);
     this.nameTag.setAlpha(alpha);
+    if (connected === false) {
+      this.warmthGlow.setVisible(false);
+    }
   }
 
-  setTemprature(is_exahusted: boolean) {
+  setHuddling(huddling: boolean) {
+    this.warmthGlow.setVisible(huddling);
+  }
+
+  setTemperature(is_exhausted: boolean) {
     const thisColor = Phaser.Display.Color.ValueToColor(this.baseColor);
     const iceBlue = Phaser.Display.Color.ValueToColor(color(FROZEN_COLOR));
-    if (!is_exahusted) {
+    if (!is_exhausted) {
       this.body.setFillStyle(this.baseColor);
       this.nameTag.setColor('#ffffff');
       return;
@@ -83,6 +116,7 @@ export class Player {
   }
 
   destroy() {
+    this.warmthGlow.destroy();
     this.body.destroy();
     this.nameTag.destroy();
   }
