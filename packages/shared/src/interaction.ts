@@ -1,4 +1,4 @@
-import type { HeldKeys } from "./movement.ts";
+import type { HeldKeys } from './movement.ts';
 import type { WorldInstance } from './world.ts';
 
 // Shared interaction contract; the engine runs on the server (apps/server/src/realtime/interaction.ts).
@@ -26,16 +26,8 @@ export interface Interaction<TContext = unknown, TPlayer = unknown> {
   targetKind: string; // kind of the owning WorldInstance (e.g. "campfire")
   strokeDuration: number; // ms the key must be held continuously; 0 fires immediately
   key: InteractionKey; // activation key; should match the key used in InstanceInteractions
-  condition?: (
-    context: TContext,
-    player: TPlayer,
-    target: WorldInstance<TContext, TPlayer>,
-  ) => boolean; // optional gate checked before starting and on every tick while holding
-  run: (
-    context: TContext,
-    player: TPlayer,
-    target: WorldInstance<TContext, TPlayer>,
-  ) => void; // called once after the key is held for strokeDuration ms; mutate room/player state here
+  condition?: (context: TContext, player: TPlayer, target: WorldInstance<TContext, TPlayer>) => boolean; // optional gate checked before starting and on every tick while holding
+  run: (context: TContext, player: TPlayer, target: WorldInstance<TContext, TPlayer>) => void; // called once after the key is held for strokeDuration ms; mutate room/player state here
 }
 
 // Per-player interaction info included in every GameSnapshot.

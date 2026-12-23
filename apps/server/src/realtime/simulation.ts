@@ -223,9 +223,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
 }
 
 //we are creating the game snapshot for a room. we are calling this with tick rate, so tick is not time based.
-export function buildGameSnapshot(
-  room: Room
-): GameSnapshot {
+export function buildGameSnapshot(room: Room): GameSnapshot {
   const players: Map<number, RoomPlayer> = room.players;
   const playerList = Array.from(players.values());
   const playerStates: PlayerState[] = [];
@@ -242,6 +240,6 @@ export function buildGameSnapshot(
     serverTime: Date.now(),
     players: playerStates,
     resources: room.resources,
-    fire: room.fire
+    fire: room.fire,
   };
 }

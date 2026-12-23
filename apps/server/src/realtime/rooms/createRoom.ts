@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { FIRE, PLAYER, REALTIME, ROOM_CODE_ALPHABET, type Interaction, type InteractionKey, type RoomResult } from '@ft/shared';
+import { FIRE, REALTIME, ROOM_CODE_ALPHABET, type RoomResult } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { initializeRoomResources, updateRoomResources } from '../resources.ts';
 import { buildGameSnapshot, pickSpawnPoint, stepPlayers, updateTemperature, type RoomPlayer } from '../simulation.ts';
@@ -28,7 +28,7 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   updateTemperature(room.players, deltaSeconds, room.fire.level);
   updateRoomResources(room, now);
   checkCollision(room, Array.from(room.instances));
-  checkInteractions(room, (deltaSeconds * 1000));
+  checkInteractions(room, deltaSeconds * 1000);
   checkWinState(roomList, room);
   room.tick = room.tick + 1;
 
@@ -91,8 +91,8 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
   const spawn = pickSpawnPoint(players);
   const hostPlayer = createRoomPlayer(clientSocket, spawn.x, spawn.y);
 
-  const instances: Set<RoomInstance> = new Set()
-  instances.add(createCampfireInstance())
+  const instances: Set<RoomInstance> = new Set();
+  instances.add(createCampfireInstance());
 
   players.set(userId, hostPlayer);
 
@@ -108,7 +108,7 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
     lastTickAt: Date.now(),
     tickInterval: null,
     startedAt: Date.now(),
-    fire: {level: 1, woodPool: 0, x: FIRE.x, y: FIRE.y, height: FIRE.size, width: FIRE.size},
+    fire: { level: 1, woodPool: 0, x: FIRE.x, y: FIRE.y, height: FIRE.size, width: FIRE.size },
     instances: instances,
   };
 
@@ -124,4 +124,3 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket): Roo
     players: getRoomPlayerStates(room),
   };
 }
-

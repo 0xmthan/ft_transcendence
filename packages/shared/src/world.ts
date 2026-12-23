@@ -1,4 +1,4 @@
-import type { InstanceInteractions, Interaction, InteractionKey } from './interaction.ts';
+import type { InstanceInteractions } from './interaction.ts';
 import { MAP } from './movement.ts';
 
 // Axis-aligned rectangle in world coordinates. x/y is the CENTER, width/height are full sizes.
@@ -43,7 +43,7 @@ export const FIRE = {
   expansionAmount: 100, //expanion raius to fire amount per level
 
   //fire inventory interactions
-  interactionStrokeDuration: 1000//hold the key duration (ms) for intraction to fire inventory
+  interactionStrokeDuration: 1000, //hold the key duration (ms) for intraction to fire inventory
 } as const;
 
 export function getFireRadius(level: number): number {
@@ -57,7 +57,10 @@ export interface FireProgress {
 }
 
 // current level and progress toward the next one: woodInPool is the leftover for the next level (e.g. 2 / 5)
-export function getFireProgress(woodPool: number, expansionLevels: readonly number[] = FIRE.expansionLevels): FireProgress {
+export function getFireProgress(
+  woodPool: number,
+  expansionLevels: readonly number[] = FIRE.expansionLevels,
+): FireProgress {
   let level = 1;
   let spent = 0;
 

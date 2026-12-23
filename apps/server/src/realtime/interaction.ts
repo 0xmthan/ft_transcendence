@@ -2,7 +2,6 @@ import type { Box, Interaction, InteractionKey, WorldInstance } from '@ft/shared
 import type { Room } from './rooms/types.ts';
 import type { RoomPlayer } from './simulation.ts';
 
-
 // Server interaction engine, run every room tick after stepPlayers() (see createRoom.ts).
 // checkCollision() sets player.interactionTarget to the first overlapping Room.instances entry (single target).
 // checkInteractions() locks onto the first held key whose Interaction.condition passes, accumulates deltaMs
@@ -37,11 +36,9 @@ function resetPlayerStroke(player: RoomPlayer): void {
 }
 
 //Making the collision system scalable has been deferred to future updates. If a more flexible collision system is to be designed later, this function should be modified, it needs to be capable of scanning multiple objects.
-export function checkCollision(room: Room, targets: readonly RoomInstance[]): void
-{
+export function checkCollision(room: Room, targets: readonly RoomInstance[]): void {
   for (const player of room.players.values()) {
-    if (!player.connected)
-    {
+    if (!player.connected) {
       player.interactionTarget = null;
       resetPlayerStroke(player);
       continue;
@@ -87,8 +84,7 @@ function findHeldInteraction(
   return null;
 }
 
-export function checkInteractions(room: Room, deltaMs: number): void
-{
+export function checkInteractions(room: Room, deltaMs: number): void {
   for (const player of room.players.values()) {
     const target = player.interactionTarget;
     if (!player.connected || target === null) {

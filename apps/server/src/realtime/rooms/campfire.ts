@@ -1,11 +1,8 @@
-import { FIRE, type Interaction, type InteractionKey } from "@ft/shared";
-import type { Room, RoomInstance } from "./types.ts";
-import type { RoomPlayer } from "../simulation.ts";
+import { FIRE, type Interaction, type InteractionKey } from '@ft/shared';
+import type { Room, RoomInstance } from './types.ts';
+import type { RoomPlayer } from '../simulation.ts';
 
-type InstanceInteractions<TContext = unknown, TPlayer = unknown> = Map<
-  InteractionKey,
-  Interaction<TContext, TPlayer>
->;
+type InstanceInteractions<TContext = unknown, TPlayer = unknown> = Map<InteractionKey, Interaction<TContext, TPlayer>>;
 
 function calculateFireLevel(woodPool: number, expansionLevels: readonly number[]): number {
   let level = 1;
@@ -24,7 +21,6 @@ function calculateFireLevel(woodPool: number, expansionLevels: readonly number[]
 }
 
 export function createCampfireInstance(): RoomInstance {
-
   const interactions: InstanceInteractions<Room, RoomPlayer> = new Map();
 
   interactions.set('e', {
@@ -35,7 +31,7 @@ export function createCampfireInstance(): RoomInstance {
     condition: (_room, player) => {
       return player.inventory.wood > 0;
     },
-run: (room, player) => {
+    run: (room, player) => {
       const addedWood = player.inventory.wood;
       room.fire.woodPool += addedWood;
       player.inventory.wood = 0;

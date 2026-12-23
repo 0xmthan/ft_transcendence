@@ -214,7 +214,11 @@ export function initializeRoomResources(room: Room, fireRadius: number = getFire
 }
 
 //runs once per room tick: handles automatic resource pickups and processes due respawns
-export function updateRoomResources(room: Room, now: number, fireRadius: number = getFireRadius(room.fire.level)): void {
+export function updateRoomResources(
+  room: Room,
+  now: number,
+  fireRadius: number = getFireRadius(room.fire.level),
+): void {
   collectResources(room, now);
   respawnResources(room, now, fireRadius);
 }
