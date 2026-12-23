@@ -5,6 +5,7 @@ import {
   getFireRadius,
   isInSnow,
   movePlayer,
+  getSpeedMultiplier,
   type Box,
   type GameSnapshot,
   type InteractionKey,
@@ -221,7 +222,7 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
       continue;
     }
 
-    const speedMultiplier = player.exhausted ? FIRE.exhaustedSpeedMultiplier : 1;
+    const speedMultiplier = getSpeedMultiplier(player.body_temp);
     const next = movePlayer(player, player.input, deltaSeconds, speedMultiplier);
     player.x = next.x;
     player.y = next.y;
@@ -230,7 +231,12 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
 
 //homeostasis: inside the fire radius players warm up, outside they cool down (faster in the snow)
 //temperature is clamped to [minTemp, maxTemp]; reaching 0 marks the player as exhausted
-export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds: number, fireLevel: number = 1): void {
+export function updateTemperature(
+  players: Map<number, RoomPlayer>,
+  deltaSeconds: number,
+  fireLevel: number = 1,
+  mode: RoomMode = 'coop',
+): void {
   const playerList = Array.from(players.values());
   let index = 0;
 
@@ -248,6 +254,12 @@ export function updateTemperature(players: Map<number, RoomPlayer>, deltaSeconds
     const rate = insideFire ? FIRE.heatPerSecond : -coolPerSecond;
 
     player.body_temp = Math.min(Math.max(player.body_temp + rate * deltaSeconds, FIRE.minTemp), FIRE.maxTemp);
+    if (player.body_temp <= FIRE.minTemp) {
+      player.health = Math.max(player.health - HEALTH.freezeDamagePerSecond * deltaSeconds, HEALTH.min);
+    }
+    if (mode === 'coop' && insideFire === true && player.body_temp > HEALTH.healTempThreshold) {
+      player.health = Math.min(player.health + HEALTH.healPerSecond * deltaSeconds, HEALTH.max);
+    }
     player.exhausted = player.body_temp <= FIRE.minTemp;
   }
 }

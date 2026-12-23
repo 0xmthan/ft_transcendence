@@ -44,6 +44,9 @@ export const FIRE = {
 
   //fire inventory interactions
   interactionStrokeDuration: 1000, //hold the key duration (ms) for intraction to fire inventory
+
+  //maybe we can create a PLAYER const with temp, health, speed etc???
+  coldTempThreshold: 25,
 } as const;
 
 export function getFireRadius(level: number): number {
@@ -119,9 +122,3 @@ export const RESOURCES = {
   minSpacing: number;
   snowSpawnChance: number;
 };
-
-export const HEALTH = {
-  max: 100,
-  min: 0,
-  healPerSecond: 4,
-} as const;

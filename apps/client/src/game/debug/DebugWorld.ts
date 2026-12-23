@@ -4,6 +4,7 @@ import {
   RESOURCES,
   SNOW,
   getFireRadius,
+  getSpeedMultiplier,
   isInSnow,
   movePlayer,
   type FireState,
@@ -167,19 +168,25 @@ export class DebugWorld {
   readonly getView = () => this.view;
 
   private move(player: PlayerState, keys: HeldKeys, seconds: number) {
-    const next = movePlayer(player, keys, seconds, player.exhausted ? FIRE.exhaustedSpeedMultiplier : 1);
+    const next = movePlayer(player, keys, seconds, getSpeedMultiplier(player.body_temp));
     player.x = next.x;
     player.y = next.y;
   }
 
   private updateTemperature(player: PlayerState, seconds: number) {
+    const nearFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= getFireRadius(this.fire.level);
     if (this.temperature === 'normal') {
-      const nearFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= getFireRadius(this.fire.level);
       const cooling = isInSnow(player.x, player.y) ? SNOW.coolPerSecond : FIRE.coolPerSecond;
       const change = (nearFire ? FIRE.heatPerSecond : -cooling) * seconds;
       player.body_temp = Math.min(Math.max(player.body_temp + change, FIRE.minTemp), FIRE.maxTemp);
     } else {
       player.body_temp = this.temperature === 'warm' ? FIRE.maxTemp : FIRE.minTemp;
+    }
+    if (player.body_temp <= FIRE.minTemp) {
+      player.health = Math.max(player.health - HEALTH.freezeDamagePerSecond * seconds, HEALTH.min);
+    }
+    if (nearFire === true && player.body_temp > HEALTH.healTempThreshold) {
+      player.health = Math.min(player.health + HEALTH.healPerSecond * seconds, HEALTH.max);
     }
     player.exhausted = player.body_temp <= FIRE.minTemp;
   }

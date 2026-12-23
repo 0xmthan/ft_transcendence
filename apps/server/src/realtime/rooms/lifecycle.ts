@@ -34,7 +34,7 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   }
 
   stepPlayers(room.players, deltaSeconds);
-  updateTemperature(room.players, deltaSeconds, room.fire.level);
+  updateTemperature(room.players, deltaSeconds, room.fire.level, room.mode);
   updateRoomResources(room, now);
   checkCollision(room, Array.from(room.instances));
   checkInteractions(room, deltaSeconds * 1000);

@@ -12,4 +12,5 @@ export * from './auth.ts';
 export * from './realtime.ts';
 export * from './movement.ts';
 export * from './world.ts';
+export * from './vitals.ts';
 export * from './interaction.ts';

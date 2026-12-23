@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { MAP, FIRE, type GameSnapshot, type HeldKeys } from '@ft/shared';
+import { MAP, getSpeedMultiplier, type GameSnapshot, type HeldKeys } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { createGround } from '../world/Ground.ts';
@@ -129,7 +129,7 @@ export class MainScene extends Phaser.Scene {
     const self = snapshot.players.find((state) => state.userId === this.selfId);
     // the server had only seen the keys we sent a full round trip before this arrived
     if (self !== undefined) {
-      this.prediction.setSpeedMultiplier(self.exhausted ? FIRE.exhaustedSpeedMultiplier : 1);
+      this.prediction.setSpeedMultiplier(getSpeedMultiplier(self.body_temp));
       this.prediction.correct(self, arrival - roundTripMs());
     }
     this.interpolation.add(snapshot.players, arrival);
