@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { socket } from './socket.ts';
-import type { GameSnapshot, PlayerInventory } from '@ft/shared';
+import type { FireState, GameSnapshot, PlayerInteractionState, PlayerInventory } from '@ft/shared';
 
 export interface PlayerHudState {
   body_temp: number;
   exhausted: boolean;
   inventory: PlayerInventory;
+  interactionTarget: PlayerInteractionState | null;
+  fire: FireState;
 }
 
 //TODO DOC
@@ -30,6 +32,8 @@ export function usePlayerHud(userId: number | null): PlayerHudState | null {
         body_temp: player.body_temp,
         exhausted: player.exhausted,
         inventory: player.inventory,
+        interactionTarget: player.interactionTarget,
+        fire: snapshot.fire,
       });
     };
 
