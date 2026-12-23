@@ -234,4 +234,6 @@ To be filled by each team member with their concrete features, modules, and chal
 
 ### AI Usage
 
+- **Game assets:** all the game assets were generated with Claude by `mtaheri`.
+
 To be filled with a transparent summary of how AI tools were used across tasks and parts of the project before evaluation.
