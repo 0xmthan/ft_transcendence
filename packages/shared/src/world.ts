@@ -47,9 +47,47 @@ export const FIRE = {
 
   //fire inventory interactions
   interactionStrokeDuration: 1000, //hold the key duration (ms) for intraction to fire inventory
+
+  // fire fuel: each level has its own fuel pool that drains over time
+  fuelByLevel: [60, 75, 90, 105],
+  fuelDrainPerSecond: 1,
+  woodFuelAmount: 25,
 } as const;
 
+export function getMaxFireLevel(): number {
+  return 1 + FIRE.expansionLevels.length;
+}
+
+export function getFireMaxFuel(level: number): number {
+  if (level <= 0) {
+    return 0;
+  }
+  if (level > FIRE.fuelByLevel.length) {
+    return FIRE.fuelByLevel[FIRE.fuelByLevel.length - 1];
+  }
+  return FIRE.fuelByLevel[level - 1];
+}
+
+// returns the cumulative woodPool threshold where a given fire level starts (level 1 -> 0, level 2 -> 3, level 3 -> 8, level 4 -> 16)
+export function getFireLevelBaseWood(level: number): number {
+  if (level <= 1) {
+    return 0;
+  }
+
+  let totalWood = 0;
+  let index = 0;
+  const maxSteps = Math.min(level - 1, FIRE.expansionLevels.length);
+  while (index < maxSteps) {
+    totalWood = totalWood + FIRE.expansionLevels[index];
+    index++;
+  }
+  return totalWood;
+}
+
 export function getFireRadius(level: number): number {
+  if (level <= 0) {
+    return 0;
+  }
   return FIRE.radius + (level - 1) * FIRE.expansionAmount;
 }
 
@@ -95,6 +133,12 @@ const SNOW_RADIUS_BY_LEVEL = [SNOW.radius, 900, 1300, 1700];
 export const MAX_SNOW_RADIUS = SNOW_RADIUS_BY_LEVEL[SNOW_RADIUS_BY_LEVEL.length - 1];
 
 export function snowRadius(fireLevel: number): number {
+  if (fireLevel <= 0) {
+    return SNOW.radius;
+  }
+  if (fireLevel > SNOW_RADIUS_BY_LEVEL.length) {
+    return MAX_SNOW_RADIUS;
+  }
   return SNOW_RADIUS_BY_LEVEL[fireLevel - 1];
 }
 

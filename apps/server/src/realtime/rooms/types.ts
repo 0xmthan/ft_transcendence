@@ -1,5 +1,6 @@
 import type {
   FireState,
+  MatchResult,
   ResourceKind,
   RoomMode,
   RoomPhase,
@@ -33,6 +34,9 @@ export interface Room {
   lastTickAt: number;
   tickInterval: ReturnType<typeof setInterval> | null;
   startedAt: number;
+  phaseDurationSeconds: number;
+  elapsedSeconds: number;
+  result: MatchResult | null;
   fire: FireState;
   instances: Set<RoomInstance>;
 }

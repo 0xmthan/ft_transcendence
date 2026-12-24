@@ -143,6 +143,8 @@ export function buildRoomState(room: Room): RoomState {
     hostUserId: room.hostUserId,
     minPlayers: room.minPlayers,
     maxPlayers: room.maxPlayers,
+    phaseDurationSeconds: room.phaseDurationSeconds,
+    result: room.result,
     players: getRoomPlayerStates(room),
   };
 }

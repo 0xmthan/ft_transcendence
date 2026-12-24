@@ -4,6 +4,8 @@ import {
   REALTIME,
   ROOM_CODE_ALPHABET,
   ROOM_MODE_LIMITS,
+  ROUND,
+  getFireMaxFuel,
   roomModeSchema,
   type FireState,
   type RoomMode,
@@ -82,7 +84,17 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket, rawM
   const spawn = pickSpawnPoint(players);
   const hostPlayer = createRoomPlayer(clientSocket, spawn.x, spawn.y);
 
-  const fire: FireState = { level: 1, woodPool: 0, x: FIRE.x, y: FIRE.y, height: FIRE.size, width: FIRE.size };
+  const initialMaxFuel = getFireMaxFuel(1);
+  const fire: FireState = {
+    level: 1,
+    woodPool: 0,
+    fuel: initialMaxFuel,
+    maxFuel: initialMaxFuel,
+    x: FIRE.x,
+    y: FIRE.y,
+    height: FIRE.size,
+    width: FIRE.size,
+  };
   const instances: Set<RoomInstance> = new Set();
   instances.add(createCampfireInstance(fire));
 
@@ -103,6 +115,9 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket, rawM
     lastTickAt: Date.now(),
     tickInterval: null,
     startedAt: Date.now(),
+    phaseDurationSeconds: ROUND.defaultPhaseDurationSeconds,
+    elapsedSeconds: 0,
+    result: null,
     fire,
     instances: instances,
   };

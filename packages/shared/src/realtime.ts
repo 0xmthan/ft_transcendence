@@ -1,5 +1,6 @@
 import * as zod from 'zod';
 import type { PlayerInteractionState } from './interaction.ts';
+import type { MatchResult, RoundState } from './round.ts';
 import type { Box, ResourceKind } from './world.ts';
 
 export const REALTIME = {
@@ -81,6 +82,8 @@ export interface PlayerState {
 export interface FireState extends Box {
   woodPool: number;
   level: number;
+  fuel: number;
+  maxFuel: number;
 }
 
 export interface RoomState {
@@ -90,6 +93,8 @@ export interface RoomState {
   hostUserId: number;
   minPlayers: number;
   maxPlayers: number;
+  phaseDurationSeconds: number;
+  result: MatchResult | null;
   players: PlayerState[];
 }
 
@@ -102,6 +107,7 @@ export interface GameSnapshot {
   players: PlayerState[];
   resources: WorldResource[];
   fire: FireState;
+  round: RoundState | null;
 }
 
 export type RoomErrorCode =
@@ -142,4 +148,5 @@ export interface ServerToClientEvents {
   'player:rejoined': (payload: { userId: number }) => void;
   'room:closed': (payload: { reason: RoomCloseReason }) => void;
   'room:won': (payload: { durationSeconds: number }) => void;
+  'room:ended': (result: MatchResult) => void;
 }

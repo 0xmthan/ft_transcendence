@@ -15,4 +15,5 @@ export * from './world.ts';
 export * from './obstacles.ts';
 export * from './scenery.ts';
 export * from './vitals.ts';
+export * from './round.ts';
 export * from './interaction.ts';

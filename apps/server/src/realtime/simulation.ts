@@ -349,5 +349,6 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     players: playerStates,
     resources: room.resources,
     fire: room.fire,
+    round: null,
   };
 }
