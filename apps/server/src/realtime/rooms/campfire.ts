@@ -1,4 +1,14 @@
-import { FIRE, fireFeedBox, type FireState, type Interaction, type InteractionKey } from '@ft/shared';
+import {
+  FIRE,
+  ROUND,
+  fireFeedBox,
+  getFireLevelBaseWood,
+  getFireMaxFuel,
+  getMaxFireLevel,
+  type FireState,
+  type Interaction,
+  type InteractionKey,
+} from '@ft/shared';
 import type { Room, RoomInstance } from './types.ts';
 import type { RoomPlayer } from '../simulation.ts';
 
@@ -7,17 +17,107 @@ type InstanceInteractions<TContext = unknown, TPlayer = unknown> = Map<Interacti
 function calculateFireLevel(woodPool: number, expansionLevels: readonly number[]): number {
   let level = 1;
   let requiredWood = 0;
+  let index = 0;
 
-  for (const stepCost of expansionLevels) {
-    requiredWood += stepCost;
+  while (index < expansionLevels.length) {
+    requiredWood = requiredWood + expansionLevels[index];
     if (woodPool >= requiredWood) {
-      level += 1;
+      level++;
     } else {
       break;
     }
+    index++;
   }
 
   return level;
+}
+
+export function isFireLit(fire: FireState): boolean {
+  return fire.level > 0;
+}
+
+//we are using this function to reset campfire. in game ending we need to display scoreboard, after that
+//we are using this function to preapering for a new game (if room is closed, there is no fire!)
+export function resetCampfire(fire: FireState): void {
+  const initialMaxFuel = getFireMaxFuel(1);
+  fire.level = 1;
+  fire.woodPool = 0;
+  fire.fuel = initialMaxFuel;
+  fire.maxFuel = initialMaxFuel;
+  fire.x = FIRE.x;
+  fire.y = FIRE.y;
+  fire.width = FIRE.size;
+  fire.height = FIRE.size;
+}
+
+function refillFuelFromWood(fire: FireState, addedWood: number): void {
+  const addedFuel = addedWood * FIRE.woodFuelAmount;
+  fire.fuel = Math.min(fire.fuel + addedFuel, fire.maxFuel);
+}
+
+function upgradeFireLevel(fire: FireState, nextLevel: number): void {
+  const maxLevel = getMaxFireLevel();
+  fire.level = nextLevel;
+  fire.maxFuel = getFireMaxFuel(nextLevel);
+  fire.fuel = fire.maxFuel;
+  if (nextLevel >= maxLevel) {
+    fire.woodPool = getFireLevelBaseWood(maxLevel);
+  }
+}
+
+//we are using this function when player press on E key on campfire.
+//if fire not burning round already over
+//if you press E on campfire it drops all the wood in inventory
+//if fire is already at max level, just
+export function feedCampfire(fire: FireState, addedWood: number): void {
+  if (isFireLit(fire) === false || addedWood <= 0) {
+    return;
+  }
+
+  if (fire.level >= getMaxFireLevel()) {
+    refillFuelFromWood(fire, addedWood);
+    return;
+  }
+
+  const previousLevel = fire.level;
+  fire.woodPool = fire.woodPool + addedWood;
+  const nextLevel = calculateFireLevel(fire.woodPool, FIRE.expansionLevels);
+  if (nextLevel > previousLevel) {
+    upgradeFireLevel(fire, nextLevel);
+    return;
+  }
+
+  refillFuelFromWood(fire, addedWood);
+}
+
+// drains fire fuel each tick (faster at night); drops one level when fuel runs out, or extinguishes at level 1
+export function stepCampfireFuel(fire: FireState, deltaSeconds: number, isNight: boolean): void {
+  if (isFireLit(fire) === false || deltaSeconds <= 0) {
+    return;
+  }
+
+  let drainPerSecond: number = FIRE.fuelDrainPerSecond;
+  if (isNight === true) {
+    drainPerSecond = drainPerSecond * ROUND.nightFuelDrainMultiplier;
+  }
+
+  let remainingFuel = fire.fuel - drainPerSecond * deltaSeconds;
+  while (remainingFuel <= 0) {
+    if (fire.level <= 1) {
+      fire.level = 0;
+      fire.fuel = 0;
+      fire.maxFuel = 0;
+      fire.woodPool = 0;
+      return;
+    }
+
+    fire.level--;
+    fire.maxFuel = getFireMaxFuel(fire.level);
+    fire.woodPool = getFireLevelBaseWood(fire.level);
+    remainingFuel = fire.maxFuel + remainingFuel;
+  }
+
+  fire.fuel = remainingFuel;
 }
 
 // fire: the room's fire.. the feeding area follows its level
@@ -29,14 +129,13 @@ export function createCampfireInstance(fire: FireState): RoomInstance {
     targetKind: 'campfire',
     key: 'e',
     strokeDuration: FIRE.interactionStrokeDuration,
-    condition: (_room, player) => {
-      return player.inventory.wood > 0;
+    condition: (room, player) => {
+      return isFireLit(room.fire) === true && player.inventory.wood > 0;
     },
     run: (room, player) => {
       const addedWood = player.inventory.wood;
-      room.fire.woodPool += addedWood;
       player.inventory.wood = 0;
-      room.fire.level = calculateFireLevel(room.fire.woodPool, FIRE.expansionLevels);
+      feedCampfire(room.fire, addedWood);
     },
   });
 
