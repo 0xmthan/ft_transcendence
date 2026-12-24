@@ -56,7 +56,7 @@ export class FireArt {
   private readonly flames: Phaser.GameObjects.Sprite;
   private readonly front: Phaser.GameObjects.Image;
   private readonly sparks: Phaser.GameObjects.Particles.ParticleEmitter;
-  private level = 0;
+  private level = -1;
 
   constructor(scene: Phaser.Scene, level: number) {
     this.scene = scene;
@@ -78,13 +78,20 @@ export class FireArt {
   setLevel(level: number) {
     if (level === this.level) return;
     this.level = level;
+    if (level <= 0) {
+      this.flames.setVisible(false);
+      this.sparks.stop();
+      return;
+    }
+
     const { w, h, ground, sparks } = LEVELS[level - 1];
     const originY = ground / h;
     this.back.setTexture(key(level, 'back')).setOrigin(0.5, originY);
     this.front.setTexture(key(level, 'front')).setOrigin(0.5, originY);
-    this.flames.setOrigin(0.5, originY).play(this.animation(level), true);
+    this.flames.setVisible(true).setOrigin(0.5, originY).play(this.animation(level), true);
     this.flames.anims.setProgress(Math.random());
     this.sparks.frequency = sparks;
+    this.sparks.start();
     const source = {
       getRandomPoint: (point: Phaser.Types.Math.Vector2Like) => {
         point.x = (Math.random() - 0.5) * w * 0.3;
