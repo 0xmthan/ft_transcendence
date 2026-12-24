@@ -2,11 +2,7 @@ import { ROUND, type FireState, type RoundState } from '@ft/shared';
 import Card from './Card.tsx';
 import Icon from './Icon.tsx';
 import ProgressBar from './ProgressBar.tsx';
-
-function clock(seconds: number): string {
-  const left = Math.ceil(seconds);
-  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-}
+import { clock } from './clock.ts';
 
 // co-op only: day or night.. the time left and the fire..
 // everything comes from the server
