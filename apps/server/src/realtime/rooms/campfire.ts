@@ -68,7 +68,7 @@ function upgradeFireLevel(fire: FireState, nextLevel: number): void {
 //we are using this function when player press on E key on campfire.
 //if fire not burning round already over
 //if you press E on campfire it drops all the wood in inventory
-//if fire is already at max level, just
+//if fire is already at max level, just refill fuel from wood, no level up
 export function feedCampfire(fire: FireState, addedWood: number): void {
   if (isFireLit(fire) === false || addedWood <= 0) {
     return;

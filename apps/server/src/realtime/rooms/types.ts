@@ -50,7 +50,7 @@ export interface RoomStore {
 export interface RoomManager {
   isPlayerDisconnected: (userId: number) => boolean;
   reconnectPlayer: (clientSocket: ClientSocket) => void;
-  createRoom: (clientSocket: ClientSocket, rawMode: unknown) => RoomResult;
+  createRoom: (clientSocket: ClientSocket, rawMode: unknown, rawPhaseDuration?: unknown) => RoomResult;
   joinRoom: (clientSocket: ClientSocket, rawCode: unknown) => RoomResult;
   leaveRoom: (clientSocket: ClientSocket) => void;
   removeUserFromRoom: (userId: number) => void;
