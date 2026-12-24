@@ -68,6 +68,7 @@ export interface PlayerInventory {
 export interface PlayerState {
   userId: number;
   username: string;
+  characterHash: string | null;
   x: number;
   y: number;
   connected: boolean;

@@ -24,6 +24,7 @@ export async function handleMe(req: Request, res: Response): Promise<void> {
       id: users.id,
       email: users.email,
       username: users.username,
+      characterHash: users.characterHash,
       createdAt: users.createdAt,
     })
     .from(users)

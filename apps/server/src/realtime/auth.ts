@@ -8,6 +8,7 @@ import { users } from '../db/schema.ts';
 export interface SocketData {
   userId: number;
   username: string;
+  characterHash: string | null;
 }
 
 export type GameSocketServer = Server<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
@@ -50,6 +51,7 @@ async function findUserById(userId: number): Promise<SocketData | null> {
     .select({
       id: users.id,
       username: users.username,
+      characterHash: users.characterHash,
     })
     .from(users)
     .where(eq(users.id, userId))
@@ -63,6 +65,7 @@ async function findUserById(userId: number): Promise<SocketData | null> {
   return {
     userId: user.id,
     username: user.username,
+    characterHash: user.characterHash,
   };
 }
 
@@ -98,6 +101,7 @@ export function authenticateSocket(socket: ClientSocket, next: (err?: Error) => 
 
       socket.data.userId = user.userId;
       socket.data.username = user.username;
+      socket.data.characterHash = user.characterHash;
       next();
     })
     .catch((err) => {

@@ -6,6 +6,7 @@ export interface PublicUserRow {
   id: number;
   email: string;
   username: string;
+  characterHash: string | null;
   createdAt: Date;
 }
 
@@ -26,6 +27,7 @@ export function toAuthUser(row: PublicUserRow): AuthUser {
     id: row.id,
     email: row.email,
     username: row.username,
+    characterHash: row.characterHash,
     createdAt: row.createdAt.toISOString(),
   };
 }

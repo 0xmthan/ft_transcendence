@@ -68,6 +68,7 @@ export interface PlayerInputState {
 export interface RoomPlayer extends Box {
   userId: number;
   username: string;
+  characterHash: string | null;
   socketId: string | null;
   connected: boolean;
   input: PlayerInputState;
@@ -322,6 +323,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
   return {
     userId: player.userId,
     username: player.username,
+    characterHash: player.characterHash,
     x: Math.round(player.x * 100) / 100,
     y: Math.round(player.y * 100) / 100,
     connected: player.connected,
