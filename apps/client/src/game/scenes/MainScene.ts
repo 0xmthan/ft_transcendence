@@ -1,5 +1,14 @@
 import Phaser from 'phaser';
-import { MAP, FIRE, SCENERY, getSpeedMultiplier, snowRadius, type GameSnapshot, type HeldKeys } from '@ft/shared';
+import {
+  MAP,
+  FIRE,
+  SCENERY,
+  getSpeedMultiplier,
+  snowRadius,
+  type GameSnapshot,
+  type HeldKeys,
+  type Signal,
+} from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { Ground, loadGround } from '../world/Ground.ts';
@@ -96,13 +105,17 @@ export class MainScene extends Phaser.Scene {
     this.watchRegistry(DEBUG_WORLD, (value) => this.setDebugWorld((value as DebugWorld | null | undefined) ?? null));
 
     const onState = (snapshot: GameSnapshot) => this.applySnapshot(snapshot);
+    const onSignal = ({ userId, signal }: { userId: number; signal: Signal }) =>
+      this.players.get(userId)?.showSignal(signal);
     const onHidden = () => this.releaseKeys();
     socket.on('state', onState);
+    socket.on('player:signal', onSignal);
     this.game.events.on(Phaser.Core.Events.HIDDEN, onHidden);
 
     // destroying the game (React unmount) doesn't emit SHUTDOWN, only DESTROY
     const cleanUp = () => {
       socket.off('state', onState);
+      socket.off('player:signal', onSignal);
       this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden);
     };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanUp);

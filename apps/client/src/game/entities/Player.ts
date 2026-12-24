@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PLAYER } from '@ft/shared';
+import { PLAYER, SIGNAL, type Signal } from '@ft/shared';
 import { color } from '../utils/color.ts';
 import type { Perspective } from '../view/Perspective.ts';
 
@@ -10,6 +10,13 @@ const DISCONNECTED_ALPHA = 0.4;
 const NAME_FONT_SIZE = '16px';
 const NAME_FONT_FAMILY = '"Inter Variable", sans-serif';
 const NAME_GAP = 6; // px between the top of the body and the name
+const SIGNAL_GAP = 4; // px between the name and the signal bubble
+const SIGNAL_LABELS: Record<Signal, string> = {
+  come: 'Come here!',
+  danger: 'Danger!',
+  help: "Help, I'm cold!",
+  wave: 'Hi!',
+};
 const HUDDLE_GLOW_KEY = 'player-huddle-glow';
 const HUDDLE_GLOW_RADIUS = 56;
 const HUDDLE_GLOW_ALPHA = 0.42;
@@ -38,6 +45,8 @@ export class Player {
   private readonly warmthGlow: Phaser.GameObjects.Image;
   private readonly body: Phaser.GameObjects.Rectangle;
   private readonly nameTag: Phaser.GameObjects.Text;
+  private readonly signalBubble: Phaser.GameObjects.Text;
+  private signalUntil = 0;
   private readonly baseColor: number;
   private groundX: number;
   private groundY: number;
@@ -58,6 +67,17 @@ export class Player {
       })
       .setOrigin(0.5, 1)
       .setResolution(window.devicePixelRatio);
+    this.signalBubble = scene.add
+      .text(x, y, '', {
+        fontSize: NAME_FONT_SIZE,
+        fontFamily: NAME_FONT_FAMILY,
+        color: '#0d1117',
+        backgroundColor: '#ffffff',
+        padding: { x: 8, y: 4 },
+      })
+      .setOrigin(0.5, 1)
+      .setResolution(window.devicePixelRatio)
+      .setVisible(false);
     this.setPosition(x, y);
 
     void document.fonts.load(`${NAME_FONT_SIZE} ${NAME_FONT_FAMILY}`).then(() => {
@@ -85,7 +105,17 @@ export class Player {
     // lies on the ground, under everything that stands
     this.warmthGlow.setScale(at.scale, at.groundScaleY).setPosition(at.x, at.y).setDepth(-0.4);
     this.body.setOrigin(0.5, 1).setScale(at.scale).setPosition(at.x, at.y).setDepth(at.y);
-    this.nameTag.setPosition(at.x, at.y - PLAYER.height * at.scale - NAME_GAP).setDepth(100_000 + at.y);
+    const nameY = at.y - PLAYER.height * at.scale - NAME_GAP;
+    this.nameTag.setPosition(at.x, nameY).setDepth(100_000 + at.y);
+    this.signalBubble
+      .setPosition(at.x, nameY - this.nameTag.height - SIGNAL_GAP)
+      .setDepth(200_000 + at.y)
+      .setVisible(performance.now() < this.signalUntil);
+  }
+
+  showSignal(signal: Signal) {
+    this.signalBubble.setText(SIGNAL_LABELS[signal]);
+    this.signalUntil = performance.now() + SIGNAL.showMs;
   }
 
   setConnected(connected: boolean) {
@@ -119,5 +149,6 @@ export class Player {
     this.warmthGlow.destroy();
     this.body.destroy();
     this.nameTag.destroy();
+    this.signalBubble.destroy();
   }
 }
