@@ -1,8 +1,9 @@
-import { FIRE, HEALTH, RESOURCES, getFireProgress } from '@ft/shared';
+import { FIRE, HEALTH, RESOURCES, getFireProgress, getMaxFireLevel } from '@ft/shared';
 import { usePlayerHud, type PlayerHudState } from '../realtime/usePlayerHud.ts';
 import Card from './Card.tsx';
 import Icon, { type IconName } from './Icon.tsx';
 import ProgressBar from './ProgressBar.tsx';
+import RoundHud from './RoundHud.tsx';
 
 export function PlayerHud({ userId }: { userId: number | null }) {
   return <HudView hud={usePlayerHud(userId)} />;
@@ -18,8 +19,7 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
   let wood = 0;
   let stone = 0;
   let nearFire = false;
-  let fireWoodInPool = 0;
-  let fireRequiredWood = 0;
+  let fireWood = '';
   let feedProgress = 0;
   if (hud !== null) {
     temp = Math.round(hud.body_temp);
@@ -30,8 +30,10 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
     nearFire = hud.interactionTarget?.kind === 'campfire';
     feedProgress = hud.interactionTarget?.progress ?? 0;
     const fireProgress = getFireProgress(hud.fire.woodPool);
-    fireWoodInPool = fireProgress.woodInPool;
-    fireRequiredWood = fireProgress.requiredWood;
+    fireWood = `${fireProgress.woodInPool}/${fireProgress.requiredWood}`;
+    if (hud.round !== null && hud.fire.level >= getMaxFireLevel()) {
+      fireWood = 'max';
+    }
   }
 
   const percentage = (temp / FIRE.maxTemp) * 100;
@@ -67,6 +69,7 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
 
   return (
     <>
+      {hud !== null && hud.round !== null && <RoundHud round={hud.round} fire={hud.fire} />}
       <div
         className={`pointer-events-none fixed inset-0 transition-opacity duration-500 ${vignetteOpacity}`}
         style={{
@@ -139,7 +142,7 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
               <span className="flex items-center gap-1.5">
                 <span className="text-snow/70">Fire wood</span>
                 <span data-testid="fire-wood-pool" className="font-semibold text-fire-300 tabular-nums">
-                  {fireWoodInPool}/{fireRequiredWood}
+                  {fireWood}
                 </span>
               </span>
               <span className="flex items-center gap-1.5">
