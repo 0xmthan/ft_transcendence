@@ -1,9 +1,7 @@
 import {
-  FIRE,
   HEALTH,
   PLAYER,
   REALTIME,
-  getFireProgress,
   getRoundState,
   type PlayerState,
   type RoomCloseReason,
@@ -21,6 +19,8 @@ import {
   type RoomPlayer,
 } from '../simulation.ts';
 import { stepCampfireFuel } from './campfire.ts';
+import { endMatch } from './endMatch.ts';
+import { evaluateCoopMatchResult } from './roundResult.ts';
 import type { Room, RoomStore } from './types.ts';
 import { checkCollision, checkInteractions } from '../interaction.ts';
 
@@ -57,9 +57,13 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   updateRoomResources(room, now);
   checkCollision(room, Array.from(room.instances));
   checkInteractions(room, deltaSeconds * 1000);
-  checkWinState(roomList, room);
-  if (room.phase !== 'playing') return;
-  room.tick = room.tick + 1;
+  room.tick++;
+
+  const matchResult = evaluateCoopMatchResult(room);
+  if (matchResult !== null) {
+    endMatch(roomList, room.code, matchResult);
+    return;
+  }
 
   const snapshot = buildGameSnapshot(room);
   roomList.socketServer.to(room.code).emit('state', snapshot);
@@ -264,16 +268,4 @@ export function disposeAllRooms(roomList: RoomStore): void {
 
   roomList.roomCodeToRoom.clear();
   roomList.userIdToRoomCode.clear();
-}
-
-export function checkWinState(roomList: RoomStore, room: Room): void {
-  const { level, woodInPool } = getFireProgress(room.fire.woodPool);
-  const maxLevel = 1 + FIRE.expansionLevels.length;
-  if (level < maxLevel || woodInPool < FIRE.winWood) {
-    return;
-  }
-
-  const durationSeconds = Math.max(0, Math.round((Date.now() - room.startedAt) / 1000));
-  roomList.socketServer.to(room.code).emit('room:won', { durationSeconds });
-  closeRoom(roomList, room, 'won', null); // döngüyü durdurur, timer'ları ve map kayıtlarını temizler
 }
