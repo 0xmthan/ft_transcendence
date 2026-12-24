@@ -120,6 +120,7 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     connected: true,
     input: createEmptyInput(),
     lastInputSeq: -1,
+    lastSignalAt: 0,
     reconnectTimer: null,
     body_temp: INITIAL_BODY_TEMP,
     health: HEALTH.max,

@@ -134,6 +134,14 @@ function registerSocketHandlers(socketServer: GameSocketServer, roomManager: Roo
       }
     });
 
+    clientSocket.on('signal', (signal) => {
+      try {
+        roomManager.handleSignal(clientSocket, signal);
+      } catch (err) {
+        console.error('signal error:', err);
+      }
+    });
+
     // we just answer immediately
     clientSocket.on('ping', (ack) => {
       if (typeof ack === 'function') {

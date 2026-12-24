@@ -73,6 +73,7 @@ export interface RoomPlayer extends Box {
   connected: boolean;
   input: PlayerInputState;
   lastInputSeq: number;
+  lastSignalAt: number;
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   body_temp: number;
   health: number;
