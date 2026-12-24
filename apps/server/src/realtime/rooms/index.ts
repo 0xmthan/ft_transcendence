@@ -27,7 +27,8 @@ export function createRoomManager(socketServer: GameSocketServer): RoomManager {
   return {
     isPlayerDisconnected: (userId) => isPlayerDisconnected(roomList, userId),
     reconnectPlayer: (clientSocket) => reconnectPlayer(roomList, clientSocket),
-    createRoom: (clientSocket, rawMode) => createRoom(roomList, clientSocket, rawMode),
+    createRoom: (clientSocket, rawMode, rawPhaseDuration) =>
+      createRoom(roomList, clientSocket, rawMode, rawPhaseDuration),
     joinRoom: (clientSocket, rawCode) => joinRoom(roomList, clientSocket, rawCode),
     leaveRoom: (clientSocket) => leaveRoom(roomList, clientSocket),
     removeUserFromRoom: (userId) => removeUserFromRoom(roomList, userId),

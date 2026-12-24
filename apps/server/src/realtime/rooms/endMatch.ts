@@ -1,4 +1,5 @@
-import { createEmptyInput } from '../simulation.ts';
+import type { MatchResult } from '@ft/shared';
+import { buildGameSnapshot, createEmptyInput } from '../simulation.ts';
 import { broadcastRoomUpdate, stopRoomLoop } from './lifecycle.ts';
 import type { Room, RoomStore } from './types.ts';
 
@@ -9,12 +10,12 @@ function clearAllPlayerInputs(room: Room): void {
 
   while (index < playerList.length) {
     playerList[index].input = createEmptyInput();
-    index = index + 1;
+    index++;
   }
 }
 
-//transitions a playing room into ended phase, stops the tick loop, and notifies clients
-export function endMatch(roomList: RoomStore, roomCode: string): boolean {
+//transitions a playing room into ended phase, stops the tick loop, and broadcasts the final snapshot and result
+export function endMatch(roomList: RoomStore, roomCode: string, result: MatchResult | null = null): boolean {
   const room = roomList.roomCodeToRoom.get(roomCode);
   if (room === undefined) {
     return false;
@@ -28,6 +29,13 @@ export function endMatch(roomList: RoomStore, roomCode: string): boolean {
   clearAllPlayerInputs(room);
   room.pendingRespawns = [];
   room.phase = 'ended';
+  room.result = result;
+
+  roomList.socketServer.to(room.code).emit('state', buildGameSnapshot(room));
   broadcastRoomUpdate(roomList, room);
+  if (result !== null) {
+    roomList.socketServer.to(room.code).emit('room:ended', result);
+  }
+
   return true;
 }

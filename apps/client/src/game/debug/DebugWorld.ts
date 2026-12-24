@@ -4,6 +4,7 @@ import {
   HUDDLE,
   RESOURCES,
   SNOW,
+  getFireMaxFuel,
   getFireRadius,
   getSpeedMultiplier,
   isInSnow,
@@ -129,6 +130,8 @@ export class DebugWorld {
   readonly fire: FireState = {
     level: 1,
     woodPool: 0,
+    fuel: getFireMaxFuel(1),
+    maxFuel: getFireMaxFuel(1),
     x: FIRE.x,
     y: FIRE.y,
     width: FIRE.size,

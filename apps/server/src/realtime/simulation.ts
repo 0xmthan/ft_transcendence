@@ -2,8 +2,10 @@ import {
   FIRE,
   HEALTH,
   HUDDLE,
+  ROUND,
   SNOW,
   getFireRadius,
+  getRoundState,
   getSpeedMultiplier,
   isInSnow,
   movePlayer,
@@ -17,6 +19,7 @@ import {
   type PlayerState,
   type RoomMode,
   type RoomPhase,
+  type RoundState,
   type WorldInstance,
   type WorldResource,
 } from '@ft/shared';
@@ -112,6 +115,8 @@ export interface SnapshotRoomContext {
   mode: RoomMode;
   phase: RoomPhase;
   hostUserId: number;
+  phaseDurationSeconds: number;
+  elapsedSeconds: number;
   players: Map<number, RoomPlayer>;
   resources: WorldResource[];
   fire: FireState;
@@ -265,6 +270,7 @@ export function updateTemperature(
   deltaSeconds: number,
   fireLevel: number = 1,
   mode: RoomMode = 'coop',
+  isNight: boolean = false,
 ): void {
   const playerList = Array.from(players.values());
   let index = 0;
@@ -286,6 +292,9 @@ export function updateTemperature(
     let coolPerSecond: number = FIRE.coolPerSecond;
     if (isInSnow(player.x, player.y, fireLevel) === true) {
       coolPerSecond = SNOW.coolPerSecond;
+    }
+    if (isNight === true) {
+      coolPerSecond = coolPerSecond * ROUND.nightCoolMultiplier;
     }
     if (huddling === true) {
       coolPerSecond = coolPerSecond * HUDDLE.coolMultiplier;
@@ -340,6 +349,16 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     index = index + 1;
   }
 
+  let round: RoundState | null = null;
+  if (room.mode === 'coop') {
+    round = getRoundState(room.elapsedSeconds, room.phaseDurationSeconds);
+  }
+
+  const fire: FireState = {
+    ...room.fire,
+    fuel: Math.round(room.fire.fuel * 100) / 100,
+  };
+
   return {
     tick: room.tick,
     serverTime: Date.now(),
@@ -348,6 +367,7 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     hostUserId: room.hostUserId,
     players: playerStates,
     resources: room.resources,
-    fire: room.fire,
+    fire,
+    round,
   };
 }

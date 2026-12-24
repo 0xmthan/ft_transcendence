@@ -1,5 +1,6 @@
 import type {
   FireState,
+  MatchResult,
   ResourceKind,
   RoomMode,
   RoomPhase,
@@ -33,6 +34,9 @@ export interface Room {
   lastTickAt: number;
   tickInterval: ReturnType<typeof setInterval> | null;
   startedAt: number;
+  phaseDurationSeconds: number;
+  elapsedSeconds: number;
+  result: MatchResult | null;
   fire: FireState;
   instances: Set<RoomInstance>;
 }
@@ -46,7 +50,7 @@ export interface RoomStore {
 export interface RoomManager {
   isPlayerDisconnected: (userId: number) => boolean;
   reconnectPlayer: (clientSocket: ClientSocket) => void;
-  createRoom: (clientSocket: ClientSocket, rawMode: unknown) => RoomResult;
+  createRoom: (clientSocket: ClientSocket, rawMode: unknown, rawPhaseDuration?: unknown) => RoomResult;
   joinRoom: (clientSocket: ClientSocket, rawCode: unknown) => RoomResult;
   leaveRoom: (clientSocket: ClientSocket) => void;
   removeUserFromRoom: (userId: number) => void;

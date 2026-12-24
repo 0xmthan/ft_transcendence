@@ -4,6 +4,9 @@ import {
   REALTIME,
   ROOM_CODE_ALPHABET,
   ROOM_MODE_LIMITS,
+  ROUND,
+  clampPhaseDuration,
+  getFireMaxFuel,
   roomModeSchema,
   type FireState,
   type RoomMode,
@@ -57,11 +60,25 @@ function parseRoomMode(rawMode: unknown): RoomMode | null {
   return parsed.data;
 }
 
+//validates an optional phase duration and clamps it into the allowed round range
+function parsePhaseDuration(rawPhaseDuration: unknown): number {
+  if (typeof rawPhaseDuration !== 'number') {
+    return ROUND.defaultPhaseDurationSeconds;
+  }
+
+  return clampPhaseDuration(rawPhaseDuration);
+}
+
 //when a user clicks the create room button, we are checking if the user is already in a room
 //(maybe we could prevent it in frontend but lets tread safely)
 //after that we are creating a roomcode, players map for room, and a spawnpoint and a player object
 //the user created the room is hostplayer, so we set it. and we are storing all the info in room, then push it to roomstore
-export function createRoom(roomList: RoomStore, clientSocket: ClientSocket, rawMode: unknown): RoomResult {
+export function createRoom(
+  roomList: RoomStore,
+  clientSocket: ClientSocket,
+  rawMode: unknown,
+  rawPhaseDuration?: unknown,
+): RoomResult {
   const userId = clientSocket.data.userId;
   if (roomList.userIdToRoomCode.has(userId) === true) {
     return { ok: false, error: 'ALREADY_IN_ROOM' };
@@ -82,7 +99,17 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket, rawM
   const spawn = pickSpawnPoint(players);
   const hostPlayer = createRoomPlayer(clientSocket, spawn.x, spawn.y);
 
-  const fire: FireState = { level: 1, woodPool: 0, x: FIRE.x, y: FIRE.y, height: FIRE.size, width: FIRE.size };
+  const initialMaxFuel = getFireMaxFuel(1);
+  const fire: FireState = {
+    level: 1,
+    woodPool: 0,
+    fuel: initialMaxFuel,
+    maxFuel: initialMaxFuel,
+    x: FIRE.x,
+    y: FIRE.y,
+    height: FIRE.size,
+    width: FIRE.size,
+  };
   const instances: Set<RoomInstance> = new Set();
   instances.add(createCampfireInstance(fire));
 
@@ -103,6 +130,9 @@ export function createRoom(roomList: RoomStore, clientSocket: ClientSocket, rawM
     lastTickAt: Date.now(),
     tickInterval: null,
     startedAt: Date.now(),
+    phaseDurationSeconds: parsePhaseDuration(rawPhaseDuration),
+    elapsedSeconds: 0,
+    result: null,
     fire,
     instances: instances,
   };

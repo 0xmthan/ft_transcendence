@@ -1,9 +1,8 @@
 import {
-  FIRE,
   HEALTH,
   PLAYER,
   REALTIME,
-  getFireProgress,
+  getRoundState,
   type PlayerState,
   type RoomCloseReason,
   type RoomState,
@@ -19,6 +18,9 @@ import {
   updateTemperature,
   type RoomPlayer,
 } from '../simulation.ts';
+import { stepCampfireFuel } from './campfire.ts';
+import { endMatch } from './endMatch.ts';
+import { evaluateCoopMatchResult } from './roundResult.ts';
 import type { Room, RoomStore } from './types.ts';
 import { checkCollision, checkInteractions } from '../interaction.ts';
 
@@ -42,14 +44,26 @@ function tickRoom(roomList: RoomStore, room: Room): void {
     deltaSeconds = MAX_DELTA_SECONDS;
   }
 
+  let isNight = false;
+  if (room.mode === 'coop') {
+    room.elapsedSeconds = room.elapsedSeconds + deltaSeconds;
+    const round = getRoundState(room.elapsedSeconds, room.phaseDurationSeconds);
+    isNight = round.phase === 'night';
+    stepCampfireFuel(room.fire, deltaSeconds, isNight);
+  }
+
   stepPlayers(room.players, deltaSeconds, room.fire.level);
-  updateTemperature(room.players, deltaSeconds, room.fire.level, room.mode);
+  updateTemperature(room.players, deltaSeconds, room.fire.level, room.mode, isNight);
   updateRoomResources(room, now);
   checkCollision(room, Array.from(room.instances));
   checkInteractions(room, deltaSeconds * 1000);
-  checkWinState(roomList, room);
-  if (room.phase !== 'playing') return;
-  room.tick = room.tick + 1;
+  room.tick++;
+
+  const matchResult = evaluateCoopMatchResult(room);
+  if (matchResult !== null) {
+    endMatch(roomList, room.code, matchResult);
+    return;
+  }
 
   const snapshot = buildGameSnapshot(room);
   roomList.socketServer.to(room.code).emit('state', snapshot);
@@ -143,6 +157,8 @@ export function buildRoomState(room: Room): RoomState {
     hostUserId: room.hostUserId,
     minPlayers: room.minPlayers,
     maxPlayers: room.maxPlayers,
+    phaseDurationSeconds: room.phaseDurationSeconds,
+    result: room.result,
     players: getRoomPlayerStates(room),
   };
 }
@@ -252,16 +268,4 @@ export function disposeAllRooms(roomList: RoomStore): void {
 
   roomList.roomCodeToRoom.clear();
   roomList.userIdToRoomCode.clear();
-}
-
-export function checkWinState(roomList: RoomStore, room: Room): void {
-  const { level, woodInPool } = getFireProgress(room.fire.woodPool);
-  const maxLevel = 1 + FIRE.expansionLevels.length;
-  if (level < maxLevel || woodInPool < FIRE.winWood) {
-    return;
-  }
-
-  const durationSeconds = Math.max(0, Math.round((Date.now() - room.startedAt) / 1000));
-  roomList.socketServer.to(room.code).emit('room:won', { durationSeconds });
-  closeRoom(roomList, room, 'won', null); // döngüyü durdurur, timer'ları ve map kayıtlarını temizler
 }
