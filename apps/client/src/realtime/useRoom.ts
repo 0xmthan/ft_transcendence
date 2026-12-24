@@ -112,10 +112,6 @@ export function useRoom(userId: number | null) {
     };
 
     const onClosed = ({ reason }: { reason: RoomCloseReason }) => {
-      if (reason === 'won') {
-        exit(null);
-        return;
-      }
       exit(reason === 'host_left' ? 'The host left the game' : 'This game has ended');
     };
 

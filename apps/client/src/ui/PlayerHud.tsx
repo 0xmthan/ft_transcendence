@@ -1,4 +1,4 @@
-import { FIRE, HEALTH, RESOURCES, getFireProgress, getMaxFireLevel } from '@ft/shared';
+import { FIRE, HEALTH, RESOURCES, getFireProgress } from '@ft/shared';
 import { usePlayerHud, type PlayerHudState } from '../realtime/usePlayerHud.ts';
 import Card from './Card.tsx';
 import Icon, { type IconName } from './Icon.tsx';
@@ -29,11 +29,8 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
     stone = hud.inventory.stone;
     nearFire = hud.interactionTarget?.kind === 'campfire';
     feedProgress = hud.interactionTarget?.progress ?? 0;
-    const fireProgress = getFireProgress(hud.fire.woodPool);
-    fireWood = `${fireProgress.woodInPool}/${fireProgress.requiredWood}`;
-    if (hud.round !== null && hud.fire.level >= getMaxFireLevel()) {
-      fireWood = 'max';
-    }
+    const { woodInPool, requiredWood } = getFireProgress(hud.fire.woodPool);
+    fireWood = requiredWood === null ? 'max' : `${woodInPool}/${requiredWood}`;
   }
 
   const percentage = (temp / FIRE.maxTemp) * 100;

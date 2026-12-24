@@ -41,8 +41,6 @@ export const FIRE = {
 
   //fire expantion things
   expansionLevels: [3, 5, 8], //required wood for every level
-  // wood to burn at the top level to win.. a simple ending until the timed rounds (#45)
-  winWood: 10,
   expansionAmount: 100, //expanion raius to fire amount per level
 
   //fire inventory interactions
@@ -94,7 +92,8 @@ export function getFireRadius(level: number): number {
 export interface FireProgress {
   level: number;
   woodInPool: number;
-  requiredWood: number;
+  // null at the top level, there is nothing left to grow
+  requiredWood: number | null;
 }
 
 // current level and progress toward the next one: woodInPool is the leftover for the next level (e.g. 2 / 5)
@@ -116,8 +115,7 @@ export function getFireProgress(
   return {
     level,
     woodInPool: Math.max(woodPool - spent, 0),
-    // at the top level the next step is winning
-    requiredWood: expansionLevels[level - 1] ?? FIRE.winWood,
+    requiredWood: expansionLevels[level - 1] ?? null,
   };
 }
 
