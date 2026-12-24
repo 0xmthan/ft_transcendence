@@ -21,6 +21,7 @@ import { Players } from '../entities/Players.ts';
 import { loadResources, Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
+import { listenForSignals } from '../input/SignalInput.ts';
 import { DebugOverlay } from '../debug/DebugOverlay.ts';
 import type { DebugWorld } from '../debug/DebugWorld.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
@@ -98,6 +99,7 @@ export class MainScene extends Phaser.Scene {
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
+    listenForSignals(this, (signal) => this.sendSignal(signal));
     this.followCamera = new FollowCamera(this, FIRE_POINT, this.perspective);
 
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
@@ -188,6 +190,12 @@ export class MainScene extends Phaser.Scene {
     const stalled = !socket.connected || now - this.lastSnapshotAt > STALLED_MS;
     this.prediction.update(stalled ? NO_KEYS : keys, now);
     this.inputSender.send(keys);
+  }
+
+  // our own bubble also waits for the server, so we see what the others see
+  private sendSignal(signal: Signal) {
+    if (this.debugWorld !== null) this.players.get(this.debugWorld.selfId)?.showSignal(signal);
+    else if (this.selfId !== null && socket.connected) socket.emit('signal', signal);
   }
 
   private placePlayers(selfId: number) {
