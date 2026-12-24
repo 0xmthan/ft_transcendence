@@ -130,6 +130,7 @@ erDiagram
         text username UK
         text password_hash
         text avatar_path "null = default avatar"
+        text character_hash "null = default character"
         timestamptz created_at
         timestamptz updated_at
     }

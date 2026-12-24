@@ -32,6 +32,9 @@ export const users = pgTable('users', {
   // file name made by the server (#71)
   /** null = default avatar */
   avatarPath: text('avatar_path'),
+  // character customization hash chosen on the client (#66)
+  /** null = default character */
+  characterHash: text('character_hash'),
   createdAt: timestamptz('created_at').notNull().defaultNow(),
   updatedAt: timestamptz('updated_at')
     .notNull()
