@@ -4,6 +4,7 @@ import {
   PLAYER,
   REALTIME,
   getFireProgress,
+  getRoundState,
   type PlayerState,
   type RoomCloseReason,
   type RoomState,
@@ -19,6 +20,7 @@ import {
   updateTemperature,
   type RoomPlayer,
 } from '../simulation.ts';
+import { stepCampfireFuel } from './campfire.ts';
 import type { Room, RoomStore } from './types.ts';
 import { checkCollision, checkInteractions } from '../interaction.ts';
 
@@ -42,8 +44,16 @@ function tickRoom(roomList: RoomStore, room: Room): void {
     deltaSeconds = MAX_DELTA_SECONDS;
   }
 
+  let isNight = false;
+  if (room.mode === 'coop') {
+    room.elapsedSeconds = room.elapsedSeconds + deltaSeconds;
+    const round = getRoundState(room.elapsedSeconds, room.phaseDurationSeconds);
+    isNight = round.phase === 'night';
+    stepCampfireFuel(room.fire, deltaSeconds, isNight);
+  }
+
   stepPlayers(room.players, deltaSeconds, room.fire.level);
-  updateTemperature(room.players, deltaSeconds, room.fire.level, room.mode);
+  updateTemperature(room.players, deltaSeconds, room.fire.level, room.mode, isNight);
   updateRoomResources(room, now);
   checkCollision(room, Array.from(room.instances));
   checkInteractions(room, deltaSeconds * 1000);
