@@ -40,7 +40,7 @@ const httpServer = http.createServer(app);
 //we are attaching a realtime server to the http server (its basically websocket) with our rules.
 const realtime = attachRealtime(httpServer);
 
-app.use('/api/auth', createAuthRouter(realtime.disconnectUser));
+app.use('/api/auth', createAuthRouter(realtime.disconnectUser, realtime.updateUserCharacter));
 app.use('/api', handleApiNotFound);
 app.use(handleServerError);
 

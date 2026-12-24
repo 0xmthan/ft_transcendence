@@ -62,6 +62,7 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
   return {
     userId,
     username,
+    characterHash: null,
     x,
     y,
     connected: true,

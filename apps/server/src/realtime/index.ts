@@ -9,6 +9,7 @@ const MAX_SOCKET_PAYLOAD_BYTES = 16 * 1024;
 export interface RealtimeHandle {
   close: () => void;
   disconnectUser: (userId: number) => void;
+  updateUserCharacter: (userId: number, characterHash: string | null) => void;
   endMatch: (roomCode: string) => boolean;
 }
 
@@ -34,6 +35,26 @@ function disconnectUserSockets(socketServer: GameSocketServer, roomManager: Room
   }
 
   roomManager.removeUserFromRoom(userId);
+}
+
+//updates characterHash on all connected sockets for this user and in their active room if they are in one
+function updateUserSocketsCharacter(
+  socketServer: GameSocketServer,
+  roomManager: RoomManager,
+  userId: number,
+  characterHash: string | null,
+): void {
+  const sockets = Array.from(socketServer.sockets.sockets.values());
+  let index = 0;
+  while (index < sockets.length) {
+    const clientSocket = sockets[index];
+    index++;
+    if (clientSocket.data.userId === userId) {
+      clientSocket.data.characterHash = characterHash;
+    }
+  }
+
+  roomManager.updatePlayerCharacter(userId, characterHash);
 }
 
 //this registers event handlers for every client that connects to the websocket server
@@ -158,6 +179,9 @@ export function attachRealtime(httpServer: HttpServer): RealtimeHandle {
     },
     disconnectUser: (userId) => {
       disconnectUserSockets(socketServer, roomManager, userId);
+    },
+    updateUserCharacter: (userId, characterHash) => {
+      updateUserSocketsCharacter(socketServer, roomManager, userId, characterHash);
     },
     endMatch: (roomCode) => roomManager.endMatch(roomCode),
   };

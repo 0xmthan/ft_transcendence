@@ -113,6 +113,7 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
   return {
     userId: clientSocket.data.userId,
     username: clientSocket.data.username,
+    characterHash: clientSocket.data.characterHash,
     socketId: clientSocket.id,
     x,
     y,
@@ -193,6 +194,27 @@ export function reassignHostIfNeeded(roomList: RoomStore, room: Room, removedUse
   roomList.socketServer.to(room.code).emit('room:host_changed', {
     hostUserId: nextHost.userId,
   });
+}
+
+//updates a player's characterHash in their active room (if any) and broadcasts the change immediately
+export function updatePlayerCharacter(roomList: RoomStore, userId: number, characterHash: string | null): void {
+  const roomCode = roomList.userIdToRoomCode.get(userId);
+  if (roomCode === undefined) {
+    return;
+  }
+
+  const room = roomList.roomCodeToRoom.get(roomCode);
+  if (room === undefined) {
+    return;
+  }
+
+  const player = room.players.get(userId);
+  if (player === undefined) {
+    return;
+  }
+
+  player.characterHash = characterHash;
+  broadcastRoomUpdate(roomList, room);
 }
 
 //clears ground resources and pending respawns and resets the resource id counter
