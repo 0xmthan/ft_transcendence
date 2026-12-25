@@ -206,6 +206,14 @@ export class DebugWorld {
     this.notify();
   }
 
+  moveBotsTo(target: Position) {
+    for (const bot of this.bots) {
+      bot.x = target.x;
+      bot.y = target.y;
+    }
+    this.notify();
+  }
+
   removeBots() {
     this.bots.length = 0;
     this.notify();
