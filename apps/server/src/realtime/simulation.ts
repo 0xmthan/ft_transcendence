@@ -370,6 +370,7 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     hostUserId: room.hostUserId,
     players: playerStates,
     resources: room.resources,
+    snowballs: [],
     fire,
     round,
   };

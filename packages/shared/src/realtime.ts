@@ -1,6 +1,7 @@
 import * as zod from 'zod';
 import type { PlayerInteractionState } from './interaction.ts';
 import type { MatchResult, RoundState } from './round.ts';
+import type { SnowballHitEvent, SnowballState, ThrowSnowballPayload } from './snowball.ts';
 import type { Box, ResourceKind } from './world.ts';
 
 export const REALTIME = {
@@ -117,6 +118,7 @@ export interface GameSnapshot {
   hostUserId: number;
   players: PlayerState[];
   resources: WorldResource[];
+  snowballs: SnowballState[];
   fire: FireState;
   round: RoundState | null;
 }
@@ -146,6 +148,7 @@ export interface ClientToServerEvents {
   'room:play_again': (ack: (result: RoomResult) => void) => void;
   input: (input: PlayerInput) => void;
   signal: (signal: Signal) => void;
+  'snowball:throw': (payload: ThrowSnowballPayload) => void;
   // answered right away
   ping: (ack: () => void) => void;
 }
@@ -159,6 +162,7 @@ export interface ServerToClientEvents {
   'player:left': (payload: { userId: number; reconnectDeadline: number }) => void;
   'player:rejoined': (payload: { userId: number }) => void;
   'player:signal': (payload: { userId: number; signal: Signal }) => void;
+  'snowball:hit': (event: SnowballHitEvent) => void;
   'room:closed': (payload: { reason: RoomCloseReason }) => void;
   'room:ended': (result: MatchResult) => void;
 }

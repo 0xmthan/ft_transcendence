@@ -74,6 +74,38 @@ function pushOut(position: Position, obstacles: readonly Obstacle[]): Position {
   return { x, y };
 }
 
+//for snowball's coordinate
+export function isInsideMap(position: Position, margin = 0): boolean {
+  return (
+    position.x >= margin &&
+    position.x <= MAP.width - margin &&
+    position.y >= margin &&
+    position.y <= MAP.height - margin
+  );
+}
+
+//did snowball hit an obstacle?
+export function hitsObstacle(position: Position, radius: number, obstacles: readonly Obstacle[]): boolean {
+  let index = 0;
+  while (index < obstacles.length) {
+    const obstacle = obstacles[index];
+    const nearest = nearestPoint(obstacle, position.x, position.y);
+    const distance = Math.hypot(position.x - nearest.x, position.y - nearest.y);
+    if (distance < obstacle.radius + radius) {
+      return true;
+    }
+    index++;
+  }
+  return false;
+}
+
+// clamps a position inside the map bounds and pushes the player's feet out of all solid obstacles
+export function resolvePlayerPosition(position: Position, obstacles: readonly Obstacle[]): Position {
+  const insideMap = keepInMap(position);
+  const pushedOut = pushOut(insideMap, obstacles);
+  return keepInMap(pushedOut);
+}
+
 // where a player ends up after holding these keys for deltaSeconds
 // diagonals are normalized so they aren't faster, the whole body stays inside the map and the feet stay out of obstacles
 export function movePlayer(
@@ -88,6 +120,5 @@ export function movePlayer(
   if (dirX === 0 && dirY === 0) return { x: from.x, y: from.y };
 
   const step = (PLAYER.speed * deltaSeconds * speedMultiplier) / Math.hypot(dirX, dirY);
-  const moved = keepInMap({ x: from.x + dirX * step, y: from.y + dirY * step });
-  return keepInMap(pushOut(moved, obstacles));
+  return resolvePlayerPosition({ x: from.x + dirX * step, y: from.y + dirY * step }, obstacles);
 }
