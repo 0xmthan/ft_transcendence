@@ -1,6 +1,7 @@
 import type { MatchResult } from '@ft/shared';
 import { buildGameSnapshot, createEmptyInput } from '../simulation.ts';
 import { broadcastRoomUpdate, stopRoomLoop } from './lifecycle.ts';
+import { clearRoomSnowballs } from './snowball.ts';
 import type { Room, RoomStore } from './types.ts';
 
 //clears held movement keys for every player when a match ends
@@ -27,6 +28,7 @@ export function endMatch(roomList: RoomStore, roomCode: string, result: MatchRes
 
   stopRoomLoop(room);
   clearAllPlayerInputs(room);
+  clearRoomSnowballs(room);
   room.pendingRespawns = [];
   room.phase = 'ended';
   room.result = result;

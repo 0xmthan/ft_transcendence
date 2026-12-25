@@ -21,6 +21,7 @@ import {
 import { stepCampfireFuel } from './campfire.ts';
 import { endMatch } from './endMatch.ts';
 import { evaluateCoopMatchResult } from './roundResult.ts';
+import { clearRoomSnowballs, stepSnowballs } from './snowball.ts';
 import type { Room, RoomStore } from './types.ts';
 import { checkCollision, checkInteractions } from '../interaction.ts';
 
@@ -53,6 +54,12 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   }
 
   stepPlayers(room.players, deltaSeconds, room.fire.level);
+  const snowballHits = stepSnowballs(room, deltaSeconds);
+  let hitIndex = 0;
+  while (hitIndex < snowballHits.length) {
+    roomList.socketServer.to(room.code).emit('snowball:hit', snowballHits[hitIndex]);
+    hitIndex++;
+  }
   updateTemperature(room.players, deltaSeconds, room.fire.level, room.mode, isNight);
   updateRoomResources(room, now);
   checkCollision(room, Array.from(room.instances));
@@ -270,6 +277,7 @@ export function closeRoom(
   roomList.socketServer.to(room.code).emit('room:closed', { reason });
   roomList.socketServer.in(room.code).socketsLeave(room.code);
   room.players.clear();
+  clearRoomSnowballs(room);
   clearRoomResources(room);
 }
 
@@ -289,6 +297,7 @@ export function disposeAllRooms(roomList: RoomStore): void {
     }
 
     room.players.clear();
+    clearRoomSnowballs(room);
     clearRoomResources(room);
     roomIndex = roomIndex + 1;
   }

@@ -45,6 +45,11 @@ export function toSnowballState(snowball: RoomSnowball): SnowballState {
   };
 }
 
+export function clearRoomSnowballs(room: Room): void {
+  room.snowballs = [];
+  room.nextSnowballId = 1;
+}
+
 function applyPlayerHit(target: RoomPlayer, snowball: RoomSnowball): void {
   target.health = Math.max(target.health - snowball.playerDamage, HEALTH.min);
 

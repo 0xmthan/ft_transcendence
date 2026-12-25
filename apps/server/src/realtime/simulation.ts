@@ -4,15 +4,18 @@ import {
   HUDDLE,
   ROUND,
   SNOW,
+  SNOWBALL,
   getFireRadius,
   getRoundState,
   getSpeedMultiplier,
   isInSnow,
   movePlayer,
+  resolvePlayerPosition,
   worldObstacles,
   type Box,
   type GameSnapshot,
   type InteractionKey,
+  type Obstacle,
   type PlayerInteractionState,
   type PlayerInventory,
   type FireState,
@@ -20,9 +23,11 @@ import {
   type RoomMode,
   type RoomPhase,
   type RoundState,
+  type SnowballState,
   type WorldInstance,
   type WorldResource,
 } from '@ft/shared';
+import { toSnowballState, type RoomSnowball } from './rooms/snowball.ts';
 import type { Room } from './rooms/types.ts';
 
 const CAMPFIRE_X = FIRE.x;
@@ -125,6 +130,7 @@ export interface SnapshotRoomContext {
   elapsedSeconds: number;
   players: Map<number, RoomPlayer>;
   resources: WorldResource[];
+  snowballs: RoomSnowball[];
   fire: FireState;
 }
 
@@ -216,10 +222,40 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
     };
     player.input = createEmptyInput();
     player.lastInputSeq = -1;
+    player.lastSnowballAt = 0;
+    player.knockbackVx = 0;
+    player.knockbackVy = 0;
+    player.knockbackRemainingMs = 0;
     player.interactionTarget = null;
     player.activeInteractionKey = null;
     player.strokeAmountMs = 0;
     index = index + 1;
+  }
+}
+
+// applies remaining decaying knockback velocity to a player while keeping them inside map and obstacle bounds
+function applyPlayerKnockback(player: RoomPlayer, deltaSeconds: number, obstacles: readonly Obstacle[]): void {
+  if (player.knockbackRemainingMs <= 0) {
+    return;
+  }
+
+  const activeSeconds = Math.min(deltaSeconds, player.knockbackRemainingMs / 1000);
+  const decayRatio = player.knockbackRemainingMs / SNOWBALL.knockbackDurationMs;
+  const nextPosition = resolvePlayerPosition(
+    {
+      x: player.x + player.knockbackVx * decayRatio * activeSeconds,
+      y: player.y + player.knockbackVy * decayRatio * activeSeconds,
+    },
+    obstacles,
+  );
+  player.x = nextPosition.x;
+  player.y = nextPosition.y;
+
+  player.knockbackRemainingMs = player.knockbackRemainingMs - deltaSeconds * 1000;
+  if (player.knockbackRemainingMs <= 0) {
+    player.knockbackRemainingMs = 0;
+    player.knockbackVx = 0;
+    player.knockbackVy = 0;
   }
 }
 
@@ -242,6 +278,7 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
     const next = movePlayer(player, player.input, deltaSeconds, speedMultiplier, obstacles);
     player.x = next.x;
     player.y = next.y;
+    applyPlayerKnockback(player, deltaSeconds, obstacles);
   }
 }
 
@@ -366,6 +403,13 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     fuel: Math.round(room.fire.fuel * 100) / 100,
   };
 
+  const snowballStates: SnowballState[] = [];
+  let snowballIndex = 0;
+  while (snowballIndex < room.snowballs.length) {
+    snowballStates.push(toSnowballState(room.snowballs[snowballIndex]));
+    snowballIndex++;
+  }
+
   return {
     tick: room.tick,
     serverTime: Date.now(),
@@ -374,7 +418,7 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     hostUserId: room.hostUserId,
     players: playerStates,
     resources: room.resources,
-    snowballs: [],
+    snowballs: snowballStates,
     fire,
     round,
   };
