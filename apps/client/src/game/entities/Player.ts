@@ -4,7 +4,7 @@ import { color } from '../utils/color.ts';
 import type { Perspective } from '../view/Perspective.ts';
 
 export const SELF_COLOR = '#f7684f';
-const OTHER_COLOR = '#81c784';
+export const OTHER_COLOR = '#81c784';
 const FROZEN_COLOR = '#83aeff';
 const DISCONNECTED_ALPHA = 0.4;
 const NAME_FONT_SIZE = '16px';

@@ -131,7 +131,7 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
             </span>
           </span>
         </Card>
-        {hud !== null && <Minimap players={hud.players} userId={hud.userId} />}
+        {hud !== null && <Minimap players={hud.players} userId={hud.userId} showOthers={hud.round !== null} />}
         {nearFire && (
           <Card
             data-testid="fire-panel"
