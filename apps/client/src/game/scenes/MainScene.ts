@@ -1,5 +1,14 @@
 import Phaser from 'phaser';
-import { MAP, FIRE, SCENERY, getSpeedMultiplier, snowRadius, type GameSnapshot, type HeldKeys } from '@ft/shared';
+import {
+  MAP,
+  FIRE,
+  SCENERY,
+  getSpeedMultiplier,
+  snowRadius,
+  type GameSnapshot,
+  type HeldKeys,
+  type Signal,
+} from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { Ground, loadGround } from '../world/Ground.ts';
@@ -13,6 +22,7 @@ import { Players } from '../entities/Players.ts';
 import { loadResources, Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
+import { listenForSignals } from '../input/SignalInput.ts';
 import { DebugOverlay } from '../debug/DebugOverlay.ts';
 import type { DebugWorld } from '../debug/DebugWorld.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
@@ -92,6 +102,7 @@ export class MainScene extends Phaser.Scene {
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
+    listenForSignals(this, (signal) => this.sendSignal(signal));
     this.followCamera = new FollowCamera(this, FIRE_POINT, this.perspective);
 
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
@@ -99,13 +110,17 @@ export class MainScene extends Phaser.Scene {
     this.watchRegistry(DEBUG_WORLD, (value) => this.setDebugWorld((value as DebugWorld | null | undefined) ?? null));
 
     const onState = (snapshot: GameSnapshot) => this.applySnapshot(snapshot);
+    const onSignal = ({ userId, signal }: { userId: number; signal: Signal }) =>
+      this.players.get(userId)?.showSignal(signal);
     const onHidden = () => this.releaseKeys();
     socket.on('state', onState);
+    socket.on('player:signal', onSignal);
     this.game.events.on(Phaser.Core.Events.HIDDEN, onHidden);
 
     // destroying the game (React unmount) doesn't emit SHUTDOWN, only DESTROY
     const cleanUp = () => {
       socket.off('state', onState);
+      socket.off('player:signal', onSignal);
       this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden);
     };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanUp);
@@ -180,6 +195,12 @@ export class MainScene extends Phaser.Scene {
     const stalled = !socket.connected || now - this.lastSnapshotAt > STALLED_MS;
     this.prediction.update(stalled ? NO_KEYS : keys, now);
     this.inputSender.send(keys);
+  }
+
+  // our own bubble also waits for the server, so we see what the others see
+  private sendSignal(signal: Signal) {
+    if (this.debugWorld !== null) this.players.get(this.debugWorld.selfId)?.showSignal(signal);
+    else if (this.selfId !== null && socket.connected) socket.emit('signal', signal);
   }
 
   private placePlayers(selfId: number) {

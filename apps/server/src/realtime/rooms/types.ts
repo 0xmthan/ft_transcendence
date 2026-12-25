@@ -59,6 +59,7 @@ export interface RoomManager {
   endMatch: (roomCode: string) => boolean;
   playAgain: (clientSocket: ClientSocket) => RoomResult;
   handleInput: (clientSocket: ClientSocket, rawInput: unknown) => void;
+  handleSignal: (clientSocket: ClientSocket, rawSignal: unknown) => void;
   handleDisconnect: (clientSocket: ClientSocket) => void;
   dispose: () => void;
 }

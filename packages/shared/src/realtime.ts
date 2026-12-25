@@ -52,6 +52,16 @@ export const inputSchema = zod.object({
 
 export type PlayerInput = zod.infer<typeof inputSchema>;
 
+// quick signals replace chat: a short bubble above the player, seen by the whole room
+export const SIGNAL = {
+  showMs: 3000,
+  // the server drops signals sent sooner than this after the last one
+  cooldownMs: 1000,
+} as const;
+
+export const signalSchema = zod.enum(['come', 'danger', 'help', 'wave']);
+export type Signal = zod.infer<typeof signalSchema>;
+
 export interface WorldResource {
   id: number;
   kind: ResourceKind;
@@ -135,6 +145,7 @@ export interface ClientToServerEvents {
   'room:start': (ack: (result: RoomResult) => void) => void;
   'room:play_again': (ack: (result: RoomResult) => void) => void;
   input: (input: PlayerInput) => void;
+  signal: (signal: Signal) => void;
   // answered right away
   ping: (ack: () => void) => void;
 }
@@ -147,6 +158,7 @@ export interface ServerToClientEvents {
   // reconnectDeadline is a server timestamp (ms); after it passes the player is removed from the room
   'player:left': (payload: { userId: number; reconnectDeadline: number }) => void;
   'player:rejoined': (payload: { userId: number }) => void;
+  'player:signal': (payload: { userId: number; signal: Signal }) => void;
   'room:closed': (payload: { reason: RoomCloseReason }) => void;
   'room:ended': (result: MatchResult) => void;
 }
