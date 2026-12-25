@@ -1,24 +1,8 @@
 #pragma phaserTemplate(shaderName)
-// SIN, COS, DISTANCE, MIN_DEPTH, FIRE, EDGE_FADE and EDGE_PATCHES are defined by SnowEdgeFilter.ts
-precision highp float;
+// EDGE_FADE and EDGE_PATCHES are defined by SnowEdgeFilter.ts, the rest comes from toGround.frag
 uniform sampler2D uMainSampler;
-uniform vec2 uCenter;
-uniform vec2 uFocus;
-uniform float uZoom;
 uniform float uRadius;
 varying vec2 outTexCoord;
-
-// the inverse of Perspective.project()
-vec2 toGround(vec2 screen) {
-  float up = uCenter.y - screen.y;
-  float forward = up * DISTANCE / (uZoom * DISTANCE * SIN - up * COS);
-  float scale = uZoom * DISTANCE / (DISTANCE + forward * COS);
-  if (DISTANCE + forward * COS < MIN_DEPTH) {
-    scale = uZoom * DISTANCE / MIN_DEPTH;
-    forward = up / (SIN * scale);
-  }
-  return vec2(uFocus.x + (screen.x - uCenter.x) / scale, uFocus.y - forward);
-}
 
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);

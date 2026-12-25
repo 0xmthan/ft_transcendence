@@ -26,7 +26,7 @@ export const roomModeSchema = zod.enum(['coop', 'duel']);
 export type RoomMode = zod.infer<typeof roomModeSchema>;
 
 export type RoomPhase = 'waiting' | 'playing' | 'ended';
-export type RoomCloseReason = 'timeout' | 'host_left' | 'empty' | 'won';
+export type RoomCloseReason = 'timeout' | 'host_left' | 'empty';
 
 // player count boundaries per game mode, shared so lobby UI and server check the exact same limits
 export const ROOM_MODE_LIMITS = {
@@ -148,6 +148,5 @@ export interface ServerToClientEvents {
   'player:left': (payload: { userId: number; reconnectDeadline: number }) => void;
   'player:rejoined': (payload: { userId: number }) => void;
   'room:closed': (payload: { reason: RoomCloseReason }) => void;
-  'room:won': (payload: { durationSeconds: number }) => void;
   'room:ended': (result: MatchResult) => void;
 }

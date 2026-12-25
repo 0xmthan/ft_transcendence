@@ -45,7 +45,7 @@ Letter spacing: `tracking-menu` (menu buttons), `tracking-label` (text buttons, 
 
 ## Icons
 
-`<Icon name="copy" />` from [`Icon.tsx`](../apps/client/src/ui/Icon.tsx). Our own set on a 24×24 grid with 2px round strokes, drawn in `currentColor`: `arrowLeft`, `close`, `copy`, `check`, `logOut`, `user`, `users`, `signal`, `alert`, `flame`, `snowflake`. Icons are hidden from screen readers unless you pass `label`, which you need when the icon is the only content of a button.
+`<Icon name="copy" />` from [`Icon.tsx`](../apps/client/src/ui/Icon.tsx). Our own set on a 24×24 grid with 2px round strokes, drawn in `currentColor`: `arrowLeft`, `close`, `copy`, `check`, `logOut`, `user`, `users`, `signal`, `alert`, `flame`, `crown`, `plug`, `sun`, `moon`, `snowflake`. Icons are hidden from screen readers unless you pass `label`, which you need when the icon is the only content of a button.
 
 To add one, draw it on a 24×24 grid and add its path to `PATHS`.
 
@@ -58,11 +58,11 @@ To add one, draw it on a 24×24 grid and add its path to `PATHS`.
 | `Input` | login, sign up, join game | label and error are wired with `aria-describedby`; `error={true}` marks it invalid when the caller shows the message |
 | `Tabs` | log in / sign up | arrow keys, Home and End move between tabs; the caller renders the `role="tabpanel"` with `tabId()` |
 | `Modal` | privacy policy, terms | focus moves in, Esc and clicking outside close it |
-| `Card` | modal, room player list, toasts | the dark panel surface |
+| `Card` | modal, room player list, toasts, HUD | the dark panel surface |
 | `Badge` | ping, "you", "disconnected" | `tone`: neutral, frost, success, warning, danger; the text carries the meaning, the dot only repeats it |
 | `Avatar` | player list, account | first letter; `self` / `other` match the player colors in the game |
 | `Toast` | room notices | put the list in a `role="status"` region |
-| `ProgressBar` | reconnect countdown | `value` from 0 to 1, `role="progressbar"` |
+| `ProgressBar` | reconnect countdown, feeding the fire, fire fuel | `value` from 0 to 1, `role="progressbar"` |
 | `Tooltip` | copy room code | shows on hover and focus, Esc hides it; children get the id for `aria-describedby` |
 | `Icon` | buttons, toasts, title | see above |
 

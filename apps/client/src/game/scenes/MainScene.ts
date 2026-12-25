@@ -7,6 +7,7 @@ import { loadRocks, Rocks } from '../world/Rocks.ts';
 import { loadScenery, Scenery } from '../world/Scenery.ts';
 import { FIRE_LEVELS, FireArt, loadFireArt } from '../world/FireArt.ts';
 import { FireGlow, loadFireGlow } from '../world/FireGlow.ts';
+import { Night } from '../world/Night.ts';
 import { Campfire } from '../entities/Campfire.ts';
 import { Players } from '../entities/Players.ts';
 import { loadResources, Resources } from '../entities/Resources.ts';
@@ -45,6 +46,7 @@ export class MainScene extends Phaser.Scene {
   // the debug world shows the other levels above and below the fire, without light
   private firePreviews: FireArt[] = [];
   private ground!: Ground;
+  private night!: Night;
   private players!: Players;
   private moveInput!: MoveInput;
   private inputSender!: InputSender;
@@ -86,6 +88,7 @@ export class MainScene extends Phaser.Scene {
     this.scenery = new Scenery(this);
     this.scenery.show(SCENERY);
     this.players = new Players(this);
+    this.night = new Night(this, this.perspective);
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
@@ -129,6 +132,7 @@ export class MainScene extends Phaser.Scene {
     this.ground.update(delta);
     this.scenery.update(delta, this.ground.snowRadius);
     this.followCamera.update(delta);
+    this.night.update(delta, this.fireLevel);
     this.placeWorld();
     if (this.debugWorld !== null) this.debugOverlay?.draw(this.debugWorld, this.perspective);
   }
@@ -137,6 +141,7 @@ export class MainScene extends Phaser.Scene {
   private updateDebugWorld(world: DebugWorld, delta: number) {
     if (this.playing) world.step(this.moveInput.held(), delta / 1000);
     this.fireLevel = world.fire.level;
+    this.night.setNight(world.round.phase === 'night');
     this.resources.sync(world.resources);
     this.players.sync(world.players, world.selfId);
     for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
@@ -200,6 +205,8 @@ export class MainScene extends Phaser.Scene {
     }
     this.fireLevel = snapshot.fire.level;
     this.prediction.setFireLevel(this.fireLevel);
+    // duels have no rounds, so no nights
+    this.night.setNight(snapshot.round?.phase === 'night');
     this.interpolation.add(snapshot.players, arrival);
 
     this.resources.sync(snapshot.resources);
@@ -227,6 +234,7 @@ export class MainScene extends Phaser.Scene {
   private clearWorld() {
     this.fireLevel = 1;
     this.ground.resetSnowRadius(snowRadius(1));
+    this.night.reset();
     this.resources.clear();
     this.players.clear();
     this.prediction.reset();

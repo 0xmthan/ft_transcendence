@@ -79,6 +79,13 @@ export default function DebugPanel({ world }: { world: DebugWorld }) {
           <Chip onClick={() => world.dropResource('stone')}>Drop stone</Chip>
           <Chip onClick={() => world.emptyInventory()}>Empty bag</Chip>
         </Row>
+        <Row label="Time">
+          {(['day', 'night'] as const).map((phase) => (
+            <Chip key={phase} pressed={view.round.phase === phase} onClick={() => world.setPhase(phase)}>
+              {phase}
+            </Chip>
+          ))}
+        </Row>
         <Row label="Fire level">
           {Array.from({ length: FIRE_LEVELS }, (_, i) => i + 1).map((level) => (
             <Chip key={level} pressed={view.fire.level === level} onClick={() => world.setFireLevel(level)}>

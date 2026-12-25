@@ -12,13 +12,13 @@ import AuthPanel from './ui/AuthPanel.tsx';
 import Avatar from './ui/Avatar.tsx';
 import Button from './ui/Button.tsx';
 import DebugPanel from './ui/DebugPanel.tsx';
+import EndPanel from './ui/EndPanel.tsx';
 import Icon from './ui/Icon.tsx';
 import { MenuScreen } from './ui/Menu.tsx';
 import PingBadge from './ui/PingBadge.tsx';
 import { PlayerHud } from './ui/PlayerHud.tsx';
 import RoomNotices from './ui/RoomNotices.tsx';
 import { JoinPanel, RoomMessage, RoomPanel } from './ui/RoomPanels.tsx';
-import { socket } from './realtime/socket.ts';
 
 type MenuKind = 'main' | 'auth' | 'create' | 'join' | 'room' | 'pause';
 
@@ -40,13 +40,15 @@ export default function App() {
   const username = me.data?.username ?? null;
   const userId = me.data?.id ?? null;
   const connection = useConnection(userId);
-  const { room, pending, message, clearMessage, notices, dismissNotice, create, join, start, leave } = useRoom(userId);
+  const { room, pending, message, clearMessage, notices, dismissNotice, create, join, start, playAgain, leave } =
+    useRoom(userId);
   const roomDisabled = pending || connection !== 'connected';
   // development only: a local world that needs no login, server or database
   const [debugWorld, setDebugWorld] = useState<DebugWorld | null>(null);
   const debugging = debugWorld !== null;
   const menu = visibleMenu(selectedMenu, username !== null, room, debugging);
   const canStart = room?.phase === 'waiting' && !roomDisabled && startProblem(room, userId) === null;
+  const canPlayAgain = room?.phase === 'ended' && !roomDisabled && room.hostUserId === userId;
   const playable = debugging || room?.phase === 'playing';
   const menuOpen = menuWanted || !playable;
   const [wasPlayable, setWasPlayable] = useState(playable);
@@ -94,6 +96,9 @@ export default function App() {
         } else if (menu === 'room' && canStart) {
           event.preventDefault();
           void start();
+        } else if (menu === 'room' && canPlayAgain) {
+          event.preventDefault();
+          void playAgain();
         }
         return;
       }
@@ -137,23 +142,6 @@ export default function App() {
         </Button>
       </>
     ) : undefined;
-
-  const [winDuration, setWinDuration] = useState<number | null>(null);
-
-  useEffect(() => {
-    const onWon = (payload: { durationSeconds: number }) => {
-      setWinDuration(payload.durationSeconds);
-    };
-    socket.on('room:won', onWon);
-    return () => {
-      socket.off('room:won', onWon);
-    };
-  }, []);
-
-  const handleReturnMenu = () => {
-    setWinDuration(null);
-    leaveRoom();
-  };
 
   return (
     <>
@@ -205,7 +193,17 @@ export default function App() {
               onJoin={(code) => void openRoom(() => join(code))}
             />
           )}
-          {menu === 'room' && room !== null && (
+          {menu === 'room' && room?.phase === 'ended' && (
+            <EndPanel
+              room={room}
+              userId={userId}
+              disabled={roomDisabled}
+              message={message}
+              onPlayAgain={() => void playAgain()}
+              onLeave={leaveRoom}
+            />
+          )}
+          {menu === 'room' && room !== null && room.phase !== 'ended' && (
             <RoomPanel
               room={room}
               userId={userId}
@@ -226,36 +224,13 @@ export default function App() {
           )}
         </MenuScreen>
       </div>
-      <RoomNotices notices={notices} onDone={dismissNotice} />
+      <RoomNotices notices={notices} belowHud={!menuOpen && room?.mode === 'coop'} onDone={dismissNotice} />
       {username !== null && <PingBadge status={connection} />}
       {import.meta.env.DEV && debugWorld !== null && !menuOpen && legal.page === null && (
         <DebugPanel world={debugWorld} />
       )}
       {username !== null && !debugging && !menuOpen && legal.page === null && <PlayerHud userId={userId} />}
       {legal.page !== null && <LegalModal page={legal.page} onClose={legal.close} />}
-      {winDuration !== null && <VictoryOverlay durationSeconds={winDuration} onReturnMenu={handleReturnMenu} />}
     </>
-  );
-}
-
-function formatDuration(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return mins > 0 ? `${mins} dk ${secs} sn` : `${secs} sn`;
-}
-
-function VictoryOverlay({ durationSeconds, onReturnMenu }: { durationSeconds: number; onReturnMenu: () => void }) {
-  return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-night-950/80 px-4">
-      <div className="w-full max-w-sm rounded-xl border border-white/15 bg-night-900 p-6 text-center text-snow">
-        <h2 className="font-display text-2xl font-bold text-amber-300">Tebrikler!</h2>
-        <p className="mt-2 text-sm text-snow/80">
-          Ateşi 4. seviyeye taşıdınız. Süre: {formatDuration(durationSeconds)}
-        </p>
-        <div className="mt-5 flex justify-center">
-          <Button onClick={onReturnMenu}>Ana Menüye Dön</Button>
-        </div>
-      </div>
-    </div>
   );
 }

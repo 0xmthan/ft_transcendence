@@ -53,6 +53,8 @@ const requestCreate = (mode: RoomMode) =>
 const requestJoin = (code: string) => request(() => socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:join', code));
 const requestStart = () => request(() => socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:start'));
 
+const requestPlayAgain = () => request(() => socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:play_again'));
+
 export function useRoom(userId: number | null) {
   // x and y of the players are not kept up to date
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -110,10 +112,6 @@ export function useRoom(userId: number | null) {
     };
 
     const onClosed = ({ reason }: { reason: RoomCloseReason }) => {
-      if (reason === 'won') {
-        exit(null);
-        return;
-      }
       exit(reason === 'host_left' ? 'The host left the game' : 'This game has ended');
     };
 
@@ -178,6 +176,10 @@ export function useRoom(userId: number | null) {
     // the new phase reaches everyone, us too, with room:updated
     start: async () => {
       await ask(requestStart);
+    },
+    // back to the lobby, for everyone
+    playAgain: async () => {
+      await ask(requestPlayAgain);
     },
     leave: () => {
       socket.emit('room:leave');
