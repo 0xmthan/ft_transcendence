@@ -5,6 +5,7 @@
     "moduleResolution": "bundler",
     "lib": ["esnext", "dom", "dom.iterable"],
     "jsx": "react-jsx",
+    "allowJs": true,
     "types": ["vite/client"]
   },
   "include": ["src", "vite.config.ts"]
