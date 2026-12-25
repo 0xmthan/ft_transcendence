@@ -48,6 +48,7 @@ export const PLACES = {
 
 // what the panel and the HUD show
 export interface DebugView {
+  userId: number;
   x: number;
   y: number;
   body_temp: number;
@@ -61,6 +62,7 @@ export interface DebugView {
   interactionTarget: PlayerState['interactionTarget'];
   fire: FireState;
   round: RoundState;
+  players: PlayerState[];
 }
 
 function createPlayer(userId: number, username: string, { x, y }: Position): PlayerState {
@@ -313,6 +315,7 @@ export class DebugWorld {
 
   private createView(): DebugView {
     return {
+      userId: this.selfId,
       x: Math.round(this.self.x),
       y: Math.round(this.self.y),
       body_temp: this.self.body_temp,
@@ -326,6 +329,7 @@ export class DebugWorld {
       interactionTarget: this.self.interactionTarget,
       fire: { ...this.fire },
       round: this.round,
+      players: this.players.map((player) => ({ ...player })),
     };
   }
 }
