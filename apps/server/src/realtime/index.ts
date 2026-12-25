@@ -142,6 +142,14 @@ function registerSocketHandlers(socketServer: GameSocketServer, roomManager: Roo
       }
     });
 
+    clientSocket.on('snowball:throw', (payload) => {
+      try {
+        roomManager.handleSnowballThrow(clientSocket, payload);
+      } catch (err) {
+        console.error('snowball:throw error:', err);
+      }
+    });
+
     // we just answer immediately
     clientSocket.on('ping', (ack) => {
       if (typeof ack === 'function') {

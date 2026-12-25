@@ -10,6 +10,7 @@ import type {
 } from '@ft/shared';
 import type { ClientSocket, GameSocketServer } from '../auth.ts';
 import type { RoomPlayer } from '../simulation.ts';
+import type { RoomSnowball } from './snowball.ts';
 
 export interface PendingRespawn {
   kind: ResourceKind;
@@ -30,6 +31,8 @@ export interface Room {
   resources: WorldResource[];
   nextResourceId: number;
   pendingRespawns: PendingRespawn[];
+  snowballs: RoomSnowball[];
+  nextSnowballId: number;
   tick: number;
   lastTickAt: number;
   tickInterval: ReturnType<typeof setInterval> | null;
@@ -60,6 +63,7 @@ export interface RoomManager {
   playAgain: (clientSocket: ClientSocket) => RoomResult;
   handleInput: (clientSocket: ClientSocket, rawInput: unknown) => void;
   handleSignal: (clientSocket: ClientSocket, rawSignal: unknown) => void;
+  handleSnowballThrow: (clientSocket: ClientSocket, rawPayload: unknown) => void;
   handleDisconnect: (clientSocket: ClientSocket) => void;
   dispose: () => void;
 }

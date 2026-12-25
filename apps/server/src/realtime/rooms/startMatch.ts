@@ -10,6 +10,7 @@ import {
   findActivePlayerRoom,
   startRoomLoop,
 } from './lifecycle.ts';
+import { clearRoomSnowballs } from './snowball.ts';
 import type { Room, RoomStore } from './types.ts';
 
 //counts players in the room with an active socket connection
@@ -54,6 +55,7 @@ export function startMatch(roomList: RoomStore, clientSocket: ClientSocket): Roo
   room.result = null;
   resetCampfire(room.fire);
   resetPlayersForMatch(room.players);
+  clearRoomSnowballs(room);
   clearRoomResources(room);
   initializeRoomResources(room);
   startRoomLoop(roomList, room);

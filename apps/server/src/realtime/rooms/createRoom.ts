@@ -126,6 +126,8 @@ export function createRoom(
     resources: [],
     nextResourceId: 1,
     pendingRespawns: [],
+    snowballs: [],
+    nextSnowballId: 1,
     tick: 0,
     lastTickAt: Date.now(),
     tickInterval: null,
