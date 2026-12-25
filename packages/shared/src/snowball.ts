@@ -8,7 +8,6 @@ export const SNOWBALL = {
   radius: 8, // projectile collision radius (px)
   maxRange: 700, // max travel distance before melting (px)
   cooldownMs: 500, // minimum delay between throws per player (ms)
-  spawnOffset: 18, // spawn slightly ahead of the thrower (px)
   playerHitRadius: 18, // hit radius around target player position (px)
   knockbackDurationMs: 180, // duration of the decaying knockback slide (ms)
 } as const;

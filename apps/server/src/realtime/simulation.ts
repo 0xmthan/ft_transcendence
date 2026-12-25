@@ -74,6 +74,10 @@ export interface RoomPlayer extends Box {
   input: PlayerInputState;
   lastInputSeq: number;
   lastSignalAt: number;
+  lastSnowballAt: number;
+  knockbackVx: number;
+  knockbackVy: number;
+  knockbackRemainingMs: number;
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   body_temp: number;
   health: number;
