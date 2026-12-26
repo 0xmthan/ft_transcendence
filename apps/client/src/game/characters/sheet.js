@@ -11,11 +11,11 @@ const groupOf = (anim, a) => (a.fire ? 'fire' : /^(idle|walk|run)/.test(anim) ? 
 
 const cellOf = (size) => Object.fromEntries(Object.entries(CELL).map(([k, v]) => [k, v * size]));
 
-export function sheetLayout(group = 'actions', view = 'front', size = 1) {
+export function sheetLayout(group = 'actions', view = 'front', size = 1, only = null) {
   const cell = cellOf(size);
   const columns = Math.floor(MAX_SIZE / cell.width);
   let start = 0;
-  const animations = Object.entries(ANIMATIONS).filter(([anim, a]) => groupOf(anim, a) === group && !(view === 'back' && anim.endsWith('Side'))).map(([anim, a]) => {
+  const animations = Object.entries(ANIMATIONS).filter(([anim, a]) => (only ? only.includes(anim) : groupOf(anim, a) === group) && !(view === 'back' && anim.endsWith('Side'))).map(([anim, a]) => {
       const frames = Math.max(8, Math.round(a.seconds * (a.fire ? 5 : (FPS[anim] ?? 12))));
       const row = { anim, start, end: start + frames - 1, frameRate: frames / a.seconds };
       start += frames;
@@ -32,8 +32,8 @@ function makeCanvas(width, height) {
   return Object.assign(document.createElement('canvas'), { width, height });
 }
 
-export async function bakeSheet(config, { view = 'front', group = 'actions', size = 1, load = 0, items = {}, flip = false, progress = () => {} } = {}) {
-  const layout = sheetLayout(group, view, size);
+export async function bakeSheet(config, { view = 'front', group = 'actions', only = null, size = 1, load = 0, items = {}, flip = false, progress = () => {} } = {}) {
+  const layout = sheetLayout(group, view, size, only);
   const { cell, columns } = layout;
   const canvas = makeCanvas(layout.width, layout.height);
   const ctx = canvas.getContext('2d');
