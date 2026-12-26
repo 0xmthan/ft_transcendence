@@ -4,6 +4,7 @@ import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { loadCharacter, type CharacterConfig } from '../../character/config.ts';
 import { CharacterSkins } from '../entities/CharacterSkins.ts';
+import { MenuCharacter } from '../entities/MenuCharacter.ts';
 import { Ground, loadGround } from '../world/Ground.ts';
 import { loadRocks, Rocks } from '../world/Rocks.ts';
 import { loadScenery, Scenery } from '../world/Scenery.ts';
@@ -48,6 +49,7 @@ export class MainScene extends Phaser.Scene {
   private firePreviews: FireArt[] = [];
   private ground!: Ground;
   private skins!: CharacterSkins;
+  private menuCharacter!: MenuCharacter;
   private character: CharacterConfig = loadCharacter();
   private players!: Players;
   private moveInput!: MoveInput;
@@ -91,6 +93,7 @@ export class MainScene extends Phaser.Scene {
     this.scenery.show(SCENERY);
     this.skins = new CharacterSkins(this);
     this.players = new Players(this, this.skins);
+    this.menuCharacter = new MenuCharacter(this, this.skins);
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
@@ -157,6 +160,13 @@ export class MainScene extends Phaser.Scene {
     this.scenery.place(view);
     this.resources.place(view);
     this.players.place(view, delta);
+    this.placeMenuCharacter(view, delta);
+  }
+
+  // only behind the menus.. in a match or the debug world our character is one of the players
+  private placeMenuCharacter(view: Perspective, delta: number) {
+    if (this.selfId !== null || this.debugWorld !== null) this.menuCharacter.hide();
+    else this.menuCharacter.update(this.character, null, view, this.time.now, delta, this.scale);
   }
 
   private placeFireArt(view: Perspective) {
