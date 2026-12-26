@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { MAP, FIRE, SCENERY, getSpeedMultiplier, snowRadius, type GameSnapshot, type HeldKeys } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
+import { loadCharacter, type CharacterConfig } from '../../character/config.ts';
+import { CharacterSkins } from '../entities/CharacterSkins.ts';
 import { Ground, loadGround } from '../world/Ground.ts';
 import { loadRocks, Rocks } from '../world/Rocks.ts';
 import { loadScenery, Scenery } from '../world/Scenery.ts';
@@ -45,6 +47,8 @@ export class MainScene extends Phaser.Scene {
   // the debug world shows the other levels above and below the fire, without light
   private firePreviews: FireArt[] = [];
   private ground!: Ground;
+  private skins!: CharacterSkins;
+  private character: CharacterConfig = loadCharacter();
   private players!: Players;
   private moveInput!: MoveInput;
   private inputSender!: InputSender;
@@ -85,7 +89,8 @@ export class MainScene extends Phaser.Scene {
     this.rocks = new Rocks(this);
     this.scenery = new Scenery(this);
     this.scenery.show(SCENERY);
-    this.players = new Players(this);
+    this.skins = new CharacterSkins(this);
+    this.players = new Players(this, this.skins);
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
@@ -104,6 +109,7 @@ export class MainScene extends Phaser.Scene {
     const cleanUp = () => {
       socket.off('state', onState);
       this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden);
+      this.skins.close();
     };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanUp);
     this.events.once(Phaser.Scenes.Events.DESTROY, cleanUp);
@@ -129,7 +135,7 @@ export class MainScene extends Phaser.Scene {
     this.ground.update(delta);
     this.scenery.update(delta, this.ground.snowRadius);
     this.followCamera.update(delta);
-    this.placeWorld();
+    this.placeWorld(delta);
     if (this.debugWorld !== null) this.debugOverlay?.draw(this.debugWorld, this.perspective);
   }
 
@@ -138,19 +144,19 @@ export class MainScene extends Phaser.Scene {
     if (this.playing) world.step(this.moveInput.held(), delta / 1000);
     this.fireLevel = world.fire.level;
     this.resources.sync(world.resources);
-    this.players.sync(world.players, world.selfId);
+    this.players.sync(world.players, world.selfId, this.character);
     for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
     this.followCamera.follow(this.players.get(world.selfId) ?? FIRE_POINT);
   }
 
-  private placeWorld() {
+  private placeWorld(delta: number) {
     const view = this.perspective;
     this.ground.place(view);
     this.placeFireArt(view);
     this.rocks.place(view);
     this.scenery.place(view);
     this.resources.place(view);
-    this.players.place(view);
+    this.players.place(view, delta);
   }
 
   private placeFireArt(view: Perspective) {
@@ -203,7 +209,7 @@ export class MainScene extends Phaser.Scene {
     this.interpolation.add(snapshot.players, arrival);
 
     this.resources.sync(snapshot.resources);
-    this.players.sync(snapshot.players, this.selfId);
+    this.players.sync(snapshot.players, this.selfId, this.character);
     this.followCamera.follow(this.players.get(this.selfId) ?? FIRE_POINT);
   }
 
@@ -229,6 +235,7 @@ export class MainScene extends Phaser.Scene {
     this.ground.resetSnowRadius(snowRadius(1));
     this.resources.clear();
     this.players.clear();
+    this.skins.keepOnly(this.character, 0.75);
     this.prediction.reset();
     this.interpolation.clear();
     this.clock.reset();
