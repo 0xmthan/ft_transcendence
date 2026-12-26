@@ -11,7 +11,7 @@ export const MAP = {
 export const PLAYER = {
   width: 24,
   height: 44,
-  speed: 200, // px per second
+  speed: 100, // px per second
 } as const;
 
 export type HeldKeys = Omit<PlayerInput, 'seq'>;
