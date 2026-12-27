@@ -3,8 +3,8 @@ import { PLAYER, SIGNAL, type Signal } from '@ft/shared';
 import { color } from '../utils/color.ts';
 import type { Perspective } from '../view/Perspective.ts';
 
-const SELF_COLOR = '#f7684f';
-const OTHER_COLOR = '#81c784';
+export const SELF_COLOR = '#f7684f';
+export const OTHER_COLOR = '#81c784';
 const FROZEN_COLOR = '#83aeff';
 const DISCONNECTED_ALPHA = 0.4;
 const NAME_FONT_SIZE = '16px';

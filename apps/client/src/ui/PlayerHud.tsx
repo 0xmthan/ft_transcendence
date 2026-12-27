@@ -2,6 +2,7 @@ import { FIRE, HEALTH, RESOURCES, getFireProgress } from '@ft/shared';
 import { usePlayerHud, type PlayerHudState } from '../realtime/usePlayerHud.ts';
 import Card from './Card.tsx';
 import Icon, { type IconName } from './Icon.tsx';
+import Minimap from './Minimap.tsx';
 import ProgressBar from './ProgressBar.tsx';
 import RoundHud from './RoundHud.tsx';
 
@@ -130,6 +131,7 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
             </span>
           </span>
         </Card>
+        {hud !== null && <Minimap players={hud.players} userId={hud.userId} showOthers={hud.round !== null} />}
         {nearFire && (
           <Card
             data-testid="fire-panel"
