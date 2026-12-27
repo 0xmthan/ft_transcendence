@@ -3,8 +3,8 @@ import { MAP, FIRE, SCENERY, getSpeedMultiplier, snowRadius, type GameSnapshot, 
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { loadCharacter, type CharacterConfig } from '../../character/config.ts';
-import { CharacterSkins } from '../entities/CharacterSkins.ts';
-import { MenuCharacter } from '../entities/MenuCharacter.ts';
+import { CHARACTER_HEIGHT, CharacterSkins } from '../entities/CharacterSkins.ts';
+import { MenuCharacter, SEAT } from '../entities/MenuCharacter.ts';
 import { Ground, loadGround } from '../world/Ground.ts';
 import { loadRocks, Rocks } from '../world/Rocks.ts';
 import { loadScenery, Scenery } from '../world/Scenery.ts';
@@ -28,6 +28,15 @@ export const PLAYING = 'playing';
 export const SELF_ID = 'selfId';
 // a DebugWorld while it replaces the server, null otherwise
 export const DEBUG_WORLD = 'debugWorld';
+export const CHARACTER = 'character';
+export const CUSTOMISING = 'customising';
+
+export interface Customising {
+  config: CharacterConfig;
+  facing: number;
+  size: number;
+  look: number;
+}
 
 // no update for this long means the connection is stuck..
 // stop predicting instead of running ahead alone
@@ -51,6 +60,7 @@ export class MainScene extends Phaser.Scene {
   private skins!: CharacterSkins;
   private menuCharacter!: MenuCharacter;
   private character: CharacterConfig = loadCharacter();
+  private customising: Customising | null = null;
   private players!: Players;
   private moveInput!: MoveInput;
   private inputSender!: InputSender;
@@ -99,6 +109,8 @@ export class MainScene extends Phaser.Scene {
     this.inputSender = new InputSender();
     this.followCamera = new FollowCamera(this, FIRE_POINT, this.perspective);
 
+    this.watchRegistry(CHARACTER, (value) => this.setCharacter(value as CharacterConfig | undefined));
+    this.watchRegistry(CUSTOMISING, (value) => this.setCustomising((value as Customising | null | undefined) ?? null));
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
     this.watchRegistry(SELF_ID, (value) => this.setSelfId(typeof value === 'number' ? value : null));
     this.watchRegistry(DEBUG_WORLD, (value) => this.setDebugWorld((value as DebugWorld | null | undefined) ?? null));
@@ -166,7 +178,7 @@ export class MainScene extends Phaser.Scene {
   // only behind the menus.. in a match or the debug world our character is one of the players
   private placeMenuCharacter(view: Perspective, delta: number) {
     if (this.selfId !== null || this.debugWorld !== null) this.menuCharacter.hide();
-    else this.menuCharacter.update(this.character, null, view, this.time.now, delta, this.scale);
+    else this.menuCharacter.update(this.character, this.customising, view, this.time.now, delta, this.scale);
   }
 
   private placeFireArt(view: Perspective) {
@@ -221,6 +233,21 @@ export class MainScene extends Phaser.Scene {
     this.resources.sync(snapshot.resources);
     this.players.sync(snapshot.players, this.selfId, this.character);
     this.followCamera.follow(this.players.get(this.selfId) ?? FIRE_POINT);
+  }
+
+  private setCharacter(character: CharacterConfig | undefined) {
+    if (character === undefined || character === this.character) return;
+    this.character = character;
+    this.skins.keepOnly(character, 0.75);
+  }
+
+  private setCustomising(customising: Customising | null) {
+    this.customising = customising;
+    this.followCamera.showCloseUp(
+      customising === null
+        ? null
+        : { ...SEAT, height: CHARACTER_HEIGHT, size: customising.size, look: customising.look },
+    );
   }
 
   private setSelfId(selfId: number | null) {
