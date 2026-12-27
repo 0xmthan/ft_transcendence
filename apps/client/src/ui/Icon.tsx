@@ -1,6 +1,10 @@
 // our own icon set: 24x24 grid, 2px round strokes, drawn in currentColor
 const PATHS = {
   arrowLeft: 'M19 12H5m6-6-6 6 6 6',
+  chevronLeft: 'm15 5-7 7 7 7',
+  chevronRight: 'm9 5 7 7-7 7',
+  turnLeft: 'M4 9h11a5 5 0 0 1 0 10h-3M8 5 4 9l4 4',
+  turnRight: 'M20 9H9a5 5 0 0 0 0 10h3M16 5l4 4-4 4',
   close: 'M6 6l12 12M18 6 6 18',
   copy: 'M9 9h10v10H9zM5 15V5h10',
   check: 'm5 12 5 5 9-10',

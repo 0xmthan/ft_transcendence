@@ -1,12 +1,23 @@
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
 import type { DebugWorld } from './debug/DebugWorld.ts';
-import { DEBUG_WORLD, MainScene, PLAYING, SELF_ID } from './scenes/MainScene.ts';
+import type { CharacterConfig } from '../character/config.ts';
+import {
+  CHARACTER,
+  CUSTOMISING,
+  DEBUG_WORLD,
+  MainScene,
+  PLAYING,
+  SELF_ID,
+  type Customising,
+} from './scenes/MainScene.ts';
 
 interface GameProps {
   playing: boolean;
   selfId: number | null;
   debugWorld: DebugWorld | null;
+  character: CharacterConfig;
+  customising: Customising | null;
 }
 
 const LOADED_AT = Date.now();
@@ -15,7 +26,7 @@ export default function Game(props: GameProps) {
   return <GameCanvas key={LOADED_AT} {...props} />;
 }
 
-function GameCanvas({ playing, selfId, debugWorld }: GameProps) {
+function GameCanvas({ playing, selfId, debugWorld, character, customising }: GameProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
 
@@ -34,6 +45,14 @@ function GameCanvas({ playing, selfId, debugWorld }: GameProps) {
       gameRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    gameRef.current?.registry.set(CHARACTER, character);
+  }, [character]);
+
+  useEffect(() => {
+    gameRef.current?.registry.set(CUSTOMISING, customising);
+  }, [customising]);
 
   useEffect(() => {
     gameRef.current?.registry.set(PLAYING, playing);

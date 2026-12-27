@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { RoomState } from '@ft/shared';
 import { useLogout, useMe } from './auth/useAuth.ts';
+import { useCharacter } from './character/useCharacter.ts';
 import { DebugWorld } from './game/debug/DebugWorld.ts';
 import Game from './game/Game.tsx';
 import LegalModal, { LegalFooter } from './legal/LegalModal.tsx';
@@ -11,6 +12,7 @@ import { forgetRoom, useRoom } from './realtime/useRoom.ts';
 import AuthPanel from './ui/AuthPanel.tsx';
 import Avatar from './ui/Avatar.tsx';
 import Button from './ui/Button.tsx';
+import CustomisePanel from './ui/CustomisePanel.tsx';
 import DebugPanel from './ui/DebugPanel.tsx';
 import Icon from './ui/Icon.tsx';
 import { MenuScreen } from './ui/Menu.tsx';
@@ -20,14 +22,15 @@ import RoomNotices from './ui/RoomNotices.tsx';
 import { JoinPanel, RoomMessage, RoomPanel } from './ui/RoomPanels.tsx';
 import { socket } from './realtime/socket.ts';
 
-type MenuKind = 'main' | 'auth' | 'create' | 'join' | 'room' | 'pause';
+type MenuKind = 'main' | 'auth' | 'create' | 'join' | 'room' | 'pause' | 'customise';
 
-const BACK: Partial<Record<MenuKind, MenuKind>> = { auth: 'main', create: 'main', join: 'main' };
+const BACK: Partial<Record<MenuKind, MenuKind>> = { auth: 'main', create: 'main', join: 'main', customise: 'main' };
 
 function visibleMenu(menu: MenuKind, loggedIn: boolean, room: RoomState | null, debugging: boolean): MenuKind {
   if (debugging) return menu === 'pause' ? 'pause' : 'main';
+  if (room !== null && loggedIn) return 'room'; // the lobby, and the pause menu during a match
+  if (menu === 'customise') return 'customise';
   if (!loggedIn) return menu === 'auth' ? 'auth' : 'main';
-  if (room !== null) return 'room'; // the lobby, and the pause menu during a match
   return menu === 'create' || menu === 'join' ? menu : 'main';
 }
 
@@ -55,10 +58,20 @@ export default function App() {
     setMenuOpen(false);
   }
   const legal = useLegalPage();
+  const character = useCharacter();
 
   const openMenu = (next: MenuKind) => {
     clearMessage();
     setMenu(next);
+  };
+
+  const openCustomise = () => {
+    character.open();
+    openMenu('customise');
+  };
+
+  const saveCharacter = async () => {
+    if (await character.save()) setMenu('main');
   };
 
   const openRoom = async (enter: () => Promise<boolean>) => {
@@ -84,7 +97,7 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
-      if (legal.page !== null) return;
+      if (legal.page !== null || character.saving) return;
       if (event.key === 'Enter') {
         const target = event.target as HTMLElement;
         if (!menuOpen || target.closest('button, input')) return;
@@ -115,7 +128,14 @@ export default function App() {
   const back = BACK[menu];
   const topLeft =
     back !== undefined ? (
-      <Button variant="text" active={false} icon="arrowLeft" hint="Esc" onClick={() => openMenu(back)}>
+      <Button
+        variant="text"
+        active={false}
+        disabled={character.saving}
+        icon="arrowLeft"
+        hint="Esc"
+        onClick={() => openMenu(back)}
+      >
         Back
       </Button>
     ) : undefined;
@@ -161,9 +181,17 @@ export default function App() {
         playing={!menuOpen && legal.page === null}
         selfId={playable && !debugging ? userId : null}
         debugWorld={debugWorld}
+        character={character.saved}
+        customising={menu === 'customise' ? character.customising : null}
       />
       <div className="pointer-events-none fixed inset-0" inert={legal.page !== null}>
-        <MenuScreen open={menuOpen} topLeft={topLeft} topRight={topRight} footer={<LegalFooter onOpen={legal.open} />}>
+        <MenuScreen
+          open={menuOpen}
+          showWorld={menu === 'customise'}
+          topLeft={topLeft}
+          topRight={topRight}
+          footer={<LegalFooter onOpen={legal.open} />}
+        >
           {menu === 'main' && (
             <>
               <h1 className="mb-8 flex items-center gap-4 font-display text-display font-semibold tracking-wide">
@@ -181,10 +209,12 @@ export default function App() {
                   <Button onClick={() => openMenu('join')}>Join game</Button>
                 </>
               )}
+              <Button onClick={openCustomise}>Customise</Button>
               {import.meta.env.DEV && <Button onClick={enterDebugWorld}>Debug world</Button>}
               <RoomMessage>{message}</RoomMessage>
             </>
           )}
+          {menu === 'customise' && <CustomisePanel character={character} onSave={() => void saveCharacter()} />}
           {menu === 'auth' && <AuthPanel onLoggedIn={() => setMenu('main')} onOpenLegal={legal.open} />}
           {menu === 'create' && (
             <>
