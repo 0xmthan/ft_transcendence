@@ -95,6 +95,7 @@ export const close = (q) => q.map(([x, y, k]) => {
   const pull = lerp(1, (0.84 + (far - 0.84) * 0.42) / far, clamp((46 - y) / 44, 0, 1));
   return [-2 + dx * pull, -8 + dy * pull, k];
 });
+export const bare = (S) => Object.assign((list) => S.free(close(list)), { free: S.free });
 export const shaved = (c) => mix(c, '#7a6262', 0.16);
 export function stubbleCap(g, c, path, n, seed = 0, open = 0) {
   g.paint(curve(path), shaved(c), {
@@ -111,11 +112,11 @@ export function stubbleCap(g, c, path, n, seed = 0, open = 0) {
   if (open) g.line(curve(path.slice(0, path.length - open + 1), false), hairLine(c), g.ink * 0.6);
 }
 export const shortBack = (g, c) => stubbleCap(g, c, p('-6,-50 -28,-47 -39,-28 -41,-8 -37,10 -29,24 -17,32 -4,30 0,0'), 150, 60);
-export const shortSide = (g, c, S) => {
+export const shortSide = (g, c) => {
   stubbleCap(g, c, p('-12,-40 -28,-46 -39,-28 -41,-8! -33,-3 -30,-8.6 -24,-9 -19.6,-18'), 110, 0, 5);
-  hairline(g, shaved(c), S, '-19,-18 -23,-10 -29,-8.4 -32,-2', [-40, -28], { n: 24, long: 5, a: 0.75 });
+  hairline(g, shaved(c), (q) => q, '-19,-18 -23,-10 -29,-8.4 -32,-2', [-40, -28], { n: 24, long: 5, a: 0.75 });
 };
-export const underHat = (hat, [x, y, r]) => (!hat || y >= 0 ? [x, y, r] : x < -40 ? [x * 0.82, Math.max(y, -14 + (Math.abs(x) % 9)), r * 0.86] : [x, Math.max(y, -30), Math.min(r, 9)]);
+export const underHat = (hat, [x, y, r], right = Infinity) => (!hat || y >= 0 ? [x, y, r] : x < -40 || x > right ? [x * 0.82, Math.max(y, -14 + (Math.abs(x) % 9)), r * 0.86] : [x, Math.max(y, -30), Math.min(r, 9)]);
 const flat = ([x, y, k]) => [x > 24 ? x * lerp(0.84, 1.03, clamp((y + 44) / 34, 0, 1)) : x * (y < 12 ? 0.88 : 0.94), y < 12 ? 12 + (y - 12) * 0.82 : y, k];
 export const lay = (S, q) => S(S.hat ? q.map(flat) : q);
 export const between = (a, b, t) => a.map((q, i) => [lerp(q[0], b[i][0], t), lerp(q[1], b[i][1], t)]);

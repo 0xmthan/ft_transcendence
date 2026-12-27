@@ -112,12 +112,20 @@ export function drawCharacter(ctx, config, opts = {}) {
     });
   };
   const hat = HATS[cfg.hat];
-  const S = hairSway(wind + (pose.bounce ?? 0) * 0.04, !!hat.cut);
   const hair = straight && front ? HAIR[cfg.hair].straight : HAIR[cfg.hair];
   const hairC = cfg.colors.hair;
+  const { close } = HAIR[cfg.hair];
+  const S = Object.assign(hairSway(wind + (pose.bounce ?? 0) * 0.04, !!hat.cut), { snug: !!hat.hem && close });
   const underHat = (fn) => {
     if (!hat.cut) return fn();
     ctx.save();
+    if (hat.hem && close) {
+      const hem = hat.hem(front, straight).map(([x, y], i, all) => [x + (i === 0 ? -3 : i === all.length - 1 ? 1 : 0), y - 4]);
+      ctx.clip(svg(`M-300 ${hem[0][1] + 30} H${hem[0][0]} ${hem.map(([x, y]) => `L${x} ${y}`).join(' ')} V${hem.at(-1)[1] + 30} H300 V400 H-300 Z`));
+      fn();
+      ctx.restore();
+      return;
+    }
     const [left, right] = straight ? [Math.max(...hat.cut), Math.max(...hat.cut)] : hat.cut;
     ctx.clip(svg(`M-300 ${straight ? left : left - 8} L-50 ${left} L50 ${right} L300 ${right} V400 H-300 Z`));
     fn();
@@ -423,7 +431,7 @@ export function drawCharacter(ctx, config, opts = {}) {
       if (hat.full) ctx.clip(svg(straight ? 'M-37 -80 H37 V300 H-37 Z' : 'M-34 -80 H60 V300 H-34 Z'));
       underHat(() => hair.front(g, hairC, S));
       ctx.restore();
-      hat.draw?.(g, cfg.c.hat, true, wind, straight);
+      hat.draw?.(g, cfg.c.hat, true, wind, straight, close);
       if (!hat.full) hair.over?.(g, hairC, S);
     });
     if (over || chopping) {
@@ -478,7 +486,7 @@ export function drawCharacter(ctx, config, opts = {}) {
       if (hat.full) ctx.clip(ellipse(0, 0, 1));
       underHat(() => hair.back(g, hairC, S, straight));
       ctx.restore();
-      hat.draw?.(g, cfg.c.hat, false, wind, straight);
+      hat.draw?.(g, cfg.c.hat, false, wind, straight, close);
     });
     if (chopping && raised('R')) {
       drawAxe();

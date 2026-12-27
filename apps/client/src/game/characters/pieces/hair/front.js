@@ -18,7 +18,5 @@ export const framingFront = (g, c, M, seed) => {
   lock(g, c, lay(M, p('-4,-58 -16,-44 -27,-22 -31,4 -28,24 -32,46')), 8, { seed: seed + 5, root: 0.4, line: 0.28, shine: [0.25, 0.66] });
   lock(g, sheen(c, 0.08), lay(M, p('-4,-56 -13,-41 -22,-24 -27,-4 -25,14')), 4.4, { seed: seed + 6, root: 0.4, line: 0.24 });
 };
-export function mirrorLike(M, q) {
-  const pts = p(q);
-  return M([[-20, 0]])[0][0] > 0 ? mirror(pts) : pts;
-}
+export const still = (M) => (q) => (M([[-20, 0]])[0][0] > 0 ? mirror(q) : q);
+export const mirrorLike = (M, q) => still(M)(p(q));

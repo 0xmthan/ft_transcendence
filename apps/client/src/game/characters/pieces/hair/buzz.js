@@ -2,6 +2,7 @@ import { p } from '../../draw.js';
 import { centred, hairline, shaved, shortBack, stubbleCap } from './shared.js';
 export default {
   label: 'Buzz cut',
+  close: true,
   behind: shortBack,
   front(g, c) {
     stubbleCap(g, c, p('38,-12 41,-34 27,-55 3,-59.6 -25,-53.6 -39,-34 -41,-8! -33,-3 -30,-8.6 -24,-9 -21,-19 -9,-29 12,-32 30,-27'), 300, 0, 8);

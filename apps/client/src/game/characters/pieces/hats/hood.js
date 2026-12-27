@@ -4,7 +4,7 @@ import { across, mirror, whole } from '../../sides.js';
 import { C } from './shared.js';
 export default {
   label: 'Fur-lined hood',
-  cut: [-30, -30],
+  cut: [-50, -50],
   full: true,
   colors: [['#4f7389', '#efe8da'], ['#3d4660', '#b8a890'], ['#7a3436', '#efe3d0'], ['#4c5a3e', '#d8caa4'], ['#6a4a30', '#e0c89c'], ['#403a52', '#c9c4d2'], ['#22242b', '#5c5864'], ['#2f1c22', '#7a5a52']],
   behind(g, c) {
