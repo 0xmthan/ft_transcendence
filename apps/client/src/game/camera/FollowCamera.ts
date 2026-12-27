@@ -8,7 +8,7 @@ const CATCH_UP = 4;
 const LOOK_AHEAD = 140;
 
 const MIN_ZOOM = 1;
-const MAX_ZOOM = 1.5;
+const MAX_ZOOM = 2.5;
 const ZOOM_PER_WHEEL_PX = 0.0015; // a typical notch is ~100px -> ~15% zoom
 const ZOOM_CATCH_UP = 10;
 
@@ -71,6 +71,11 @@ export class FollowCamera {
 
   follow(target: Target) {
     this.target = target;
+  }
+
+  // eases there, and the wheel goes on from it
+  zoomTo(zoom: number) {
+    this.targetZoom = zoom;
   }
 
   // moves in on something that stands on the ground, or back out with null

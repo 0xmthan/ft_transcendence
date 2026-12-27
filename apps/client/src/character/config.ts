@@ -11,10 +11,33 @@ const STORAGE_KEY = 'character';
 export const clean = (config: object) => cleanConfig(config) as object as CharacterConfig;
 export const codeOf = (config: CharacterConfig) => toCode(config) as string | null;
 
-const LOOKS = PRESETS.filter((preset) => !preset.id.startsWith('base')).map(clean);
-export const lookFor = (userId: number) => LOOKS[userId % LOOKS.length];
+// everyone looks like this until they customise
+// and when their character can't be shown
+export const DEFAULT_CHARACTER = clean(PRESETS.find(({ id }) => id === 'base-m')!);
 
-export function loadCharacter(): CharacterConfig {
+function decode(code: string | null): CharacterConfig | null {
+  try {
+    return code === null ? null : (fromCode(code) as CharacterConfig | null);
+  } catch {
+    return null;
+  }
+}
+
+const decoded = new Map<string, CharacterConfig>();
+
+// no hash or a broken one gives the default
+export function fromCharacterHash(hash: string | null): CharacterConfig {
+  if (hash === null) return DEFAULT_CHARACTER;
+  let config = decoded.get(hash);
+  if (config === undefined) {
+    config = decode(hash) ?? DEFAULT_CHARACTER;
+    decoded.set(hash, config);
+  }
+  return config;
+}
+
+// the character of someone who isn't logged in.. accounts keep theirs on the server
+export function loadCharacter(): CharacterConfig | null {
   let code: string | null = null;
   try {
     code = localStorage.getItem(STORAGE_KEY);
@@ -22,7 +45,7 @@ export function loadCharacter(): CharacterConfig {
     // storage can be blocked..
     // then the character lasts until the page is closed
   }
-  return (code === null ? null : (fromCode(code) as CharacterConfig | null)) ?? LOOKS[0];
+  return decode(code);
 }
 
 export function storeCharacter(config: CharacterConfig) {

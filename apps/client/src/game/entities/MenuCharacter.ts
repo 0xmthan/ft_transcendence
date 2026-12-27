@@ -67,7 +67,7 @@ export class MenuCharacter {
       .setScale(at.scale, at.groundScaleY * 0.7);
 
     const time = (anim: string) => (now / 1000 / secondsOf(anim)) % 1;
-    const skin = this.standing === 0 ? this.skins.get(saved, 0.75) : null;
+    const skin = this.standing === 0 ? this.skins.get(saved) : null;
     this.baked.setVisible(skin !== null);
     if (skin !== null) {
       this.live.hide();

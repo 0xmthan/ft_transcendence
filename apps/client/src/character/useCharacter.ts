@@ -1,26 +1,49 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { AuthUser } from '@ft/shared';
+import { toFormErrors } from '../auth/apiErrors.ts';
+import { useUpdateCharacter } from '../auth/useAuth.ts';
 import { FACINGS } from '../game/entities/MenuCharacter.ts';
 import type { Customising } from '../game/scenes/MainScene.ts';
 import { bakeCharacter } from './bakery.ts';
 import { SHOTS, surprise, type Choice } from './choices.ts';
-import { loadCharacter, storeCharacter, type CharacterConfig } from './config.ts';
+import {
+  codeOf,
+  DEFAULT_CHARACTER,
+  fromCharacterHash,
+  loadCharacter,
+  storeCharacter,
+  type CharacterConfig,
+} from './config.ts';
 
 const BACK_FACING = 5;
 
 // character.. and the changes to it while the character screen is open
-export function useCharacter() {
-  const [saved, setSaved] = useState(loadCharacter);
+export function useCharacter(user: AuthUser | null) {
+  const userId = user?.id ?? null;
+  const hash = user?.characterHash ?? null;
+  const [guest, setGuest] = useState(loadCharacter);
+  const { mutate: upload, mutateAsync: uploadNow } = useUpdateCharacter();
+  const saved = useMemo(() => (hash === null ? (guest ?? DEFAULT_CHARACTER) : fromCharacterHash(hash)), [hash, guest]);
   const [draft, setDraft] = useState(saved);
-  const [facing, setFacing] = useState(0);
+  const [side, setSide] = useState(0);
+  // the side picked with the turn buttons..
+  // it stays until the screen is opened again
+  const [turned, setTurned] = useState<number | null>(null);
+  const facing = turned ?? side;
   const [shot, setShot] = useState(SHOTS.full);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const customising = useMemo<Customising>(() => ({ config: draft, facing, ...shot }), [draft, facing, shot]);
 
+  useEffect(() => {
+    if (userId !== null && hash === null && guest !== null) upload({ characterHash: codeOf(guest) });
+  }, [userId, hash, guest, upload]);
+
   const open = () => {
     setDraft(saved);
-    setFacing(0);
+    setSide(0);
+    setTurned(null);
     setShot(SHOTS.full);
     setError(null);
   };
@@ -28,29 +51,33 @@ export function useCharacter() {
   // brings the part of the character into view that this choice changes
   const lookAt = (choice: Choice) => {
     setShot(SHOTS[choice.shot]);
-    setFacing(choice.back ? BACK_FACING : 0);
+    setSide(choice.back ? BACK_FACING : 0);
   };
 
   const surpriseMe = () => {
     change(surprise(draft));
     setShot(SHOTS.full);
-    setFacing(0);
+    setSide(0);
   };
 
-  const turn = (by: number) => setFacing((facing + by + FACINGS.length) % FACINGS.length);
+  const turn = (by: number) => setTurned((facing + by + FACINGS.length) % FACINGS.length);
 
-  // true when it is baked and stored, so the game can show it right away
+  // true when it is baked and saved, so the game can show it right away
   const save = async (): Promise<boolean> => {
     setSaving(true);
     setError(null);
     try {
-      await bakeCharacter(draft, 0.75);
-      storeCharacter(draft);
-      setSaved(draft);
+      await bakeCharacter(draft);
+      if (userId === null) {
+        storeCharacter(draft);
+        setGuest(draft);
+      } else {
+        await uploadNow({ characterHash: codeOf(draft) });
+      }
       return true;
     } catch (cause) {
-      console.error('could not bake the character', cause);
-      setError('Could not save your character. Please try again.');
+      console.error('could not save the character', cause);
+      setError(toFormErrors(cause).form ?? 'Could not save your character. Try again.');
       return false;
     } finally {
       setSaving(false);

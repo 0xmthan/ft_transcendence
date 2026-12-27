@@ -5,10 +5,9 @@ import {
   forgetBaked,
   type BakedAnimation,
   type BakedSheet,
-  type BakeSize,
   type View,
 } from '../../character/bakery.ts';
-import type { CharacterConfig } from '../../character/config.ts';
+import { DEFAULT_CHARACTER, type CharacterConfig } from '../../character/config.ts';
 
 // px at zoom 1, and the same height in the units of the drawings
 export const CHARACTER_HEIGHT = 120;
@@ -84,19 +83,19 @@ export class CharacterSkins {
     this.textures = scene.textures;
   }
 
-  get(config: CharacterConfig, size: BakeSize): CharacterSkin | null {
-    const key = bakeKey(config, size);
+  get(config: CharacterConfig): CharacterSkin | null {
+    const key = bakeKey(config);
     const skin = this.skins.get(key);
     if (skin === undefined) {
       this.skins.set(key, null);
-      void this.load(key, config, size);
+      void this.load(key, config);
     }
     return skin ?? null;
   }
 
   // frees the memory of every other character
-  keepOnly(config: CharacterConfig, size: BakeSize) {
-    const kept = bakeKey(config, size);
+  keepOnly(config: CharacterConfig) {
+    const kept = bakeKey(config);
     for (const [key, skin] of this.skins) {
       if (key === kept) continue;
       skin?.removeFrom(this.textures);
@@ -110,14 +109,18 @@ export class CharacterSkins {
     this.skins.clear();
   }
 
-  private async load(key: string, config: CharacterConfig, size: BakeSize) {
+  private async load(key: string, config: CharacterConfig) {
     try {
-      const skin = new CharacterSkin(key, await bakeCharacter(config, size));
+      const sheets = await bakeCharacter(config).catch((error: unknown) => {
+        console.error('could not bake a character, using the default', error);
+        return bakeCharacter(DEFAULT_CHARACTER);
+      });
+      const skin = new CharacterSkin(key, sheets);
       if (this.skins.get(key) !== null) return;
       skin.addTo(this.textures);
       this.skins.set(key, skin);
     } catch (error) {
-      console.error('could not bake a character', error);
+      console.error('could not bake the default character', error);
     }
   }
 }

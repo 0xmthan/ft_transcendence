@@ -60,7 +60,7 @@ export default function App() {
     setMenuOpen(false);
   }
   const legal = useLegalPage();
-  const character = useCharacter();
+  const character = useCharacter(me.data ?? null);
 
   const openMenu = (next: MenuKind) => {
     clearMessage();

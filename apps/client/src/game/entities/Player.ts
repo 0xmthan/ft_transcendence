@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { PLAYER, SIGNAL, type Signal } from '@ft/shared';
 import { color } from '../utils/color.ts';
 import type { CharacterConfig } from '../../character/config.ts';
-import type { BakeSize } from '../../character/bakery.ts';
 import type { Perspective } from '../view/Perspective.ts';
 import { CharacterMotion } from './CharacterMotion.ts';
 import { createCharacterShadow } from './CharacterShadow.ts';
@@ -53,8 +52,7 @@ export class Player {
   private readonly character: Phaser.GameObjects.Image;
   private readonly shadow: Phaser.GameObjects.Image;
   private readonly skins: CharacterSkins;
-  private readonly look: CharacterConfig;
-  private readonly bakeSize: BakeSize;
+  private look: CharacterConfig;
   private readonly motion = new CharacterMotion();
   // 0..1 through the animation
   private progress = 0;
@@ -76,8 +74,6 @@ export class Player {
   ) {
     this.skins = skins;
     this.look = look;
-    // our own is baked already.. the others are smaller to save memory
-    this.bakeSize = isSelf ? 0.75 : 0.5;
     this.baseColor = color(isSelf ? SELF_COLOR : OTHER_COLOR);
     this.groundX = x;
     this.groundY = y;
@@ -137,7 +133,7 @@ export class Player {
 
     this.motion.update(this.groundX, this.groundY, delta);
     const { pose, rate } = this.motion;
-    const skin = this.skins.get(this.look, this.bakeSize);
+    const skin = this.skins.get(this.look);
     if (skin !== null) {
       this.progress = (this.progress + (delta * rate) / 1000 / skin.seconds(pose)) % 1;
       skin.show(this.character, pose, this.progress, at.scale);
@@ -157,6 +153,10 @@ export class Player {
   showSignal(signal: Signal) {
     this.signalBubble.setText(SIGNAL_LABELS[signal]);
     this.signalUntil = performance.now() + SIGNAL.showMs;
+  }
+
+  setLook(look: CharacterConfig) {
+    this.look = look;
   }
 
   setConnected(connected: boolean) {

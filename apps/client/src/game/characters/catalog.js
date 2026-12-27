@@ -282,6 +282,7 @@ export const PRESETS = [
     sex: 'male',
     makeup: 'none',
     brows: 'straight',
+    hair: 'buzz',
     top: 'tee',
     bottom: 'baggy',
     boots: 'sneakers',

@@ -9,7 +9,7 @@ const MOVES = ['idle', 'walk'].flatMap((anim) => [anim, `${anim}Straight`, `${an
 
 export type View = 'front' | 'back';
 // 1 is the full size of the drawings, where a character is about 250 px tall
-export type BakeSize = 0.5 | 0.75;
+const SIZE = 0.75;
 
 export interface BakedAnimation {
   anim: string;
@@ -30,8 +30,7 @@ export interface BakedSheet {
 const baked = new Map<string, Promise<BakedSheet[]>>();
 let queue: Promise<unknown> = Promise.resolve();
 
-export const bakeKey = (config: CharacterConfig, size: BakeSize) =>
-  `character-${codeOf(config) ?? JSON.stringify(config)}-${size}`;
+export const bakeKey = (config: CharacterConfig) => `character-${codeOf(config) ?? JSON.stringify(config)}`;
 
 // a canvas instead of the bitmap..
 // because webgl can't turn a bitmap the way phaser needs it
@@ -45,7 +44,7 @@ function toCanvas(image: ImageBitmap) {
 }
 
 // let him cook
-async function bakeSheets(config: CharacterConfig, size: BakeSize): Promise<BakedSheet[]> {
+async function bakeSheets(config: CharacterConfig): Promise<BakedSheet[]> {
   const flips = needsFlip(config) ? [false, true] : [false];
   const bakers = (['front', 'back'] as const).map((view) => ({ view, baker: createBaker() }));
   try {
@@ -54,7 +53,7 @@ async function bakeSheets(config: CharacterConfig, size: BakeSize): Promise<Bake
         const only = view === 'front' ? [...MOVES, SITTING] : MOVES;
         const done: BakedSheet[] = [];
         for (const flip of flips) {
-          const { image, ...sheet } = (await baker.bake(config, { view, only, size, flip })) as Omit<
+          const { image, ...sheet } = (await baker.bake(config, { view, only, size: SIZE, flip })) as Omit<
             BakedSheet,
             'canvas'
           > & { image: ImageBitmap };
@@ -69,11 +68,11 @@ async function bakeSheets(config: CharacterConfig, size: BakeSize): Promise<Bake
   }
 }
 
-export function bakeCharacter(config: CharacterConfig, size: BakeSize): Promise<BakedSheet[]> {
-  const key = bakeKey(config, size);
+export function bakeCharacter(config: CharacterConfig): Promise<BakedSheet[]> {
+  const key = bakeKey(config);
   let sheets = baked.get(key);
   if (sheets === undefined) {
-    sheets = queue.then(() => bakeSheets(config, size));
+    sheets = queue.then(() => bakeSheets(config));
     queue = sheets.catch(() => baked.delete(key));
     baked.set(key, sheets);
   }

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isHTTPError } from 'ky';
-import type { AuthResponse, AuthUser, LoginInput, SignupInput } from '@ft/shared';
+import type { AuthResponse, AuthUser, LoginInput, SignupInput, UpdateCharacterInput } from '@ft/shared';
 import { api } from '../api.ts';
 
 export const ME = ['auth', 'me'] as const;
@@ -33,6 +33,14 @@ export function useSignup() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: SignupInput) => api.post('auth/signup', { json: input }).json<AuthResponse>(),
+    onSuccess: (body) => queryClient.setQueryData(ME, body.user),
+  });
+}
+
+export function useUpdateCharacter() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateCharacterInput) => api.patch('auth/character', { json: input }).json<AuthResponse>(),
     onSuccess: (body) => queryClient.setQueryData(ME, body.user),
   });
 }

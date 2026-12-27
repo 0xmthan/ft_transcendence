@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { PlayerState } from '@ft/shared';
-import { lookFor, type CharacterConfig } from '../../character/config.ts';
+import { fromCharacterHash, type CharacterConfig } from '../../character/config.ts';
 import type { Perspective } from '../view/Perspective.ts';
 import type { CharacterSkins } from './CharacterSkins.ts';
 import { Player } from './Player.ts';
@@ -24,16 +24,17 @@ export class Players {
     return this.byId.entries();
   }
 
-  // selfLook: our own character.. the server doesn't know anyone's yet
+  // selfLook: our own character, which is baked already
   sync(states: PlayerState[], selfId: number, selfLook: CharacterConfig) {
     for (const state of states) {
+      const isSelf = state.userId === selfId;
+      const look = isSelf ? selfLook : fromCharacterHash(state.characterHash);
       let player = this.byId.get(state.userId);
       if (player === undefined) {
-        const isSelf = state.userId === selfId;
-        const look = isSelf ? selfLook : lookFor(state.userId);
         player = new Player(this.scene, state.x, state.y, state.username, isSelf, this.skins, look);
         this.byId.set(state.userId, player);
       }
+      player.setLook(look);
       player.setConnected(state.connected);
       if (state.connected) {
         player.setTemperature(state.exhausted);

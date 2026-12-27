@@ -11,7 +11,7 @@ import {
 } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
-import { loadCharacter, type CharacterConfig } from '../../character/config.ts';
+import { DEFAULT_CHARACTER, type CharacterConfig } from '../../character/config.ts';
 import { CHARACTER_HEIGHT, CharacterSkins } from '../entities/CharacterSkins.ts';
 import { MenuCharacter, SEAT } from '../entities/MenuCharacter.ts';
 import { Ground, loadGround } from '../world/Ground.ts';
@@ -49,6 +49,9 @@ export interface Customising {
   look: number;
 }
 
+// game cam zoom.. menu is 1
+const GAME_ZOOM = 1.4;
+
 // no update for this long means the connection is stuck..
 // stop predicting instead of running ahead alone
 const STALLED_MS = 1000;
@@ -70,7 +73,7 @@ export class MainScene extends Phaser.Scene {
   private ground!: Ground;
   private skins!: CharacterSkins;
   private menuCharacter!: MenuCharacter;
-  private character: CharacterConfig = loadCharacter();
+  private character: CharacterConfig = DEFAULT_CHARACTER;
   private customising: Customising | null = null;
   private night!: Night;
   private players!: Players;
@@ -266,7 +269,7 @@ export class MainScene extends Phaser.Scene {
   private setCharacter(character: CharacterConfig | undefined) {
     if (character === undefined || character === this.character) return;
     this.character = character;
-    this.skins.keepOnly(character, 0.75);
+    this.skins.keepOnly(character);
   }
 
   private setCustomising(customising: Customising | null) {
@@ -279,6 +282,7 @@ export class MainScene extends Phaser.Scene {
   }
 
   private setSelfId(selfId: number | null) {
+    if (selfId !== null && selfId !== this.selfId) this.followCamera.zoomTo(GAME_ZOOM);
     this.selfId = selfId;
     if (selfId === null) this.clearWorld();
   }
@@ -293,15 +297,17 @@ export class MainScene extends Phaser.Scene {
     for (const preview of this.firePreviews) preview.destroy();
     this.firePreviews = world === null ? [] : Array.from({ length: FIRE_LEVELS - 1 }, () => new FireArt(this, 1));
     this.clearWorld();
+    if (world !== null) this.followCamera.zoomTo(GAME_ZOOM);
   }
 
   private clearWorld() {
+    this.followCamera.zoomTo(1);
     this.fireLevel = 1;
     this.ground.resetSnowRadius(snowRadius(1));
     this.night.reset();
     this.resources.clear();
     this.players.clear();
-    this.skins.keepOnly(this.character, 0.75);
+    this.skins.keepOnly(this.character);
     this.prediction.reset();
     this.interpolation.clear();
     this.clock.reset();
