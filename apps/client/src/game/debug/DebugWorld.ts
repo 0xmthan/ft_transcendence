@@ -3,8 +3,12 @@ import {
   HEALTH,
   HUDDLE,
   RESOURCES,
+  ROUND,
   SNOW,
+  getFireMaxFuel,
+  getCarryLimit,
   getFireRadius,
+  getRoundState,
   getSpeedMultiplier,
   isInSnow,
   movePlayer,
@@ -21,6 +25,8 @@ import {
   type PlayerState,
   type Position,
   type ResourceKind,
+  type RoundPhase,
+  type RoundState,
   type SceneryPiece,
   type WorldResource,
 } from '@ft/shared';
@@ -43,6 +49,7 @@ export const PLACES = {
 
 // what the panel and the HUD show
 export interface DebugView {
+  userId: number;
   x: number;
   y: number;
   body_temp: number;
@@ -55,12 +62,15 @@ export interface DebugView {
   hitboxes: boolean;
   interactionTarget: PlayerState['interactionTarget'];
   fire: FireState;
+  round: RoundState;
+  players: PlayerState[];
 }
 
 function createPlayer(userId: number, username: string, { x, y }: Position): PlayerState {
   return {
     userId,
     username,
+    characterHash: null,
     x,
     y,
     connected: true,
@@ -129,11 +139,14 @@ export class DebugWorld {
   readonly fire: FireState = {
     level: 1,
     woodPool: 0,
+    fuel: getFireMaxFuel(1),
+    maxFuel: getFireMaxFuel(1),
     x: FIRE.x,
     y: FIRE.y,
     width: FIRE.size,
     height: FIRE.size,
   };
+  round = getRoundState(0, ROUND.defaultPhaseDurationSeconds);
   hitboxes = false;
   private temperature: TemperatureMode = 'normal';
   private nextResourceId = this.resources.length + 1;
@@ -220,6 +233,14 @@ export class DebugWorld {
 
   setFireLevel(level: number) {
     this.fire.level = level;
+    this.fire.maxFuel = getFireMaxFuel(level);
+    this.fire.fuel = this.fire.maxFuel;
+    this.notify();
+  }
+
+  setPhase(phase: RoundPhase) {
+    const seconds = ROUND.defaultPhaseDurationSeconds;
+    this.round = getRoundState(phase === 'night' ? seconds : 0, seconds);
     this.notify();
   }
 
@@ -254,6 +275,9 @@ export class DebugWorld {
       if (isInSnow(player.x, player.y, this.fire.level) === true) {
         cooling = SNOW.coolPerSecond;
       }
+      if (this.round.phase === 'night') {
+        cooling = cooling * ROUND.nightCoolMultiplier;
+      }
       if (huddling === true) {
         cooling = cooling * HUDDLE.coolMultiplier;
       }
@@ -277,7 +301,7 @@ export class DebugWorld {
   private collect() {
     const { inventory, x, y } = this.self;
     this.resources = this.resources.filter((resource) => {
-      if (inventory[resource.kind] >= RESOURCES.carryLimit[resource.kind]) return true;
+      if (inventory[resource.kind] >= getCarryLimit(resource.kind, this.fire.level)) return true;
       if (Math.hypot(resource.x - x, resource.y - y) > RESOURCES.pickupRadius) return true;
       inventory[resource.kind] += 1;
       return false;
@@ -292,6 +316,7 @@ export class DebugWorld {
 
   private createView(): DebugView {
     return {
+      userId: this.selfId,
       x: Math.round(this.self.x),
       y: Math.round(this.self.y),
       body_temp: this.self.body_temp,
@@ -304,6 +329,8 @@ export class DebugWorld {
       hitboxes: this.hitboxes,
       interactionTarget: this.self.interactionTarget,
       fire: { ...this.fire },
+      round: this.round,
+      players: this.players.map((player) => ({ ...player })),
     };
   }
 }

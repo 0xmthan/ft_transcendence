@@ -2,24 +2,32 @@ import {
   FIRE,
   HEALTH,
   HUDDLE,
+  ROUND,
   SNOW,
+  SNOWBALL,
   getFireRadius,
+  getRoundState,
   getSpeedMultiplier,
   isInSnow,
   movePlayer,
+  resolvePlayerPosition,
   worldObstacles,
   type Box,
   type GameSnapshot,
   type InteractionKey,
+  type Obstacle,
   type PlayerInteractionState,
   type PlayerInventory,
   type FireState,
   type PlayerState,
   type RoomMode,
   type RoomPhase,
+  type RoundState,
+  type SnowballState,
   type WorldInstance,
   type WorldResource,
 } from '@ft/shared';
+import { toSnowballState, type RoomSnowball } from './rooms/snowball.ts';
 import type { Room } from './rooms/types.ts';
 
 const CAMPFIRE_X = FIRE.x;
@@ -65,10 +73,16 @@ export interface PlayerInputState {
 export interface RoomPlayer extends Box {
   userId: number;
   username: string;
+  characterHash: string | null;
   socketId: string | null;
   connected: boolean;
   input: PlayerInputState;
   lastInputSeq: number;
+  lastSignalAt: number;
+  lastSnowballAt: number;
+  knockbackVx: number;
+  knockbackVy: number;
+  knockbackRemainingMs: number;
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   body_temp: number;
   health: number;
@@ -112,8 +126,11 @@ export interface SnapshotRoomContext {
   mode: RoomMode;
   phase: RoomPhase;
   hostUserId: number;
+  phaseDurationSeconds: number;
+  elapsedSeconds: number;
   players: Map<number, RoomPlayer>;
   resources: WorldResource[];
+  snowballs: RoomSnowball[];
   fire: FireState;
 }
 
@@ -205,10 +222,40 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
     };
     player.input = createEmptyInput();
     player.lastInputSeq = -1;
+    player.lastSnowballAt = 0;
+    player.knockbackVx = 0;
+    player.knockbackVy = 0;
+    player.knockbackRemainingMs = 0;
     player.interactionTarget = null;
     player.activeInteractionKey = null;
     player.strokeAmountMs = 0;
     index = index + 1;
+  }
+}
+
+// applies remaining decaying knockback velocity to a player while keeping them inside map and obstacle bounds
+function applyPlayerKnockback(player: RoomPlayer, deltaSeconds: number, obstacles: readonly Obstacle[]): void {
+  if (player.knockbackRemainingMs <= 0) {
+    return;
+  }
+
+  const activeSeconds = Math.min(deltaSeconds, player.knockbackRemainingMs / 1000);
+  const decayRatio = player.knockbackRemainingMs / SNOWBALL.knockbackDurationMs;
+  const nextPosition = resolvePlayerPosition(
+    {
+      x: player.x + player.knockbackVx * decayRatio * activeSeconds,
+      y: player.y + player.knockbackVy * decayRatio * activeSeconds,
+    },
+    obstacles,
+  );
+  player.x = nextPosition.x;
+  player.y = nextPosition.y;
+
+  player.knockbackRemainingMs = player.knockbackRemainingMs - deltaSeconds * 1000;
+  if (player.knockbackRemainingMs <= 0) {
+    player.knockbackRemainingMs = 0;
+    player.knockbackVx = 0;
+    player.knockbackVy = 0;
   }
 }
 
@@ -231,6 +278,7 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
     const next = movePlayer(player, player.input, deltaSeconds, speedMultiplier, obstacles);
     player.x = next.x;
     player.y = next.y;
+    applyPlayerKnockback(player, deltaSeconds, obstacles);
   }
 }
 
@@ -265,6 +313,7 @@ export function updateTemperature(
   deltaSeconds: number,
   fireLevel: number = 1,
   mode: RoomMode = 'coop',
+  isNight: boolean = false,
 ): void {
   const playerList = Array.from(players.values());
   let index = 0;
@@ -286,6 +335,9 @@ export function updateTemperature(
     let coolPerSecond: number = FIRE.coolPerSecond;
     if (isInSnow(player.x, player.y, fireLevel) === true) {
       coolPerSecond = SNOW.coolPerSecond;
+    }
+    if (isNight === true) {
+      coolPerSecond = coolPerSecond * ROUND.nightCoolMultiplier;
     }
     if (huddling === true) {
       coolPerSecond = coolPerSecond * HUDDLE.coolMultiplier;
@@ -313,6 +365,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
   return {
     userId: player.userId,
     username: player.username,
+    characterHash: player.characterHash,
     x: Math.round(player.x * 100) / 100,
     y: Math.round(player.y * 100) / 100,
     connected: player.connected,
@@ -340,6 +393,23 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     index = index + 1;
   }
 
+  let round: RoundState | null = null;
+  if (room.mode === 'coop') {
+    round = getRoundState(room.elapsedSeconds, room.phaseDurationSeconds);
+  }
+
+  const fire: FireState = {
+    ...room.fire,
+    fuel: Math.round(room.fire.fuel * 100) / 100,
+  };
+
+  const snowballStates: SnowballState[] = [];
+  let snowballIndex = 0;
+  while (snowballIndex < room.snowballs.length) {
+    snowballStates.push(toSnowballState(room.snowballs[snowballIndex]));
+    snowballIndex++;
+  }
+
   return {
     tick: room.tick,
     serverTime: Date.now(),
@@ -348,6 +418,8 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     hostUserId: room.hostUserId,
     players: playerStates,
     resources: room.resources,
-    fire: room.fire,
+    snowballs: snowballStates,
+    fire,
+    round,
   };
 }

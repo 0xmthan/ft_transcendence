@@ -1,7 +1,9 @@
 import type { RoomResult } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { resetPlayersForMatch } from '../simulation.ts';
+import { resetCampfire } from './campfire.ts';
 import { broadcastRoomUpdate, buildRoomState, clearRoomResources, findActivePlayerRoom } from './lifecycle.ts';
+import { clearRoomSnowballs } from './snowball.ts';
 import type { RoomStore } from './types.ts';
 
 //called by room:play_again when the host returns an ended room back to the waiting lobby
@@ -21,7 +23,11 @@ export function playAgain(roomList: RoomStore, clientSocket: ClientSocket): Room
 
   room.phase = 'waiting';
   room.tick = 0;
+  room.elapsedSeconds = 0;
+  room.result = null;
+  resetCampfire(room.fire);
   resetPlayersForMatch(room.players);
+  clearRoomSnowballs(room);
   clearRoomResources(room);
   broadcastRoomUpdate(roomList, room);
 

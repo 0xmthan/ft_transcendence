@@ -4,9 +4,11 @@ import { endMatch } from './endMatch.ts';
 import { handleInput } from './input.ts';
 import { joinRoom } from './joinRoom.ts';
 import { leaveRoom, removeUserFromRoom } from './leaveRoom.ts';
-import { disposeAllRooms } from './lifecycle.ts';
+import { disposeAllRooms, updatePlayerCharacter } from './lifecycle.ts';
 import { playAgain } from './playAgain.ts';
 import { handleDisconnect, isPlayerDisconnected, reconnectPlayer } from './reconnect.ts';
+import { handleSignal } from './signal.ts';
+import { handleSnowballThrow } from './snowball.ts';
 import { startMatch } from './startMatch.ts';
 import type { Room, RoomManager, RoomStore } from './types.ts';
 
@@ -27,14 +29,18 @@ export function createRoomManager(socketServer: GameSocketServer): RoomManager {
   return {
     isPlayerDisconnected: (userId) => isPlayerDisconnected(roomList, userId),
     reconnectPlayer: (clientSocket) => reconnectPlayer(roomList, clientSocket),
-    createRoom: (clientSocket, rawMode) => createRoom(roomList, clientSocket, rawMode),
+    createRoom: (clientSocket, rawMode, rawPhaseDuration) =>
+      createRoom(roomList, clientSocket, rawMode, rawPhaseDuration),
     joinRoom: (clientSocket, rawCode) => joinRoom(roomList, clientSocket, rawCode),
     leaveRoom: (clientSocket) => leaveRoom(roomList, clientSocket),
     removeUserFromRoom: (userId) => removeUserFromRoom(roomList, userId),
+    updatePlayerCharacter: (userId, characterHash) => updatePlayerCharacter(roomList, userId, characterHash),
     startMatch: (clientSocket) => startMatch(roomList, clientSocket),
     endMatch: (roomCode) => endMatch(roomList, roomCode),
     playAgain: (clientSocket) => playAgain(roomList, clientSocket),
     handleInput: (clientSocket, rawInput) => handleInput(roomList, clientSocket, rawInput),
+    handleSignal: (clientSocket, rawSignal) => handleSignal(roomList, clientSocket, rawSignal),
+    handleSnowballThrow: (clientSocket, rawPayload) => handleSnowballThrow(roomList, clientSocket, rawPayload),
     handleDisconnect: (clientSocket) => handleDisconnect(roomList, clientSocket),
     dispose: () => disposeAllRooms(roomList),
   };

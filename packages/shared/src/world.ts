@@ -41,22 +41,59 @@ export const FIRE = {
 
   //fire expantion things
   expansionLevels: [3, 5, 8], //required wood for every level
-  // wood to burn at the top level to win.. a simple ending until the timed rounds (#45)
-  winWood: 10,
   expansionAmount: 100, //expanion raius to fire amount per level
 
   //fire inventory interactions
   interactionStrokeDuration: 1000, //hold the key duration (ms) for intraction to fire inventory
+
+  // fire fuel: each level has its own fuel pool that drains over time
+  fuelByLevel: [60, 75, 90, 105],
+  fuelDrainPerSecond: 1,
+  woodFuelAmount: 25,
 } as const;
 
+export function getMaxFireLevel(): number {
+  return 1 + FIRE.expansionLevels.length;
+}
+
+export function getFireMaxFuel(level: number): number {
+  if (level <= 0) {
+    return 0;
+  }
+  if (level > FIRE.fuelByLevel.length) {
+    return FIRE.fuelByLevel[FIRE.fuelByLevel.length - 1];
+  }
+  return FIRE.fuelByLevel[level - 1];
+}
+
+// returns the cumulative woodPool threshold where a given fire level starts (level 1 -> 0, level 2 -> 3, level 3 -> 8, level 4 -> 16)
+export function getFireLevelBaseWood(level: number): number {
+  if (level <= 1) {
+    return 0;
+  }
+
+  let totalWood = 0;
+  let index = 0;
+  const maxSteps = Math.min(level - 1, FIRE.expansionLevels.length);
+  while (index < maxSteps) {
+    totalWood = totalWood + FIRE.expansionLevels[index];
+    index++;
+  }
+  return totalWood;
+}
+
 export function getFireRadius(level: number): number {
+  if (level <= 0) {
+    return 0;
+  }
   return FIRE.radius + (level - 1) * FIRE.expansionAmount;
 }
 
 export interface FireProgress {
   level: number;
   woodInPool: number;
-  requiredWood: number;
+  // null at the top level, there is nothing left to grow
+  requiredWood: number | null;
 }
 
 // current level and progress toward the next one: woodInPool is the leftover for the next level (e.g. 2 / 5)
@@ -78,8 +115,7 @@ export function getFireProgress(
   return {
     level,
     woodInPool: Math.max(woodPool - spent, 0),
-    // at the top level the next step is winning
-    requiredWood: expansionLevels[level - 1] ?? FIRE.winWood,
+    requiredWood: expansionLevels[level - 1] ?? null,
   };
 }
 
@@ -95,6 +131,12 @@ const SNOW_RADIUS_BY_LEVEL = [SNOW.radius, 900, 1300, 1700];
 export const MAX_SNOW_RADIUS = SNOW_RADIUS_BY_LEVEL[SNOW_RADIUS_BY_LEVEL.length - 1];
 
 export function snowRadius(fireLevel: number): number {
+  if (fireLevel <= 0) {
+    return SNOW.radius;
+  }
+  if (fireLevel > SNOW_RADIUS_BY_LEVEL.length) {
+    return MAX_SNOW_RADIUS;
+  }
   return SNOW_RADIUS_BY_LEVEL[fireLevel - 1];
 }
 
@@ -110,9 +152,15 @@ export const RESOURCES = {
     wood: 12,
     stone: 6,
   },
+  // how many pieces a player can carry at fire level 1
   carryLimit: {
-    wood: 10,
+    wood: 4,
     stone: 10,
+  },
+  // extra carry room for every fire level above 1
+  carryLimitPerLevel: {
+    wood: 1,
+    stone: 0,
   },
   respawnSeconds: 8,
   // distance (px) from player center to resource center for automatic pickup
@@ -126,9 +174,15 @@ export const RESOURCES = {
 } as const satisfies {
   maxOnMap: Record<ResourceKind, number>;
   carryLimit: Record<ResourceKind, number>;
+  carryLimitPerLevel: Record<ResourceKind, number>;
   respawnSeconds: number;
   pickupRadius: number;
   minSpacing: number;
   snowReach: number;
   snowSpawnChance: number;
 };
+
+// a shrinking fire lowers the limit too: players keep what they already carry but can't pick up more
+export function getCarryLimit(kind: ResourceKind, fireLevel: number): number {
+  return RESOURCES.carryLimit[kind] + Math.max(fireLevel - 1, 0) * RESOURCES.carryLimitPerLevel[kind];
+}

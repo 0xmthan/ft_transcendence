@@ -20,21 +20,29 @@ export function loadFireGlow(scene: Phaser.Scene) {
 // the light of the fire, lying on the ground and flickering
 export class FireGlow {
   private readonly mesh: Phaser.GameObjects.Mesh2D;
-  private level = 0;
+  private level = -1;
 
   constructor(scene: Phaser.Scene, level: number) {
-    this.mesh = createGroundMesh(scene, glowKey(level), CELLS, -0.5).setBlendMode(Phaser.BlendModes.ADD);
+    this.mesh = createGroundMesh(scene, glowKey(Math.max(1, level)), CELLS, -0.5).setBlendMode(Phaser.BlendModes.ADD);
     this.setLevel(level);
   }
 
   setLevel(level: number) {
     if (level === this.level) return;
     this.level = level;
+    if (level <= 0) {
+      this.mesh.setVisible(false);
+      return;
+    }
+    this.mesh.setVisible(true);
     this.mesh.setTexture(glowKey(level));
   }
 
   // x, y: the fire on the ground.. time: ms, for the flicker
   place(view: Perspective, x: number, y: number, time: number) {
+    if (this.level <= 0) {
+      return;
+    }
     const flicker = Math.sin(time * 0.007) * 0.5 + Math.sin(time * 0.019 + 1) * 0.3 + Math.sin(time * 0.041 + 2) * 0.2;
     const radius = RADII[this.level - 1] * 1.2 * (1 + flicker * 0.02);
     placeGroundMesh(this.mesh, view, x - radius, y - radius, radius * 2, CELLS);

@@ -1,5 +1,7 @@
 import * as zod from 'zod';
 import type { PlayerInteractionState } from './interaction.ts';
+import type { MatchResult, RoundState } from './round.ts';
+import type { SnowballHitEvent, SnowballState, ThrowSnowballPayload } from './snowball.ts';
 import type { Box, ResourceKind } from './world.ts';
 
 export const REALTIME = {
@@ -25,7 +27,7 @@ export const roomModeSchema = zod.enum(['coop', 'duel']);
 export type RoomMode = zod.infer<typeof roomModeSchema>;
 
 export type RoomPhase = 'waiting' | 'playing' | 'ended';
-export type RoomCloseReason = 'timeout' | 'host_left' | 'empty' | 'won';
+export type RoomCloseReason = 'timeout' | 'host_left' | 'empty';
 
 // player count boundaries per game mode, shared so lobby UI and server check the exact same limits
 export const ROOM_MODE_LIMITS = {
@@ -51,6 +53,16 @@ export const inputSchema = zod.object({
 
 export type PlayerInput = zod.infer<typeof inputSchema>;
 
+// quick signals replace chat: a short bubble above the player, seen by the whole room
+export const SIGNAL = {
+  showMs: 3000,
+  // the server drops signals sent sooner than this after the last one
+  cooldownMs: 1000,
+} as const;
+
+export const signalSchema = zod.enum(['come', 'danger', 'help', 'wave']);
+export type Signal = zod.infer<typeof signalSchema>;
+
 export interface WorldResource {
   id: number;
   kind: ResourceKind;
@@ -67,6 +79,7 @@ export interface PlayerInventory {
 export interface PlayerState {
   userId: number;
   username: string;
+  characterHash: string | null;
   x: number;
   y: number;
   connected: boolean;
@@ -81,6 +94,8 @@ export interface PlayerState {
 export interface FireState extends Box {
   woodPool: number;
   level: number;
+  fuel: number;
+  maxFuel: number;
 }
 
 export interface RoomState {
@@ -90,6 +105,8 @@ export interface RoomState {
   hostUserId: number;
   minPlayers: number;
   maxPlayers: number;
+  phaseDurationSeconds: number;
+  result: MatchResult | null;
   players: PlayerState[];
 }
 
@@ -101,7 +118,9 @@ export interface GameSnapshot {
   hostUserId: number;
   players: PlayerState[];
   resources: WorldResource[];
+  snowballs: SnowballState[];
   fire: FireState;
+  round: RoundState | null;
 }
 
 export type RoomErrorCode =
@@ -128,6 +147,8 @@ export interface ClientToServerEvents {
   'room:start': (ack: (result: RoomResult) => void) => void;
   'room:play_again': (ack: (result: RoomResult) => void) => void;
   input: (input: PlayerInput) => void;
+  signal: (signal: Signal) => void;
+  'snowball:throw': (payload: ThrowSnowballPayload) => void;
   // answered right away
   ping: (ack: () => void) => void;
 }
@@ -140,6 +161,8 @@ export interface ServerToClientEvents {
   // reconnectDeadline is a server timestamp (ms); after it passes the player is removed from the room
   'player:left': (payload: { userId: number; reconnectDeadline: number }) => void;
   'player:rejoined': (payload: { userId: number }) => void;
+  'player:signal': (payload: { userId: number; signal: Signal }) => void;
+  'snowball:hit': (event: SnowballHitEvent) => void;
   'room:closed': (payload: { reason: RoomCloseReason }) => void;
-  'room:won': (payload: { durationSeconds: number }) => void;
+  'room:ended': (result: MatchResult) => void;
 }

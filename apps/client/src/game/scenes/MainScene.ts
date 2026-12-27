@@ -1,5 +1,14 @@
 import Phaser from 'phaser';
-import { MAP, FIRE, SCENERY, getSpeedMultiplier, snowRadius, type GameSnapshot, type HeldKeys } from '@ft/shared';
+import {
+  MAP,
+  FIRE,
+  SCENERY,
+  getSpeedMultiplier,
+  snowRadius,
+  type GameSnapshot,
+  type HeldKeys,
+  type Signal,
+} from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { loadCharacter, type CharacterConfig } from '../../character/config.ts';
@@ -10,11 +19,13 @@ import { loadRocks, Rocks } from '../world/Rocks.ts';
 import { loadScenery, Scenery } from '../world/Scenery.ts';
 import { FIRE_LEVELS, FireArt, loadFireArt } from '../world/FireArt.ts';
 import { FireGlow, loadFireGlow } from '../world/FireGlow.ts';
+import { Night } from '../world/Night.ts';
 import { Campfire } from '../entities/Campfire.ts';
 import { Players } from '../entities/Players.ts';
 import { loadResources, Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
+import { listenForSignals } from '../input/SignalInput.ts';
 import { DebugOverlay } from '../debug/DebugOverlay.ts';
 import type { DebugWorld } from '../debug/DebugWorld.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
@@ -61,6 +72,7 @@ export class MainScene extends Phaser.Scene {
   private menuCharacter!: MenuCharacter;
   private character: CharacterConfig = loadCharacter();
   private customising: Customising | null = null;
+  private night!: Night;
   private players!: Players;
   private moveInput!: MoveInput;
   private inputSender!: InputSender;
@@ -104,9 +116,11 @@ export class MainScene extends Phaser.Scene {
     this.skins = new CharacterSkins(this);
     this.players = new Players(this, this.skins);
     this.menuCharacter = new MenuCharacter(this, this.skins);
+    this.night = new Night(this, this.perspective);
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
+    listenForSignals(this, (signal) => this.sendSignal(signal));
     this.followCamera = new FollowCamera(this, FIRE_POINT, this.perspective);
 
     this.watchRegistry(CHARACTER, (value) => this.setCharacter(value as CharacterConfig | undefined));
@@ -116,13 +130,17 @@ export class MainScene extends Phaser.Scene {
     this.watchRegistry(DEBUG_WORLD, (value) => this.setDebugWorld((value as DebugWorld | null | undefined) ?? null));
 
     const onState = (snapshot: GameSnapshot) => this.applySnapshot(snapshot);
+    const onSignal = ({ userId, signal }: { userId: number; signal: Signal }) =>
+      this.players.get(userId)?.showSignal(signal);
     const onHidden = () => this.releaseKeys();
     socket.on('state', onState);
+    socket.on('player:signal', onSignal);
     this.game.events.on(Phaser.Core.Events.HIDDEN, onHidden);
 
     // destroying the game (React unmount) doesn't emit SHUTDOWN, only DESTROY
     const cleanUp = () => {
       socket.off('state', onState);
+      socket.off('player:signal', onSignal);
       this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden);
       this.skins.close();
     };
@@ -150,6 +168,7 @@ export class MainScene extends Phaser.Scene {
     this.ground.update(delta);
     this.scenery.update(delta, this.ground.snowRadius);
     this.followCamera.update(delta);
+    this.night.update(delta, this.fireLevel);
     this.placeWorld(delta);
     if (this.debugWorld !== null) this.debugOverlay?.draw(this.debugWorld, this.perspective);
   }
@@ -158,6 +177,7 @@ export class MainScene extends Phaser.Scene {
   private updateDebugWorld(world: DebugWorld, delta: number) {
     if (this.playing) world.step(this.moveInput.held(), delta / 1000);
     this.fireLevel = world.fire.level;
+    this.night.setNight(world.round.phase === 'night');
     this.resources.sync(world.resources);
     this.players.sync(world.players, world.selfId, this.character);
     for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
@@ -205,6 +225,12 @@ export class MainScene extends Phaser.Scene {
     this.inputSender.send(keys);
   }
 
+  // our own bubble also waits for the server, so we see what the others see
+  private sendSignal(signal: Signal) {
+    if (this.debugWorld !== null) this.players.get(this.debugWorld.selfId)?.showSignal(signal);
+    else if (this.selfId !== null && socket.connected) socket.emit('signal', signal);
+  }
+
   private placePlayers(selfId: number) {
     const now = performance.now();
     for (const [userId, player] of this.players.entries()) {
@@ -228,6 +254,8 @@ export class MainScene extends Phaser.Scene {
     }
     this.fireLevel = snapshot.fire.level;
     this.prediction.setFireLevel(this.fireLevel);
+    // duels have no rounds, so no nights
+    this.night.setNight(snapshot.round?.phase === 'night');
     this.interpolation.add(snapshot.players, arrival);
 
     this.resources.sync(snapshot.resources);
@@ -270,6 +298,7 @@ export class MainScene extends Phaser.Scene {
   private clearWorld() {
     this.fireLevel = 1;
     this.ground.resetSnowRadius(snowRadius(1));
+    this.night.reset();
     this.resources.clear();
     this.players.clear();
     this.skins.keepOnly(this.character, 0.75);

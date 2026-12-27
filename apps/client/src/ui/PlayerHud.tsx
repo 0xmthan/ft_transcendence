@@ -1,15 +1,17 @@
-import { FIRE, HEALTH, RESOURCES, getFireProgress } from '@ft/shared';
+import { FIRE, HEALTH, getCarryLimit, getFireProgress } from '@ft/shared';
 import { usePlayerHud, type PlayerHudState } from '../realtime/usePlayerHud.ts';
 import Card from './Card.tsx';
 import Icon, { type IconName } from './Icon.tsx';
+import Minimap from './Minimap.tsx';
 import ProgressBar from './ProgressBar.tsx';
+import RoundHud from './RoundHud.tsx';
 
 export function PlayerHud({ userId }: { userId: number | null }) {
   return <HudView hud={usePlayerHud(userId)} />;
 }
 
 //renders the top-right gameplay HUD: body temperature bar, freezing screen vignette, and wood/stone inventory counts
-//carry limits come straight from shared RESOURCES so HUD and server always agree on the cap
+//carry limits come from the shared getCarryLimit so HUD and server always agree on the cap
 //read-only display driven completely by server state snapshots (or by the debug world)
 export function HudView({ hud }: { hud: PlayerHudState | null }) {
   let temp = 0;
@@ -18,8 +20,8 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
   let wood = 0;
   let stone = 0;
   let nearFire = false;
-  let fireWoodInPool = 0;
-  let fireRequiredWood = 0;
+  let fireWood = '';
+  let fireLevel = 1;
   let feedProgress = 0;
   if (hud !== null) {
     temp = Math.round(hud.body_temp);
@@ -29,11 +31,13 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
     stone = hud.inventory.stone;
     nearFire = hud.interactionTarget?.kind === 'campfire';
     feedProgress = hud.interactionTarget?.progress ?? 0;
-    const fireProgress = getFireProgress(hud.fire.woodPool);
-    fireWoodInPool = fireProgress.woodInPool;
-    fireRequiredWood = fireProgress.requiredWood;
+    fireLevel = hud.fire.level;
+    const { woodInPool, requiredWood } = getFireProgress(hud.fire.woodPool);
+    fireWood = requiredWood === null ? 'max' : `${woodInPool}/${requiredWood}`;
   }
 
+  const woodLimit = getCarryLimit('wood', fireLevel);
+  const stoneLimit = getCarryLimit('stone', fireLevel);
   const percentage = (temp / FIRE.maxTemp) * 100;
   const healthPercentage = (health / HEALTH.max) * 100;
 
@@ -56,17 +60,18 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
   }
 
   let woodCountClass = 'text-snow';
-  if (wood >= RESOURCES.carryLimit.wood) {
+  if (wood >= woodLimit) {
     woodCountClass = 'text-fire-300';
   }
 
   let stoneCountClass = 'text-snow';
-  if (stone >= RESOURCES.carryLimit.stone) {
+  if (stone >= stoneLimit) {
     stoneCountClass = 'text-fire-300';
   }
 
   return (
     <>
+      {hud !== null && hud.round !== null && <RoundHud round={hud.round} fire={hud.fire} />}
       <div
         className={`pointer-events-none fixed inset-0 transition-opacity duration-500 ${vignetteOpacity}`}
         style={{
@@ -119,17 +124,18 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
             <span className="inline-block h-2 w-4 rounded-xs border border-[#3e2723] bg-[#8d5524]" aria-hidden />
             <span className="text-snow/70">Wood</span>
             <span data-testid="inventory-wood" className={`font-semibold tabular-nums ${woodCountClass}`}>
-              {wood}/{RESOURCES.carryLimit.wood}
+              {wood}/{woodLimit}
             </span>
           </span>
           <span className="flex items-center gap-1.5">
             <span className="inline-block size-2.5 rounded-full border border-[#334155] bg-[#94a3b8]" aria-hidden />
             <span className="text-snow/70">Stone</span>
             <span data-testid="inventory-stone" className={`font-semibold tabular-nums ${stoneCountClass}`}>
-              {stone}/{RESOURCES.carryLimit.stone}
+              {stone}/{stoneLimit}
             </span>
           </span>
         </Card>
+        {hud !== null && <Minimap players={hud.players} userId={hud.userId} showOthers={hud.round !== null} />}
         {nearFire && (
           <Card
             data-testid="fire-panel"
@@ -139,13 +145,13 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
               <span className="flex items-center gap-1.5">
                 <span className="text-snow/70">Fire wood</span>
                 <span data-testid="fire-wood-pool" className="font-semibold text-fire-300 tabular-nums">
-                  {fireWoodInPool}/{fireRequiredWood}
+                  {fireWood}
                 </span>
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="text-snow/70">Your wood</span>
                 <span data-testid="fire-inventory-wood" className="font-semibold text-snow tabular-nums">
-                  {wood}/{RESOURCES.carryLimit.wood}
+                  {wood}/{woodLimit}
                 </span>
               </span>
             </div>

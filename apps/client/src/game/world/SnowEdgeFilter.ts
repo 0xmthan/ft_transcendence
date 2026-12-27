@@ -1,23 +1,13 @@
 import Phaser from 'phaser';
-import { FIRE, SNOW } from '@ft/shared';
-import { DISTANCE, MIN_DEPTH, TILT, type Perspective } from '../view/Perspective.ts';
+import { SNOW } from '@ft/shared';
+import type { Perspective } from '../view/Perspective.ts';
+import { groundShader, setGroundUniforms } from './groundShader.ts';
 import shaderSource from './SnowEdge.frag?raw';
 
 const NODE = 'FilterSnowEdge';
 
-const float = (value: number) => value.toFixed(4);
-
 // SnowEdge.frag works out for every screen px where it is on the ground, then how much snow is there
-const SHADER = [
-  `#define SIN ${float(Math.sin(TILT))}`,
-  `#define COS ${float(Math.cos(TILT))}`,
-  `#define DISTANCE ${float(DISTANCE)}`,
-  `#define MIN_DEPTH ${float(MIN_DEPTH)}`,
-  `#define FIRE vec2(${float(FIRE.x)}, ${float(FIRE.y)})`,
-  `#define EDGE_FADE ${float(70)}`,
-  `#define EDGE_PATCHES ${float(90)}`,
-  shaderSource,
-].join('\n');
+const SHADER = groundShader(shaderSource, { EDGE_FADE: 70, EDGE_PATCHES: 90 });
 
 class SnowEdgeNode extends Phaser.Renderer.WebGL.RenderNodes.BaseFilterShader {
   constructor(manager: Phaser.Renderer.WebGL.RenderNodes.RenderNodeManager) {
@@ -25,10 +15,7 @@ class SnowEdgeNode extends Phaser.Renderer.WebGL.RenderNodes.BaseFilterShader {
   }
 
   setupUniforms(controller: SnowEdge) {
-    const { focusX, focusY, zoom, centerX, centerY } = controller.view.settings;
-    this.programManager.setUniform('uCenter', [centerX, centerY]);
-    this.programManager.setUniform('uFocus', [focusX, focusY]);
-    this.programManager.setUniform('uZoom', zoom);
+    setGroundUniforms(controller.view, (name, value) => this.programManager.setUniform(name, value));
     this.programManager.setUniform('uRadius', controller.radius);
   }
 }

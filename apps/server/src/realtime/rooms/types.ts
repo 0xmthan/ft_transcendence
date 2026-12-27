@@ -1,5 +1,6 @@
 import type {
   FireState,
+  MatchResult,
   ResourceKind,
   RoomMode,
   RoomPhase,
@@ -9,6 +10,7 @@ import type {
 } from '@ft/shared';
 import type { ClientSocket, GameSocketServer } from '../auth.ts';
 import type { RoomPlayer } from '../simulation.ts';
+import type { RoomSnowball } from './snowball.ts';
 
 export interface PendingRespawn {
   kind: ResourceKind;
@@ -29,10 +31,15 @@ export interface Room {
   resources: WorldResource[];
   nextResourceId: number;
   pendingRespawns: PendingRespawn[];
+  snowballs: RoomSnowball[];
+  nextSnowballId: number;
   tick: number;
   lastTickAt: number;
   tickInterval: ReturnType<typeof setInterval> | null;
   startedAt: number;
+  phaseDurationSeconds: number;
+  elapsedSeconds: number;
+  result: MatchResult | null;
   fire: FireState;
   instances: Set<RoomInstance>;
 }
@@ -46,14 +53,17 @@ export interface RoomStore {
 export interface RoomManager {
   isPlayerDisconnected: (userId: number) => boolean;
   reconnectPlayer: (clientSocket: ClientSocket) => void;
-  createRoom: (clientSocket: ClientSocket, rawMode: unknown) => RoomResult;
+  createRoom: (clientSocket: ClientSocket, rawMode: unknown, rawPhaseDuration?: unknown) => RoomResult;
   joinRoom: (clientSocket: ClientSocket, rawCode: unknown) => RoomResult;
   leaveRoom: (clientSocket: ClientSocket) => void;
   removeUserFromRoom: (userId: number) => void;
+  updatePlayerCharacter: (userId: number, characterHash: string | null) => void;
   startMatch: (clientSocket: ClientSocket) => RoomResult;
   endMatch: (roomCode: string) => boolean;
   playAgain: (clientSocket: ClientSocket) => RoomResult;
   handleInput: (clientSocket: ClientSocket, rawInput: unknown) => void;
+  handleSignal: (clientSocket: ClientSocket, rawSignal: unknown) => void;
+  handleSnowballThrow: (clientSocket: ClientSocket, rawPayload: unknown) => void;
   handleDisconnect: (clientSocket: ClientSocket) => void;
   dispose: () => void;
 }

@@ -15,8 +15,18 @@ const FIRE_SHAPES: readonly (readonly Obstacle[])[] = [
 
 export const ROCK_RADIUS = 22;
 
+function clampFireLevelIndex(level: number): number {
+  if (level <= 1) {
+    return 0;
+  }
+  if (level > FIRE_SHAPES.length) {
+    return FIRE_SHAPES.length - 1;
+  }
+  return level - 1;
+}
+
 export function fireObstacles(level: number): Obstacle[] {
-  return FIRE_SHAPES[level - 1].map(({ x, y, radius, to }) => ({
+  return FIRE_SHAPES[clampFireLevelIndex(level)].map(({ x, y, radius, to }) => ({
     x: FIRE.x + x,
     y: FIRE.y + y,
     radius,
@@ -29,7 +39,7 @@ const WORLD_OBSTACLES = FIRE_SHAPES.map((_, i): readonly Obstacle[] => [...fireO
 
 // everything players can't walk through in a match.. the fire takes more room as it grows
 export function worldObstacles(fireLevel: number): readonly Obstacle[] {
-  return WORLD_OBSTACLES[fireLevel - 1];
+  return WORLD_OBSTACLES[clampFireLevelIndex(fireLevel)];
 }
 
 // px the feeding area reaches past the solid part of the fire, so players can feed it from any side
@@ -45,5 +55,5 @@ const FEED_BOXES = FIRE_SHAPES.map((shapes): Box => {
 
 // players whose box overlaps this one can feed the fire
 export function fireFeedBox(fireLevel: number): Box {
-  return FEED_BOXES[fireLevel - 1];
+  return FEED_BOXES[clampFireLevelIndex(fireLevel)];
 }

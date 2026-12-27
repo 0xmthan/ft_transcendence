@@ -32,16 +32,27 @@ export const loginSchema = zod.object({
   password: zod.string().min(1, 'Password is required').max(128, 'Password is too long'),
 });
 
+export const updateCharacterSchema = zod.object({
+  characterHash: zod
+    .string()
+    .trim()
+    .min(1, 'Character hash cannot be empty')
+    .max(128, 'Character hash is too long')
+    .nullable(),
+});
+
 //for typesafety,these are not actually working in the code, like a bridge for frontend and backend.
 //this code does not validate the input, it just gives a type for it, backend does the validation.
 
 export type SignupInput = zod.infer<typeof signupSchema>;
 export type LoginInput = zod.infer<typeof loginSchema>;
+export type UpdateCharacterInput = zod.infer<typeof updateCharacterSchema>;
 
 export interface AuthUser {
   id: number;
   email: string;
   username: string;
+  characterHash: string | null;
   createdAt: string;
 }
 
