@@ -6,6 +6,7 @@ import {
   ROUND,
   SNOW,
   getFireMaxFuel,
+  getCarryLimit,
   getFireRadius,
   getRoundState,
   getSpeedMultiplier,
@@ -300,7 +301,7 @@ export class DebugWorld {
   private collect() {
     const { inventory, x, y } = this.self;
     this.resources = this.resources.filter((resource) => {
-      if (inventory[resource.kind] >= RESOURCES.carryLimit[resource.kind]) return true;
+      if (inventory[resource.kind] >= getCarryLimit(resource.kind, this.fire.level)) return true;
       if (Math.hypot(resource.x - x, resource.y - y) > RESOURCES.pickupRadius) return true;
       inventory[resource.kind] += 1;
       return false;

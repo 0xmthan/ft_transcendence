@@ -152,9 +152,15 @@ export const RESOURCES = {
     wood: 12,
     stone: 6,
   },
+  // how many pieces a player can carry at fire level 1
   carryLimit: {
-    wood: 10,
+    wood: 4,
     stone: 10,
+  },
+  // extra carry room for every fire level above 1
+  carryLimitPerLevel: {
+    wood: 1,
+    stone: 0,
   },
   respawnSeconds: 8,
   // distance (px) from player center to resource center for automatic pickup
@@ -168,9 +174,15 @@ export const RESOURCES = {
 } as const satisfies {
   maxOnMap: Record<ResourceKind, number>;
   carryLimit: Record<ResourceKind, number>;
+  carryLimitPerLevel: Record<ResourceKind, number>;
   respawnSeconds: number;
   pickupRadius: number;
   minSpacing: number;
   snowReach: number;
   snowSpawnChance: number;
 };
+
+// a shrinking fire lowers the limit too: players keep what they already carry but can't pick up more
+export function getCarryLimit(kind: ResourceKind, fireLevel: number): number {
+  return RESOURCES.carryLimit[kind] + Math.max(fireLevel - 1, 0) * RESOURCES.carryLimitPerLevel[kind];
+}

@@ -3,6 +3,7 @@ import {
   RESOURCES,
   SCENERY,
   TREE_TRUNK_RADIUS,
+  getCarryLimit,
   getFireRadius,
   snowRadius,
   type Position,
@@ -97,9 +98,9 @@ function countResourcesByKind(resources: WorldResource[], kind: ResourceKind): n
 
 //finds the closest connected player within pickupRadius who still has inventory space for this resource kind
 //using closest distance ensures fair pickup if two players reach the same piece on the same tick
-function findClosestCollector(resource: WorldResource, playerList: RoomPlayer[]): RoomPlayer | null {
+function findClosestCollector(resource: WorldResource, playerList: RoomPlayer[], fireLevel: number): RoomPlayer | null {
   const pickupRadiusSq = RESOURCES.pickupRadius * RESOURCES.pickupRadius;
-  const carryLimit = RESOURCES.carryLimit[resource.kind];
+  const carryLimit = getCarryLimit(resource.kind, fireLevel);
 
   let bestPlayer: RoomPlayer | null = null;
   let bestDistanceSq = Number.POSITIVE_INFINITY;
@@ -143,7 +144,7 @@ function collectResources(room: Room, now: number): void {
 
   while (index < room.resources.length) {
     const resource = room.resources[index];
-    const collector = findClosestCollector(resource, playerList);
+    const collector = findClosestCollector(resource, playerList, room.fire.level);
 
     if (collector !== null) {
       collector.inventory[resource.kind] = collector.inventory[resource.kind] + 1;
