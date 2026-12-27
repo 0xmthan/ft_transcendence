@@ -45,7 +45,7 @@ Letter spacing: `tracking-menu` (menu buttons), `tracking-label` (text buttons, 
 
 ## Icons
 
-`<Icon name="copy" />` from [`Icon.tsx`](../apps/client/src/ui/Icon.tsx). Our own set on a 24×24 grid with 2px round strokes, drawn in `currentColor`: `arrowLeft`, `chevronLeft`, `chevronRight`, `turnLeft`, `turnRight`, `close`, `copy`, `check`, `logOut`, `user`, `users`, `signal`, `alert`, `flame`, `snowflake`. Icons are hidden from screen readers unless you pass `label`, which you need when the icon is the only content of a button.
+`<Icon name="copy" />` from [`Icon.tsx`](../apps/client/src/ui/Icon.tsx). Our own set on a 24×24 grid with 2px round strokes, drawn in `currentColor`: `arrowLeft`, `chevronLeft`, `chevronRight`, `turnLeft`, `turnRight`, `close`, `copy`, `check`, `logOut`, `logIn`, `tent`, `shirt`, `bug`, `user`, `users`, `signal`, `alert`, `flame`, `snowflake`. Icons are hidden from screen readers unless you pass `label`, which you need when the icon is the only content of a button.
 
 To add one, draw it on a 24×24 grid and add its path to `PATHS`.
 

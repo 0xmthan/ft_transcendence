@@ -41,7 +41,7 @@ export default function Button({
       className={`flex cursor-pointer items-center font-display uppercase focus-visible:outline-none ${VARIANTS[variant]} ${active ? 'text-snow' : 'text-snow/60'}`}
       onClick={onClick}
     >
-      {icon && <Icon name={icon} />}
+      {icon && <Icon name={icon} className={variant === 'menu' ? 'size-5' : 'size-4'} />}
       <span className={variant === 'menu' ? '[text-box:trim-both_cap_alphabetic]' : undefined}>{children}</span>
       {hint && <Kbd>{hint}</Kbd>}
     </button>

@@ -199,18 +199,28 @@ export default function App() {
                 Will Freeze Together
               </h1>
               {!checking && username === null && (
-                <Button onClick={() => openMenu('auth')} hint="Enter">
+                <Button icon="logIn" onClick={() => openMenu('auth')} hint="Enter">
                   Log in
                 </Button>
               )}
               {username !== null && (
                 <>
-                  <Button onClick={() => openMenu('create')}>Create game</Button>
-                  <Button onClick={() => openMenu('join')}>Join game</Button>
+                  <Button icon="tent" onClick={() => openMenu('create')}>
+                    Create game
+                  </Button>
+                  <Button icon="users" onClick={() => openMenu('join')}>
+                    Join game
+                  </Button>
                 </>
               )}
-              <Button onClick={openCustomise}>Customise</Button>
-              {import.meta.env.DEV && <Button onClick={enterDebugWorld}>Debug world</Button>}
+              <Button icon="shirt" onClick={openCustomise}>
+                Customise
+              </Button>
+              {import.meta.env.DEV && (
+                <Button icon="bug" onClick={enterDebugWorld}>
+                  Debug world
+                </Button>
+              )}
               <RoomMessage>{message}</RoomMessage>
             </>
           )}
