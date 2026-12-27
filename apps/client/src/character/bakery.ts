@@ -30,7 +30,8 @@ export interface BakedSheet {
 const baked = new Map<string, Promise<BakedSheet[]>>();
 let queue: Promise<unknown> = Promise.resolve();
 
-export const bakeKey = (config: CharacterConfig) => `character-${codeOf(config) ?? JSON.stringify(config)}`;
+export const bakeKey = (config: CharacterConfig, pose?: string) =>
+  `character-${codeOf(config) ?? JSON.stringify(config)}${pose === undefined ? '' : `-${pose}`}`;
 
 // a canvas instead of the bitmap..
 // because webgl can't turn a bitmap the way phaser needs it
@@ -44,13 +45,14 @@ function toCanvas(image: ImageBitmap) {
 }
 
 // let him cook
-async function bakeSheets(config: CharacterConfig): Promise<BakedSheet[]> {
+async function bakeSheets(config: CharacterConfig, pose?: string): Promise<BakedSheet[]> {
   const flips = needsFlip(config) ? [false, true] : [false];
-  const bakers = (['front', 'back'] as const).map((view) => ({ view, baker: createBaker() }));
+  const views: View[] = pose === undefined ? ['front', 'back'] : ['front'];
+  const bakers = views.map((view) => ({ view, baker: createBaker() }));
   try {
     const sheets = await Promise.all(
       bakers.map(async ({ view, baker }) => {
-        const only = view === 'front' ? [...MOVES, SITTING] : MOVES;
+        const only = pose !== undefined ? [pose] : view === 'front' ? [...MOVES, SITTING] : MOVES;
         const done: BakedSheet[] = [];
         for (const flip of flips) {
           const { image, ...sheet } = (await baker.bake(config, { view, only, size: SIZE, flip })) as Omit<
@@ -68,11 +70,11 @@ async function bakeSheets(config: CharacterConfig): Promise<BakedSheet[]> {
   }
 }
 
-export function bakeCharacter(config: CharacterConfig): Promise<BakedSheet[]> {
-  const key = bakeKey(config);
+export function bakeCharacter(config: CharacterConfig, pose?: string): Promise<BakedSheet[]> {
+  const key = bakeKey(config, pose);
   let sheets = baked.get(key);
   if (sheets === undefined) {
-    sheets = queue.then(() => bakeSheets(config));
+    sheets = queue.then(() => bakeSheets(config, pose));
     queue = sheets.catch(() => baked.delete(key));
     baked.set(key, sheets);
   }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { RoomState } from '@ft/shared';
 import { useLogout, useMe } from './auth/useAuth.ts';
 import { useCharacter } from './character/useCharacter.ts';
@@ -54,6 +54,10 @@ export default function App() {
   const canPlayAgain = room?.phase === 'ended' && !roomDisabled && room.hostUserId === userId;
   const playable = debugging || room?.phase === 'playing';
   const menuOpen = menuWanted || !playable;
+  const campers = useMemo(
+    () => (room === null || playable ? null : room.players.filter((player) => player.userId !== userId)),
+    [room, playable, userId],
+  );
   const [wasPlayable, setWasPlayable] = useState(playable);
   if (playable !== wasPlayable) {
     setWasPlayable(playable);
@@ -168,6 +172,7 @@ export default function App() {
       <Game
         playing={!menuOpen && legal.page === null}
         selfId={playable && !debugging ? userId : null}
+        campers={campers}
         debugWorld={debugWorld}
         character={character.saved}
         customising={menu === 'customise' ? character.customising : null}

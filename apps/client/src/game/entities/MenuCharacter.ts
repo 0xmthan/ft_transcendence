@@ -51,6 +51,7 @@ export class MenuCharacter {
   // customising: the look that is being changed, or null
   update(
     saved: CharacterConfig,
+    lobbyPose: string | null,
     customising: { config: CharacterConfig; facing: number } | null,
     view: Perspective,
     now: number,
@@ -67,11 +68,13 @@ export class MenuCharacter {
       .setScale(at.scale, at.groundScaleY * 0.7);
 
     const time = (anim: string) => (now / 1000 / secondsOf(anim)) % 1;
-    const skin = this.standing === 0 ? this.skins.get(saved) : null;
+    const inLobby = this.standing === 0 && lobbyPose !== null ? this.skins.get(saved, lobbyPose) : null;
+    const skin = inLobby ?? (this.standing === 0 ? this.skins.get(saved) : null);
     this.baked.setVisible(skin !== null);
     if (skin !== null) {
       this.live.hide();
-      skin.show(this.baked.setPosition(at.x, at.y).setDepth(at.y), SIT, time(SIT.anim), at.scale);
+      const pose = inLobby !== null && lobbyPose !== null ? { ...SIT, anim: lobbyPose } : SIT;
+      skin.show(this.baked.setPosition(at.x, at.y).setDepth(at.y), pose, time(pose.anim), at.scale);
       return;
     }
 

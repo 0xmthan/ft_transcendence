@@ -7,12 +7,14 @@ import {
   snowRadius,
   type GameSnapshot,
   type HeldKeys,
+  type PlayerState,
   type Signal,
 } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
 import { DEFAULT_CHARACTER, type CharacterConfig } from '../../character/config.ts';
 import { CHARACTER_HEIGHT, CharacterSkins } from '../entities/CharacterSkins.ts';
+import { Campers } from '../entities/Campers.ts';
 import { MenuCharacter, SEAT } from '../entities/MenuCharacter.ts';
 import { Ground, loadGround } from '../world/Ground.ts';
 import { loadRocks, Rocks } from '../world/Rocks.ts';
@@ -37,6 +39,8 @@ import { ServerClock } from '../net/ServerClock.ts';
 export const PLAYING = 'playing';
 // our user id while we are in a room, null otherwise
 export const SELF_ID = 'selfId';
+// the other players while we are in the lobby, null otherwise
+export const CAMPERS = 'campers';
 // a DebugWorld while it replaces the server, null otherwise
 export const DEBUG_WORLD = 'debugWorld';
 export const CHARACTER = 'character';
@@ -51,6 +55,7 @@ export interface Customising {
 
 // game cam zoom.. menu is 1
 const GAME_ZOOM = 1.4;
+const LOBBY_ZOOM = 1.25;
 
 // no update for this long means the connection is stuck..
 // stop predicting instead of running ahead alone
@@ -88,6 +93,8 @@ export class MainScene extends Phaser.Scene {
   // from the server, or from the debug world
   private fireLevel = 1;
   private selfId: number | null = null;
+  private inLobby = false;
+  private campers!: Campers;
   private debugWorld: DebugWorld | null = null;
   private debugOverlay: DebugOverlay | null = null;
   private readonly perspective = new Perspective();
@@ -118,6 +125,7 @@ export class MainScene extends Phaser.Scene {
     this.scenery.show(SCENERY);
     this.skins = new CharacterSkins(this);
     this.players = new Players(this, this.skins);
+    this.campers = new Campers(this, this.skins);
     this.menuCharacter = new MenuCharacter(this, this.skins);
     this.night = new Night(this, this.perspective);
 
@@ -130,6 +138,7 @@ export class MainScene extends Phaser.Scene {
     this.watchRegistry(CUSTOMISING, (value) => this.setCustomising((value as Customising | null | undefined) ?? null));
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
     this.watchRegistry(SELF_ID, (value) => this.setSelfId(typeof value === 'number' ? value : null));
+    this.watchRegistry(CAMPERS, (value) => this.setCampers((value as PlayerState[] | null | undefined) ?? null));
     this.watchRegistry(DEBUG_WORLD, (value) => this.setDebugWorld((value as DebugWorld | null | undefined) ?? null));
 
     const onState = (snapshot: GameSnapshot) => this.applySnapshot(snapshot);
@@ -201,7 +210,11 @@ export class MainScene extends Phaser.Scene {
   // only behind the menus.. in a match or the debug world our character is one of the players
   private placeMenuCharacter(view: Perspective, delta: number) {
     if (this.selfId !== null || this.debugWorld !== null) this.menuCharacter.hide();
-    else this.menuCharacter.update(this.character, this.customising, view, this.time.now, delta, this.scale);
+    else {
+      const { character, customising, campers, scale } = this;
+      this.menuCharacter.update(character, campers.ownPose, customising, view, this.time.now, delta, scale);
+    }
+    this.campers.place(view, this.time.now);
   }
 
   private placeFireArt(view: Perspective) {
@@ -282,9 +295,9 @@ export class MainScene extends Phaser.Scene {
   }
 
   private setSelfId(selfId: number | null) {
-    if (selfId !== null && selfId !== this.selfId) this.followCamera.zoomTo(GAME_ZOOM);
     this.selfId = selfId;
     if (selfId === null) this.clearWorld();
+    this.resetZoom();
   }
 
   private setDebugWorld(world: DebugWorld | null) {
@@ -297,11 +310,27 @@ export class MainScene extends Phaser.Scene {
     for (const preview of this.firePreviews) preview.destroy();
     this.firePreviews = world === null ? [] : Array.from({ length: FIRE_LEVELS - 1 }, () => new FireArt(this, 1));
     this.clearWorld();
-    if (world !== null) this.followCamera.zoomTo(GAME_ZOOM);
+    this.resetZoom();
+  }
+
+  private setCampers(players: PlayerState[] | null) {
+    if (players !== null) {
+      this.campers.sync(players);
+    } else if (this.inLobby) {
+      this.campers.clear();
+      this.skins.keepOnly(this.character);
+    }
+    if (this.inLobby === (players !== null)) return;
+    this.inLobby = players !== null;
+    this.resetZoom();
+  }
+
+  private resetZoom() {
+    const inGame = this.selfId !== null || this.debugWorld !== null;
+    this.followCamera.zoomTo(inGame ? GAME_ZOOM : this.inLobby ? LOBBY_ZOOM : 1);
   }
 
   private clearWorld() {
-    this.followCamera.zoomTo(1);
     this.fireLevel = 1;
     this.ground.resetSnowRadius(snowRadius(1));
     this.night.reset();

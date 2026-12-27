@@ -83,12 +83,12 @@ export class CharacterSkins {
     this.textures = scene.textures;
   }
 
-  get(config: CharacterConfig): CharacterSkin | null {
-    const key = bakeKey(config);
+  get(config: CharacterConfig, pose?: string): CharacterSkin | null {
+    const key = bakeKey(config, pose);
     const skin = this.skins.get(key);
     if (skin === undefined) {
       this.skins.set(key, null);
-      void this.load(key, config);
+      void this.load(key, config, pose);
     }
     return skin ?? null;
   }
@@ -109,11 +109,11 @@ export class CharacterSkins {
     this.skins.clear();
   }
 
-  private async load(key: string, config: CharacterConfig) {
+  private async load(key: string, config: CharacterConfig, pose?: string) {
     try {
-      const sheets = await bakeCharacter(config).catch((error: unknown) => {
+      const sheets = await bakeCharacter(config, pose).catch((error: unknown) => {
         console.error('could not bake a character, using the default', error);
-        return bakeCharacter(DEFAULT_CHARACTER);
+        return bakeCharacter(DEFAULT_CHARACTER, pose);
       });
       const skin = new CharacterSkin(key, sheets);
       if (this.skins.get(key) !== null) return;

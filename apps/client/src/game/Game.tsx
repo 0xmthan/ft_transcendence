@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
+import type { PlayerState } from '@ft/shared';
 import Phaser from 'phaser';
 import type { DebugWorld } from './debug/DebugWorld.ts';
 import type { CharacterConfig } from '../character/config.ts';
 import {
+  CAMPERS,
   CHARACTER,
   CUSTOMISING,
   DEBUG_WORLD,
@@ -15,6 +17,8 @@ import {
 interface GameProps {
   playing: boolean;
   selfId: number | null;
+  // the other players while we are in the lobby
+  campers: PlayerState[] | null;
   debugWorld: DebugWorld | null;
   character: CharacterConfig;
   customising: Customising | null;
@@ -26,7 +30,7 @@ export default function Game(props: GameProps) {
   return <GameCanvas key={LOADED_AT} {...props} />;
 }
 
-function GameCanvas({ playing, selfId, debugWorld, character, customising }: GameProps) {
+function GameCanvas({ playing, selfId, campers, debugWorld, character, customising }: GameProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
 
@@ -61,6 +65,10 @@ function GameCanvas({ playing, selfId, debugWorld, character, customising }: Gam
   useEffect(() => {
     gameRef.current?.registry.set(SELF_ID, selfId);
   }, [selfId]);
+
+  useEffect(() => {
+    gameRef.current?.registry.set(CAMPERS, campers);
+  }, [campers]);
 
   useEffect(() => {
     gameRef.current?.registry.set(DEBUG_WORLD, debugWorld);
