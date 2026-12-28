@@ -235,6 +235,7 @@ To be filled by each team member with their concrete features, modules, and chal
 
 ### AI Usage
 
-- **Game assets:** all the game assets were generated with Claude by `mtaheri`.
+- **Game assets:** all the game assets except the sounds were generated with Claude by `mtaheri`.
+- **Sound effects:** the files in [`apps/client/src/game/assets/sounds`](apps/client/src/game/assets/sounds) were generated with ElevenLabs Sound Effects v3 by `esir`, then trimmed and levelled with ffmpeg. They are used under the [ElevenLabs terms](https://elevenlabs.io/sound-effects-terms): they are part of this game and may not be reused or shared on their own.
 
 To be filled with a transparent summary of how AI tools were used across tasks and parts of the project before evaluation.
