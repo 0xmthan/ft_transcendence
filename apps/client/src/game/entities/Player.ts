@@ -1,7 +1,11 @@
 import Phaser from 'phaser';
 import { PLAYER, SIGNAL, type Signal } from '@ft/shared';
 import { color } from '../utils/color.ts';
+import type { CharacterConfig } from '../../character/config.ts';
 import type { Perspective } from '../view/Perspective.ts';
+import { CharacterMotion } from './CharacterMotion.ts';
+import { createCharacterShadow } from './CharacterShadow.ts';
+import { CHARACTER_HEIGHT, type CharacterSkins } from './CharacterSkins.ts';
 
 export const SELF_COLOR = '#f7684f';
 export const OTHER_COLOR = '#81c784';
@@ -43,7 +47,15 @@ function createHuddleGlow(scene: Phaser.Scene, x: number, y: number): Phaser.Gam
 // only draws.. whoever owns it decides where the player is
 export class Player {
   private readonly warmthGlow: Phaser.GameObjects.Image;
+  // stands in for the character until its pictures are baked
   private readonly body: Phaser.GameObjects.Rectangle;
+  private readonly character: Phaser.GameObjects.Image;
+  private readonly shadow: Phaser.GameObjects.Image;
+  private readonly skins: CharacterSkins;
+  private look: CharacterConfig;
+  private readonly motion = new CharacterMotion();
+  // 0..1 through the animation
+  private progress = 0;
   private readonly nameTag: Phaser.GameObjects.Text;
   private readonly signalBubble: Phaser.GameObjects.Text;
   private signalUntil = 0;
@@ -51,12 +63,24 @@ export class Player {
   private groundX: number;
   private groundY: number;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, name: string, isSelf: boolean) {
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    name: string,
+    isSelf: boolean,
+    skins: CharacterSkins,
+    look: CharacterConfig,
+  ) {
+    this.skins = skins;
+    this.look = look;
     this.baseColor = color(isSelf ? SELF_COLOR : OTHER_COLOR);
     this.groundX = x;
     this.groundY = y;
     this.warmthGlow = createHuddleGlow(scene, x, y);
     this.body = scene.add.rectangle(x, y, PLAYER.width, PLAYER.height, this.baseColor);
+    this.character = scene.add.image(x, y, '__DEFAULT').setVisible(false);
+    this.shadow = createCharacterShadow(scene);
     this.nameTag = scene.add
       .text(x, y, name, {
         fontSize: NAME_FONT_SIZE,
@@ -100,12 +124,25 @@ export class Player {
     this.nameTag.setPosition(x, y - PLAYER.height / 2 - NAME_GAP);
   }
 
-  place(view: Perspective) {
+  place(view: Perspective, delta: number) {
     const at = view.project(this.groundX, this.groundY);
     // lies on the ground, under everything that stands
     this.warmthGlow.setScale(at.scale, at.groundScaleY).setPosition(at.x, at.y).setDepth(-0.4);
     this.body.setOrigin(0.5, 1).setScale(at.scale).setPosition(at.x, at.y).setDepth(at.y);
-    const nameY = at.y - PLAYER.height * at.scale - NAME_GAP;
+    this.shadow.setScale(at.scale, at.groundScaleY * 0.7).setPosition(at.x, at.y);
+
+    this.motion.update(this.groundX, this.groundY, delta);
+    const { pose, rate } = this.motion;
+    const skin = this.skins.get(this.look);
+    if (skin !== null) {
+      this.progress = (this.progress + (delta * rate) / 1000 / skin.seconds(pose)) % 1;
+      skin.show(this.character, pose, this.progress, at.scale);
+      this.character.setPosition(at.x, at.y).setDepth(at.y);
+    }
+    this.character.setVisible(skin !== null);
+    this.body.setVisible(skin === null);
+    const height = skin === null ? PLAYER.height : CHARACTER_HEIGHT;
+    const nameY = at.y - height * at.scale - NAME_GAP;
     this.nameTag.setPosition(at.x, nameY).setDepth(100_000 + at.y);
     this.signalBubble
       .setPosition(at.x, nameY - this.nameTag.height - SIGNAL_GAP)
@@ -118,9 +155,15 @@ export class Player {
     this.signalUntil = performance.now() + SIGNAL.showMs;
   }
 
+  setLook(look: CharacterConfig) {
+    this.look = look;
+  }
+
   setConnected(connected: boolean) {
     const alpha = connected ? 1 : DISCONNECTED_ALPHA;
     this.body.setAlpha(alpha);
+    this.character.setAlpha(alpha);
+    this.shadow.setAlpha(alpha);
     this.nameTag.setAlpha(alpha);
     if (connected === false) {
       this.warmthGlow.setVisible(false);
@@ -136,18 +179,22 @@ export class Player {
     const iceBlue = Phaser.Display.Color.ValueToColor(color(FROZEN_COLOR));
     if (!is_exhausted) {
       this.body.setFillStyle(this.baseColor);
+      this.character.clearTint();
       this.nameTag.setColor('#ffffff');
       return;
     }
     const mixed = Phaser.Display.Color.Interpolate.ColorWithColor(thisColor, iceBlue, 2, 1);
     const finalColor = Phaser.Display.Color.GetColor(mixed.r, mixed.g, mixed.b);
     this.body.setFillStyle(finalColor);
+    this.character.setTint(color(FROZEN_COLOR));
     this.nameTag.setColor(FROZEN_COLOR);
   }
 
   destroy() {
     this.warmthGlow.destroy();
     this.body.destroy();
+    this.character.destroy();
+    this.shadow.destroy();
     this.nameTag.destroy();
     this.signalBubble.destroy();
   }

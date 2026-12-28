@@ -7,10 +7,15 @@ import {
   snowRadius,
   type GameSnapshot,
   type HeldKeys,
+  type PlayerState,
   type Signal,
 } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
+import { DEFAULT_CHARACTER, type CharacterConfig } from '../../character/config.ts';
+import { CHARACTER_HEIGHT, CharacterSkins } from '../entities/CharacterSkins.ts';
+import { Campers } from '../entities/Campers.ts';
+import { MenuCharacter, SEAT } from '../entities/MenuCharacter.ts';
 import { Ground, loadGround } from '../world/Ground.ts';
 import { loadRocks, Rocks } from '../world/Rocks.ts';
 import { loadScenery, Scenery } from '../world/Scenery.ts';
@@ -34,8 +39,23 @@ import { ServerClock } from '../net/ServerClock.ts';
 export const PLAYING = 'playing';
 // our user id while we are in a room, null otherwise
 export const SELF_ID = 'selfId';
+// the other players while we are in the lobby, null otherwise
+export const CAMPERS = 'campers';
 // a DebugWorld while it replaces the server, null otherwise
 export const DEBUG_WORLD = 'debugWorld';
+export const CHARACTER = 'character';
+export const CUSTOMISING = 'customising';
+
+export interface Customising {
+  config: CharacterConfig;
+  facing: number;
+  size: number;
+  look: number;
+}
+
+// game cam zoom.. menu is 1
+const GAME_ZOOM = 1.4;
+const LOBBY_ZOOM = 1.25;
 
 // no update for this long means the connection is stuck..
 // stop predicting instead of running ahead alone
@@ -56,6 +76,10 @@ export class MainScene extends Phaser.Scene {
   // the debug world shows the other levels above and below the fire, without light
   private firePreviews: FireArt[] = [];
   private ground!: Ground;
+  private skins!: CharacterSkins;
+  private menuCharacter!: MenuCharacter;
+  private character: CharacterConfig = DEFAULT_CHARACTER;
+  private customising: Customising | null = null;
   private night!: Night;
   private players!: Players;
   private moveInput!: MoveInput;
@@ -69,6 +93,8 @@ export class MainScene extends Phaser.Scene {
   // from the server, or from the debug world
   private fireLevel = 1;
   private selfId: number | null = null;
+  private inLobby = false;
+  private campers!: Campers;
   private debugWorld: DebugWorld | null = null;
   private debugOverlay: DebugOverlay | null = null;
   private readonly perspective = new Perspective();
@@ -97,7 +123,10 @@ export class MainScene extends Phaser.Scene {
     this.rocks = new Rocks(this);
     this.scenery = new Scenery(this);
     this.scenery.show(SCENERY);
-    this.players = new Players(this);
+    this.skins = new CharacterSkins(this);
+    this.players = new Players(this, this.skins);
+    this.campers = new Campers(this, this.skins);
+    this.menuCharacter = new MenuCharacter(this, this.skins);
     this.night = new Night(this, this.perspective);
 
     this.moveInput = new MoveInput(this);
@@ -105,8 +134,11 @@ export class MainScene extends Phaser.Scene {
     listenForSignals(this, (signal) => this.sendSignal(signal));
     this.followCamera = new FollowCamera(this, FIRE_POINT, this.perspective);
 
+    this.watchRegistry(CHARACTER, (value) => this.setCharacter(value as CharacterConfig | undefined));
+    this.watchRegistry(CUSTOMISING, (value) => this.setCustomising((value as Customising | null | undefined) ?? null));
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
     this.watchRegistry(SELF_ID, (value) => this.setSelfId(typeof value === 'number' ? value : null));
+    this.watchRegistry(CAMPERS, (value) => this.setCampers((value as PlayerState[] | null | undefined) ?? null));
     this.watchRegistry(DEBUG_WORLD, (value) => this.setDebugWorld((value as DebugWorld | null | undefined) ?? null));
 
     const onState = (snapshot: GameSnapshot) => this.applySnapshot(snapshot);
@@ -122,6 +154,7 @@ export class MainScene extends Phaser.Scene {
       socket.off('state', onState);
       socket.off('player:signal', onSignal);
       this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden);
+      this.skins.close();
     };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanUp);
     this.events.once(Phaser.Scenes.Events.DESTROY, cleanUp);
@@ -148,7 +181,7 @@ export class MainScene extends Phaser.Scene {
     this.scenery.update(delta, this.ground.snowRadius);
     this.followCamera.update(delta);
     this.night.update(delta, this.fireLevel);
-    this.placeWorld();
+    this.placeWorld(delta);
     if (this.debugWorld !== null) this.debugOverlay?.draw(this.debugWorld, this.perspective);
   }
 
@@ -158,19 +191,30 @@ export class MainScene extends Phaser.Scene {
     this.fireLevel = world.fire.level;
     this.night.setNight(world.round.phase === 'night');
     this.resources.sync(world.resources);
-    this.players.sync(world.players, world.selfId);
+    this.players.sync(world.players, world.selfId, this.character);
     for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
     this.followCamera.follow(this.players.get(world.selfId) ?? FIRE_POINT);
   }
 
-  private placeWorld() {
+  private placeWorld(delta: number) {
     const view = this.perspective;
     this.ground.place(view);
     this.placeFireArt(view);
     this.rocks.place(view);
     this.scenery.place(view);
     this.resources.place(view);
-    this.players.place(view);
+    this.players.place(view, delta);
+    this.placeMenuCharacter(view, delta);
+  }
+
+  // only behind the menus.. in a match or the debug world our character is one of the players
+  private placeMenuCharacter(view: Perspective, delta: number) {
+    if (this.selfId !== null || this.debugWorld !== null) this.menuCharacter.hide();
+    else {
+      const { character, customising, campers, scale } = this;
+      this.menuCharacter.update(character, campers.ownPose, customising, view, this.time.now, delta, scale);
+    }
+    this.campers.place(view, this.time.now);
   }
 
   private placeFireArt(view: Perspective) {
@@ -231,13 +275,29 @@ export class MainScene extends Phaser.Scene {
     this.interpolation.add(snapshot.players, arrival);
 
     this.resources.sync(snapshot.resources);
-    this.players.sync(snapshot.players, this.selfId);
+    this.players.sync(snapshot.players, this.selfId, this.character);
     this.followCamera.follow(this.players.get(this.selfId) ?? FIRE_POINT);
+  }
+
+  private setCharacter(character: CharacterConfig | undefined) {
+    if (character === undefined || character === this.character) return;
+    this.character = character;
+    this.skins.keepOnly(character);
+  }
+
+  private setCustomising(customising: Customising | null) {
+    this.customising = customising;
+    this.followCamera.showCloseUp(
+      customising === null
+        ? null
+        : { ...SEAT, height: CHARACTER_HEIGHT, size: customising.size, look: customising.look },
+    );
   }
 
   private setSelfId(selfId: number | null) {
     this.selfId = selfId;
     if (selfId === null) this.clearWorld();
+    this.resetZoom();
   }
 
   private setDebugWorld(world: DebugWorld | null) {
@@ -250,6 +310,24 @@ export class MainScene extends Phaser.Scene {
     for (const preview of this.firePreviews) preview.destroy();
     this.firePreviews = world === null ? [] : Array.from({ length: FIRE_LEVELS - 1 }, () => new FireArt(this, 1));
     this.clearWorld();
+    this.resetZoom();
+  }
+
+  private setCampers(players: PlayerState[] | null) {
+    if (players !== null) {
+      this.campers.sync(players);
+    } else if (this.inLobby) {
+      this.campers.clear();
+      this.skins.keepOnly(this.character);
+    }
+    if (this.inLobby === (players !== null)) return;
+    this.inLobby = players !== null;
+    this.resetZoom();
+  }
+
+  private resetZoom() {
+    const inGame = this.selfId !== null || this.debugWorld !== null;
+    this.followCamera.zoomTo(inGame ? GAME_ZOOM : this.inLobby ? LOBBY_ZOOM : 1);
   }
 
   private clearWorld() {
@@ -258,6 +336,7 @@ export class MainScene extends Phaser.Scene {
     this.night.reset();
     this.resources.clear();
     this.players.clear();
+    this.skins.keepOnly(this.character);
     this.prediction.reset();
     this.interpolation.clear();
     this.clock.reset();
