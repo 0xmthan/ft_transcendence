@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import type { RoomState } from '@ft/shared';
 import { useLogout, useMe } from './auth/useAuth.ts';
 import { useCharacter } from './character/useCharacter.ts';
 import { DebugWorld } from './game/debug/DebugWorld.ts';
 import Game from './game/Game.tsx';
 import LegalModal, { LegalFooter } from './legal/LegalModal.tsx';
-import { useLegalPage } from './legal/useLegalPage.ts';
+import type { LegalPage } from './legal/legalContent.ts';
 import { useConnection } from './realtime/useConnection.ts';
 import { MODE_LABELS, startProblem } from './realtime/startProblem.ts';
 import { forgetRoom, useRoom } from './realtime/useRoom.ts';
@@ -25,6 +26,24 @@ import { JoinPanel, RoomMessage, RoomPanel } from './ui/RoomPanels.tsx';
 type MenuKind = 'main' | 'auth' | 'create' | 'join' | 'room' | 'pause' | 'customise';
 
 const BACK: Partial<Record<MenuKind, MenuKind>> = { auth: 'main', create: 'main', join: 'main', customise: 'main' };
+
+function legalPageFromPath(pathname: string): LegalPage | null {
+  const normalized = pathname.replace(/\/+$/, '');
+  if (normalized === '/privacy') {
+    return 'privacy';
+  }
+  if (normalized === '/terms') {
+    return 'terms';
+  }
+  return null;
+}
+
+function cameFromApp(state: unknown): boolean {
+  if (typeof state !== 'object' || state === null) {
+    return false;
+  }
+  return 'fromApp' in state && state.fromApp === true;
+}
 
 function visibleMenu(menu: MenuKind, loggedIn: boolean, room: RoomState | null, debugging: boolean): MenuKind {
   if (debugging) return menu === 'pause' ? 'pause' : 'main';
@@ -63,7 +82,16 @@ export default function App() {
     setWasPlayable(playable);
     setMenuOpen(false);
   }
-  const legal = useLegalPage();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const legalPage = legalPageFromPath(location.pathname);
+  const closeLegal = () => {
+    if (cameFromApp(location.state) === true) {
+      navigate(-1);
+    } else {
+      navigate('/', { replace: true });
+    }
+  };
   const character = useCharacter(me.data ?? null);
 
   const openMenu = (next: MenuKind) => {
@@ -103,7 +131,7 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
-      if (legal.page !== null || character.saving) return;
+      if (legalPage !== null || character.saving) return;
       if (event.key === 'Enter') {
         const target = event.target as HTMLElement;
         if (!menuOpen || target.closest('button, input')) return;
@@ -170,20 +198,20 @@ export default function App() {
   return (
     <>
       <Game
-        playing={!menuOpen && legal.page === null}
+        playing={!menuOpen && legalPage === null}
         selfId={playable && !debugging ? userId : null}
         campers={campers}
         debugWorld={debugWorld}
         character={character.saved}
         customising={menu === 'customise' ? character.customising : null}
       />
-      <div className="pointer-events-none fixed inset-0" inert={legal.page !== null}>
+      <div className="pointer-events-none fixed inset-0" inert={legalPage !== null}>
         <MenuScreen
           open={menuOpen}
           showWorld={menu === 'customise'}
           topLeft={topLeft}
           topRight={topRight}
-          footer={<LegalFooter onOpen={legal.open} />}
+          footer={<LegalFooter />}
         >
           {menu === 'main' && (
             <>
@@ -218,7 +246,7 @@ export default function App() {
             </>
           )}
           {menu === 'customise' && <CustomisePanel character={character} onSave={() => void saveCharacter()} />}
-          {menu === 'auth' && <AuthPanel onLoggedIn={() => setMenu('main')} onOpenLegal={legal.open} />}
+          {menu === 'auth' && <AuthPanel onLoggedIn={() => setMenu('main')} />}
           {menu === 'create' && (
             <>
               <Button onClick={() => void openRoom(() => create('coop'))} disabled={roomDisabled}>
@@ -271,11 +299,11 @@ export default function App() {
       </div>
       <RoomNotices notices={notices} belowHud={!menuOpen && room?.mode === 'coop'} onDone={dismissNotice} />
       {username !== null && <PingBadge status={connection} />}
-      {import.meta.env.DEV && debugWorld !== null && !menuOpen && legal.page === null && (
+      {import.meta.env.DEV && debugWorld !== null && !menuOpen && legalPage === null && (
         <DebugPanel world={debugWorld} />
       )}
-      {username !== null && !debugging && !menuOpen && legal.page === null && <PlayerHud userId={userId} />}
-      {legal.page !== null && <LegalModal page={legal.page} onClose={legal.close} />}
+      {username !== null && !debugging && !menuOpen && legalPage === null && <PlayerHud userId={userId} />}
+      {legalPage !== null && <LegalModal page={legalPage} onClose={closeLegal} />}
     </>
   );
 }
