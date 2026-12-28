@@ -4,6 +4,7 @@ import {
   FIRE,
   SCENERY,
   getSpeedMultiplier,
+  normalizeSnowballDirection,
   snowRadius,
   type GameSnapshot,
   type HeldKeys,
@@ -30,6 +31,7 @@ import { loadResources, Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
 import { listenForSignals } from '../input/SignalInput.ts';
+import { listenForThrows } from '../input/ThrowInput.ts';
 import { DebugOverlay } from '../debug/DebugOverlay.ts';
 import type { DebugWorld } from '../debug/DebugWorld.ts';
 import { GameSounds } from '../sound/GameSounds.ts';
@@ -64,6 +66,9 @@ const LOBBY_ZOOM = 1.25;
 // no update for this long means the connection is stuck..
 // stop predicting instead of running ahead alone
 const STALLED_MS = 1000;
+
+// px above the ground a snowball flies at.. the cursor aims at this height
+const SNOWBALL_HEIGHT = CHARACTER_HEIGHT / 2;
 
 const FIRE_POINT = { x: FIRE.x, y: FIRE.y };
 // world px between the fire levels the debug world lines up
@@ -137,6 +142,7 @@ export class MainScene extends Phaser.Scene {
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
     listenForSignals(this, (signal) => this.sendSignal(signal));
+    listenForThrows(this, (x, y) => this.throwSnowball(x, y));
     this.followCamera = new FollowCamera(this, FIRE_POINT, this.perspective);
 
     this.sounds = new GameSounds(this);
@@ -266,6 +272,16 @@ export class MainScene extends Phaser.Scene {
     if (player === undefined) return;
     player.showSignal(signal);
     this.sounds.signal(player);
+  }
+
+  // the server decides if we can throw.. we only say which way
+  private throwSnowball(screenX: number, screenY: number) {
+    if (!this.playing || this.selfId === null || !socket.connected) return;
+    const self = this.players.get(this.selfId);
+    if (self === undefined) return;
+    const aim = this.perspective.unproject(screenX, screenY, SNOWBALL_HEIGHT);
+    const direction = normalizeSnowballDirection(aim.x - self.x, aim.y - self.y);
+    if (direction !== null) socket.emit('snowball:throw', { dirX: direction.x, dirY: direction.y });
   }
 
   private placePlayers(selfId: number) {
