@@ -20,6 +20,26 @@ export function readAuthRedirect(state: unknown): AuthRedirectState | null {
   return { openAuth: true, returnTo: state.returnTo };
 }
 
+export function RedirectToLogin({ checking, loggedIn }: { checking: boolean; loggedIn: boolean }) {
+  if (checking === true) {
+    return (
+      <Card className="w-full max-w-md p-6">
+        <p className="text-body text-snow/60">Checking your session...</p>
+      </Card>
+    );
+  }
+
+  if (loggedIn === true) {
+    return <Navigate to="/" replace />;
+  }
+
+  const redirectState: AuthRedirectState = {
+    openAuth: true,
+    returnTo: '/',
+  };
+  return <Navigate to="/" replace state={redirectState} />;
+}
+
 export default function RequireAuth({
   checking,
   loggedIn,
