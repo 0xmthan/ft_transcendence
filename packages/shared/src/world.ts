@@ -186,3 +186,12 @@ export const RESOURCES = {
 export function getCarryLimit(kind: ResourceKind, fireLevel: number): number {
   return RESOURCES.carryLimit[kind] + Math.max(fireLevel - 1, 0) * RESOURCES.carryLimitPerLevel[kind];
 }
+
+// personal torch: burns for fuelSeconds, refills at the fire, and slows cooling while lit
+export const TORCH = {
+  fuelSeconds: 30,
+  // while lit, the outside cooling rate is multiplied by this value
+  warmthMultiplier: 0.25,
+  // two lit torches within this distance strengthen both lights
+  boostRadius: 80,
+} as const;
