@@ -6,6 +6,7 @@ import type {
   PlayerInteractionState,
   PlayerInventory,
   PlayerState,
+  PlayerTorch,
   RoundState,
 } from '@ft/shared';
 
@@ -15,6 +16,7 @@ export interface PlayerHudState {
   health: number;
   exhausted: boolean;
   inventory: PlayerInventory;
+  torch: PlayerTorch;
   interactionTarget: PlayerInteractionState | null;
   fire: FireState;
   // null in a duel
@@ -48,6 +50,7 @@ export function usePlayerHud(userId: number | null): PlayerHudState | null {
         health: player.health,
         exhausted: player.exhausted,
         inventory: player.inventory,
+        torch: player.torch,
         interactionTarget: player.interactionTarget,
         fire: snapshot.fire,
         round: snapshot.round,
