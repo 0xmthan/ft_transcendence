@@ -19,6 +19,7 @@ import { FireGlow, loadFireGlow } from '../world/FireGlow.ts';
 import { Night } from '../world/Night.ts';
 import { Campfire } from '../entities/Campfire.ts';
 import { Players } from '../entities/Players.ts';
+import { loadPlayerArt } from '../entities/Player.ts';
 import { loadResources, Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
@@ -78,6 +79,7 @@ export class MainScene extends Phaser.Scene {
   }
 
   preload() {
+    loadPlayerArt(this);
     loadRocks(this);
     loadScenery(this);
     loadResources(this);

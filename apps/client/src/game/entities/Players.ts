@@ -1,7 +1,19 @@
 import Phaser from 'phaser';
-import type { PlayerState } from '@ft/shared';
+import { TORCH, type PlayerState } from '@ft/shared';
 import type { Perspective } from '../view/Perspective.ts';
 import { Player } from './Player.ts';
+
+// a lit torch gets brighter when another connected player's lit torch is close enough
+function isTorchBoosted(state: PlayerState, states: PlayerState[]): boolean {
+  if (state.connected === false || state.torch.lit === false) return false;
+  const maxDistanceSq = TORCH.boostRadius * TORCH.boostRadius;
+  return states.some((other) => {
+    if (other.userId === state.userId || other.connected === false || other.torch.lit === false) return false;
+    const deltaX = other.x - state.x;
+    const deltaY = other.y - state.y;
+    return deltaX * deltaX + deltaY * deltaY <= maxDistanceSq;
+  });
+}
 
 // the players in the room.. the scene moves them every frame
 export class Players {
@@ -30,8 +42,8 @@ export class Players {
       player.setConnected(state.connected);
       if (state.connected) {
         player.setTemperature(state.exhausted);
+        player.setTorchLit(state.torch.lit, isTorchBoosted(state, states));
       }
-      player.setHuddling(state.connected === true && state.huddling === true);
     }
 
     for (const [userId, player] of this.byId) {
