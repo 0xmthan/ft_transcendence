@@ -1,7 +1,11 @@
 import Phaser from 'phaser';
 import { PLAYER, SIGNAL, type Signal } from '@ft/shared';
 import { color } from '../utils/color.ts';
+import type { CharacterConfig } from '../../character/config.ts';
 import type { Perspective } from '../view/Perspective.ts';
+import { CharacterMotion } from './CharacterMotion.ts';
+import { createCharacterShadow } from './CharacterShadow.ts';
+import { CHARACTER_HEIGHT, type CharacterSkins } from './CharacterSkins.ts';
 
 import torch from '../assets/torch.png?no-inline';
 import torch_faded from '../assets/torch-faded.png?no-inline';
@@ -61,10 +65,18 @@ function createGroundIllum(scene: Phaser.Scene, x: number, y: number): Phaser.Ga
 
 // only draws.. whoever owns it decides where the player is
 export class Player {
+  // stands in for the character until its pictures are baked
   private readonly body: Phaser.GameObjects.Rectangle;
   private torchSprite: Phaser.GameObjects.Image;
   private torchGlow: Phaser.GameObjects.Image;
   private groundIllum: Phaser.GameObjects.Image;
+  private readonly character: Phaser.GameObjects.Image;
+  private readonly shadow: Phaser.GameObjects.Image;
+  private readonly skins: CharacterSkins;
+  private look: CharacterConfig;
+  private readonly motion = new CharacterMotion();
+  // 0..1 through the animation
+  private progress = 0;
   private readonly nameTag: Phaser.GameObjects.Text;
   private readonly signalBubble: Phaser.GameObjects.Text;
   private signalUntil = 0;
@@ -75,7 +87,17 @@ export class Player {
   private torchLit = false;
   private connected = true;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, name: string, isSelf: boolean) {
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    name: string,
+    isSelf: boolean,
+    skins: CharacterSkins,
+    look: CharacterConfig,
+  ) {
+    this.skins = skins;
+    this.look = look;
     this.baseColor = color(isSelf ? SELF_COLOR : OTHER_COLOR);
     this.groundX = x;
     this.groundY = y;
@@ -83,7 +105,8 @@ export class Player {
     this.torchSprite = createTorch(scene, x + TORCH_OFFSET_X, y + TORCH_OFFSET_Y);
     this.torchGlow = createTorchGlow(scene, x + TORCH_OFFSET_X, y + TORCH_OFFSET_Y);
     this.groundIllum = createGroundIllum(scene, x + TORCH_OFFSET_X, y + TORCH_OFFSET_Y);
-
+    this.character = scene.add.image(x, y, '__DEFAULT').setVisible(false);
+    this.shadow = createCharacterShadow(scene);
     this.nameTag = scene.add
       .text(x, y, name, {
         fontSize: NAME_FONT_SIZE,
@@ -142,7 +165,7 @@ export class Player {
     this.groundIllum.setAlpha(boosted ? 0.85 : 0.55);
   }
 
-  place(view: Perspective) {
+  place(view: Perspective, delta: number) {
     const at = view.project(this.groundX, this.groundY);
     const glowAt = view.project(this.groundX + TORCH_OFFSET_X, this.groundY + TORCH_OFFSET_Y);
     const boostScale = this.torchBoosted ? 1.55 : 1;
@@ -163,7 +186,20 @@ export class Player {
       .setDepth(at.y + 0.2)
       .setVisible(this.connected && this.torchLit);
     this.body.setOrigin(0.5, 1).setScale(at.scale).setPosition(at.x, at.y).setDepth(at.y);
-    const nameY = at.y - PLAYER.height * at.scale - NAME_GAP;
+    this.shadow.setScale(at.scale, at.groundScaleY * 0.7).setPosition(at.x, at.y);
+
+    this.motion.update(this.groundX, this.groundY, delta);
+    const { pose, rate } = this.motion;
+    const skin = this.skins.get(this.look);
+    if (skin !== null) {
+      this.progress = (this.progress + (delta * rate) / 1000 / skin.seconds(pose)) % 1;
+      skin.show(this.character, pose, this.progress, at.scale);
+      this.character.setPosition(at.x, at.y).setDepth(at.y);
+    }
+    this.character.setVisible(skin !== null);
+    this.body.setVisible(skin === null);
+    const height = skin === null ? PLAYER.height : CHARACTER_HEIGHT;
+    const nameY = at.y - height * at.scale - NAME_GAP;
     this.nameTag.setPosition(at.x, nameY).setDepth(100_000 + at.y);
     this.signalBubble
       .setPosition(at.x, nameY - this.nameTag.height - SIGNAL_GAP)
@@ -176,10 +212,16 @@ export class Player {
     this.signalUntil = performance.now() + SIGNAL.showMs;
   }
 
+  setLook(look: CharacterConfig) {
+    this.look = look;
+  }
+
   setConnected(connected: boolean) {
     this.connected = connected;
     const alpha = connected ? 1 : DISCONNECTED_ALPHA;
     this.body.setAlpha(alpha);
+    this.character.setAlpha(alpha);
+    this.shadow.setAlpha(alpha);
     this.nameTag.setAlpha(alpha);
     this.torchSprite.setAlpha(alpha);
     if (!connected) {
@@ -198,17 +240,21 @@ export class Player {
     const iceBlue = Phaser.Display.Color.ValueToColor(color(FROZEN_COLOR));
     if (!is_exhausted) {
       this.body.setFillStyle(this.baseColor);
+      this.character.clearTint();
       this.nameTag.setColor('#ffffff');
       return;
     }
     const mixed = Phaser.Display.Color.Interpolate.ColorWithColor(thisColor, iceBlue, 2, 1);
     const finalColor = Phaser.Display.Color.GetColor(mixed.r, mixed.g, mixed.b);
     this.body.setFillStyle(finalColor);
+    this.character.setTint(color(FROZEN_COLOR));
     this.nameTag.setColor(FROZEN_COLOR);
   }
 
   destroy() {
     this.body.destroy();
+    this.character.destroy();
+    this.shadow.destroy();
     this.nameTag.destroy();
     this.signalBubble.destroy();
     this.groundIllum.destroy();

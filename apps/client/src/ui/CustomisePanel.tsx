@@ -1,0 +1,125 @@
+import { useState } from 'react';
+import { choose, TABS, valueOf, type Choice, type TabId } from '../character/choices.ts';
+import type { Character } from '../character/useCharacter.ts';
+import Button from './Button.tsx';
+import Icon, { type IconName } from './Icon.tsx';
+import { RoomMessage } from './RoomPanels.tsx';
+import Tabs, { tabId } from './Tabs.tsx';
+
+const PANEL_ID = 'customise';
+const TAB_LIST = Object.entries(TABS).map(([id, { label }]) => ({ id: id as TabId, label }));
+
+function IconButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-snow/10 bg-night-950/70 text-snow/60 hover:border-snow/25 hover:text-snow focus-visible:ring-2 focus-visible:ring-frost-400 focus-visible:outline-none"
+    >
+      <Icon name={icon} label={label} />
+    </button>
+  );
+}
+
+function Swatches({ choice, character }: { choice: Choice; character: Character }) {
+  const { draft, change, lookAt } = character;
+  const { colorKey } = choice;
+  const colors = choice.colors?.(draft) ?? [];
+  if (colorKey === undefined || colors.length < 2) return null;
+  return (
+    <div role="group" aria-label={`${choice.label} colour`} className="flex flex-wrap gap-1.5">
+      {colors.map((parts, i) => (
+        <button
+          key={i}
+          type="button"
+          aria-label={`${choice.label} colour ${i + 1}`}
+          aria-pressed={draft[colorKey] === i}
+          onClick={() => {
+            change({ ...draft, [colorKey]: i });
+            lookAt(choice);
+          }}
+          className={`flex size-7 cursor-pointer overflow-hidden rounded-md border-2 focus-visible:ring-2 focus-visible:ring-frost-400 focus-visible:outline-none ${draft[colorKey] === i ? 'border-snow' : 'border-snow/10 hover:border-snow/30'}`}
+        >
+          {parts.map((color, part) => (
+            <span key={part} className="h-full flex-1" style={{ backgroundColor: color }} />
+          ))}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ChoiceRow({ choice, character }: { choice: Choice; character: Character }) {
+  const { draft, change, lookAt } = character;
+  const { label, options } = choice;
+  const at = options.findIndex(([value]) => value === valueOf(draft, choice));
+
+  const step = (by: number) => {
+    const from = at < 0 && by > 0 ? -1 : Math.max(at, 0);
+    change(choose(draft, choice, options[(from + by + options.length) % options.length][0]));
+    lookAt(choice);
+  };
+
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-2">
+      <span className="text-caption tracking-wide text-snow/60">{label}</span>
+      <div className="flex items-center gap-2">
+        <IconButton icon="chevronLeft" label={`Previous: ${label}`} onClick={() => step(-1)} />
+        <span aria-live="polite" className="min-w-0 flex-1 truncate text-center text-body text-snow">
+          {at < 0 ? 'Your own' : options[at][1]}
+        </span>
+        <IconButton icon="chevronRight" label={`Next: ${label}`} onClick={() => step(1)} />
+      </div>
+      <Swatches choice={choice} character={character} />
+    </div>
+  );
+}
+
+// the character itself is drawn by the game, behind the menu
+export default function CustomisePanel({ character, onSave }: { character: Character; onSave: () => void }) {
+  const [tab, setTab] = useState<TabId>('body');
+  const { saving, error, surpriseMe, lookAt, turn } = character;
+  const choices: Choice[] = TABS[tab].choices;
+
+  const openTab = (id: TabId) => {
+    setTab(id);
+    lookAt(TABS[id].choices[0]);
+  };
+
+  return (
+    <section
+      aria-label="Customise your character"
+      className="flex w-full max-w-sm flex-col gap-5 max-sm:h-[44vh] max-sm:max-w-none"
+    >
+      <div inert={saving} className={`flex min-h-0 flex-col gap-5 ${saving ? 'opacity-60' : ''}`}>
+        <div className="shrink-0 overflow-x-auto">
+          <Tabs label="Parts" panelId={PANEL_ID} tabs={TAB_LIST} value={tab} onChange={openTab} />
+        </div>
+        <div
+          id={PANEL_ID}
+          role="tabpanel"
+          aria-labelledby={tabId(PANEL_ID, tab)}
+          className="flex max-h-[52vh] flex-col gap-4 overflow-y-auto p-1 max-sm:min-h-0"
+        >
+          {choices.map((choice) => (
+            <ChoiceRow key={choice.key} choice={choice} character={character} />
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <IconButton icon="turnLeft" label="Turn left" onClick={() => turn(-1)} />
+          <IconButton icon="turnRight" label="Turn right" onClick={() => turn(1)} />
+          <span className="flex-1" />
+          <Button variant="text" active={false} onClick={surpriseMe}>
+            Surprise me
+          </Button>
+        </div>
+      </div>
+      <div className="shrink-0">
+        <Button onClick={onSave} disabled={saving}>
+          {saving ? 'Saving…' : 'Save'}
+        </Button>
+      </div>
+      <RoomMessage>{error}</RoomMessage>
+    </section>
+  );
+}

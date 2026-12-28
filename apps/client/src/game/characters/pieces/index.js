@@ -1,0 +1,10 @@
+export { TOPS } from './tops/index.js';
+export { BOTTOMS } from './bottoms/index.js';
+export { BOOTS } from './boots/index.js';
+export { HATS } from './hats/index.js';
+export { GLOVES } from './gloves/index.js';
+export { NECK } from './neck/index.js';
+export { BELTS } from './belts/index.js';
+export { CAPES } from './capes/index.js';
+export { PACKS } from './packs/index.js';
+export { HAIR } from './hair/index.js';

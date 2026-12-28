@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { TORCH, type PlayerState } from '@ft/shared';
+import { fromCharacterHash, type CharacterConfig } from '../../character/config.ts';
 import type { Perspective } from '../view/Perspective.ts';
+import type { CharacterSkins } from './CharacterSkins.ts';
 import { Player } from './Player.ts';
 
 // a lit torch gets brighter when another connected player's lit torch is close enough
@@ -18,10 +20,12 @@ function isTorchBoosted(state: PlayerState, states: PlayerState[]): boolean {
 // the players in the room.. the scene moves them every frame
 export class Players {
   private readonly scene: Phaser.Scene;
+  private readonly skins: CharacterSkins;
   private readonly byId = new Map<number, Player>();
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, skins: CharacterSkins) {
     this.scene = scene;
+    this.skins = skins;
   }
 
   get(userId: number) {
@@ -32,13 +36,17 @@ export class Players {
     return this.byId.entries();
   }
 
-  sync(states: PlayerState[], selfId: number) {
+  // selfLook: our own character, which is baked already
+  sync(states: PlayerState[], selfId: number, selfLook: CharacterConfig) {
     for (const state of states) {
+      const isSelf = state.userId === selfId;
+      const look = isSelf ? selfLook : fromCharacterHash(state.characterHash);
       let player = this.byId.get(state.userId);
       if (player === undefined) {
-        player = new Player(this.scene, state.x, state.y, state.username, state.userId === selfId);
+        player = new Player(this.scene, state.x, state.y, state.username, isSelf, this.skins, look);
         this.byId.set(state.userId, player);
       }
+      player.setLook(look);
       player.setConnected(state.connected);
       if (state.connected) {
         player.setTemperature(state.exhausted);
@@ -53,8 +61,8 @@ export class Players {
     }
   }
 
-  place(view: Perspective) {
-    for (const player of this.byId.values()) player.place(view);
+  place(view: Perspective, delta: number) {
+    for (const player of this.byId.values()) player.place(view, delta);
   }
 
   clear() {

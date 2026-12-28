@@ -167,7 +167,7 @@ export const RESOURCES = {
   pickupRadius: 36,
   // minimum distance (px) between two spawned pieces
   minSpacing: 48,
-  // how far (px) past the snow edge pieces can spawn.. you freeze after about 1000 px of walking in the snow
+  // how far (px) past the snow edge pieces can spawn.. you freeze after about 500 px of walking in the snow
   snowReach: 400,
   // probability (0..1) of placing a new piece in the snow zone instead of between fire and snow
   snowSpawnChance: 0.7,
