@@ -25,6 +25,10 @@ export function handleInput(roomList: RoomStore, clientSocket: ClientSocket, raw
     return;
   }
 
+  if (room.mode === 'duel' && room.pausedUntil !== null && room.pausedUntil !== undefined) {
+    return;
+  }
+
   const player = room.players.get(userId);
   if (player === undefined || player.connected === false || player.socketId !== clientSocket.id) {
     return;
@@ -41,5 +45,6 @@ export function handleInput(roomList: RoomStore, clientSocket: ClientSocket, raw
     left: parsed.data.left,
     right: parsed.data.right,
     e: parsed.data.e,
+    shift: parsed.data.shift,
   };
 }

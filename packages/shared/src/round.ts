@@ -20,14 +20,15 @@ export interface RoundState {
   totalSeconds: number;
 }
 
-export type MatchOutcome = 'won' | 'lost';
+export type MatchOutcome = 'won' | 'lost' | 'draw';
 
-export type MatchEndReason = 'survived' | 'fire_out' | 'all_frozen';
+export type MatchEndReason = 'survived' | 'fire_out' | 'all_frozen' | 'ko' | 'timeout' | 'forfeit';
 
 export interface MatchResult {
   outcome: MatchOutcome;
   reason: MatchEndReason;
   durationSeconds: number;
+  winnerUserId?: number | null;
 }
 
 function clamp(value: number, min: number, max: number): number {

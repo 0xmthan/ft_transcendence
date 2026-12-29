@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PLAYER, SIGNAL, type Signal } from '@ft/shared';
+import { HEALTH, PLAYER, SIGNAL, type Signal } from '@ft/shared';
 import { SIGNAL_LABELS } from '../input/signals.ts';
 import { color } from '../utils/color.ts';
 import type { CharacterConfig } from '../../character/config.ts';
@@ -16,6 +16,13 @@ const DISCONNECTED_ALPHA = 0.4;
 const NAME_FONT_SIZE = '16px';
 const NAME_FONT_FAMILY = '"Inter Variable", sans-serif';
 const NAME_GAP = 6; // px between the top of the body and the name
+const HEALTH_BAR_WIDTH = 48;
+const HEALTH_BAR_HEIGHT = 5;
+const HEALTH_BAR_GAP = 6;
+const HEALTH_BAR_BG = 0x0d1117;
+const HEALTH_BAR_BORDER = 0xf3f6fa;
+const HEALTH_BAR_GOOD = 0x81c784;
+const HEALTH_BAR_LOW = 0xff7a6b;
 const SIGNAL_GAP = 4; // px between the name and the signal bubble
 const HUDDLE_GLOW_KEY = 'player-huddle-glow';
 const HUDDLE_GLOW_RADIUS = 56;
@@ -56,6 +63,10 @@ export class Player {
   // 0..1 through the animation
   private progress = 0;
   private readonly nameTag: Phaser.GameObjects.Text;
+  private readonly healthBarBg: Phaser.GameObjects.Rectangle;
+  private readonly healthBarFill: Phaser.GameObjects.Rectangle;
+  private showHealthBar = false;
+  private healthRatio = 1;
   private readonly signalBubble: Phaser.GameObjects.Text;
   private signalUntil = 0;
   private readonly baseColor: number;
@@ -95,6 +106,15 @@ export class Player {
       })
       .setOrigin(0.5, 1)
       .setResolution(window.devicePixelRatio);
+    this.healthBarBg = scene.add
+      .rectangle(x, y, HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT, HEALTH_BAR_BG, 0.85)
+      .setOrigin(0.5, 1)
+      .setStrokeStyle(1, HEALTH_BAR_BORDER, 0.3)
+      .setVisible(false);
+    this.healthBarFill = scene.add
+      .rectangle(x, y, HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT, HEALTH_BAR_GOOD, 1)
+      .setOrigin(0, 1)
+      .setVisible(false);
     this.signalBubble = scene.add
       .text(x, y, '', {
         fontSize: NAME_FONT_SIZE,
@@ -158,7 +178,17 @@ export class Player {
     this.character.setVisible(skin !== null);
     this.body.setVisible(skin === null);
     const height = skin === null ? PLAYER.height : CHARACTER_HEIGHT;
-    const nameY = at.y - height * at.scale - NAME_GAP;
+    let nameY = at.y - height * at.scale - NAME_GAP;
+    if (this.showHealthBar === true) {
+      const barY = at.y - height * at.scale - HEALTH_BAR_GAP;
+      const fillWidth = Math.max(0, Math.round(HEALTH_BAR_WIDTH * this.healthRatio));
+      this.healthBarBg.setPosition(at.x, barY).setDepth(100_000 + at.y);
+      this.healthBarFill
+        .setPosition(at.x - HEALTH_BAR_WIDTH / 2, barY)
+        .setSize(fillWidth, HEALTH_BAR_HEIGHT)
+        .setDepth(100_001 + at.y);
+      nameY = barY - HEALTH_BAR_HEIGHT - 4;
+    }
     this.nameTag.setPosition(at.x, nameY).setDepth(100_000 + at.y);
     this.signalBubble
       .setPosition(at.x, nameY - this.nameTag.height - SIGNAL_GAP)
@@ -191,9 +221,23 @@ export class Player {
     this.character.setAlpha(alpha);
     this.shadow.setAlpha(alpha);
     this.nameTag.setAlpha(alpha);
+    this.healthBarBg.setAlpha(alpha);
+    this.healthBarFill.setAlpha(alpha);
     if (connected === false) {
       this.warmthGlow.setVisible(false);
       this.targetLightRadius = 0;
+    }
+  }
+
+  setHealthBar(visible: boolean, health: number) {
+    this.showHealthBar = visible;
+    this.healthRatio = Math.max(0, Math.min(1, health / HEALTH.max));
+    this.healthBarBg.setVisible(visible);
+    this.healthBarFill.setVisible(visible);
+    if (health <= HEALTH.lowThreshold) {
+      this.healthBarFill.setFillStyle(HEALTH_BAR_LOW, 1);
+    } else {
+      this.healthBarFill.setFillStyle(HEALTH_BAR_GOOD, 1);
     }
   }
 
@@ -229,6 +273,8 @@ export class Player {
     this.character.destroy();
     this.shadow.destroy();
     this.nameTag.destroy();
+    this.healthBarBg.destroy();
+    this.healthBarFill.destroy();
     this.signalBubble.destroy();
   }
 }

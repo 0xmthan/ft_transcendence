@@ -6,7 +6,7 @@ import type { RoomStore } from './types.ts';
 
 function findPlayingPlayer(roomList: RoomStore, clientSocket: ClientSocket): RoomPlayer | null {
   const room = findActivePlayerRoom(roomList, clientSocket);
-  if (room === null || room.phase !== 'playing') {
+  if (room === null || room.phase !== 'playing' || room.mode !== 'coop') {
     return null;
   }
   return room.players.get(clientSocket.data.userId) ?? null;

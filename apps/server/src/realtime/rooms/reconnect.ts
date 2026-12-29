@@ -1,12 +1,51 @@
 import { REALTIME } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { buildGameSnapshot, createEmptyInput, type RoomPlayer } from '../simulation.ts';
+import { endMatch } from './endMatch.ts';
 import { broadcastRoomUpdate, clearPlayerReconnectTimer, closeRoom, reassignHostIfNeeded } from './lifecycle.ts';
 import type { Room, RoomStore } from './types.ts';
 
 interface PlayerRoomEntry {
   room: Room;
   player: RoomPlayer;
+}
+
+function areAllPlayersConnected(room: Room): boolean {
+  const playerList = Array.from(room.players.values());
+  let index = 0;
+
+  while (index < playerList.length) {
+    if (playerList[index].connected === false) {
+      return false;
+    }
+    index++;
+  }
+
+  return true;
+}
+
+function findConnectedPlayer(room: Room): RoomPlayer | null {
+  const playerList = Array.from(room.players.values());
+  let index = 0;
+
+  while (index < playerList.length) {
+    if (playerList[index].connected === true) {
+      return playerList[index];
+    }
+    index++;
+  }
+
+  return null;
+}
+
+function clearHeldInputs(room: Room): void {
+  const playerList = Array.from(room.players.values());
+  let index = 0;
+
+  while (index < playerList.length) {
+    playerList[index].input = createEmptyInput();
+    index++;
+  }
 }
 
 //checks whether this userId currently has a disconnected slot waiting for reconnect in any room
@@ -39,6 +78,18 @@ function handleReconnectTimeout(roomList: RoomStore, room: Room, player: RoomPla
   }
 
   reassignHostIfNeeded(roomList, room, player.userId);
+  if (room.mode === 'duel' && room.phase === 'playing') {
+    const winner = findConnectedPlayer(room);
+    if (winner !== null) {
+      endMatch(roomList, room.code, {
+        outcome: 'won',
+        reason: 'forfeit',
+        durationSeconds: Math.round(room.elapsedSeconds),
+        winnerUserId: winner.userId,
+      });
+      return;
+    }
+  }
   broadcastRoomUpdate(roomList, room);
 }
 
@@ -61,11 +112,20 @@ export function handleDisconnect(roomList: RoomStore, clientSocket: ClientSocket
   clearPlayerReconnectTimer(player);
 
   const reconnectDeadline = Date.now() + REALTIME.reconnectGraceMs;
+  if (room.mode === 'duel' && room.phase === 'playing') {
+    clearHeldInputs(room);
+    room.pausedUntil = reconnectDeadline;
+    room.pausedByUserId = userId;
+  }
+
   roomList.socketServer.to(room.code).emit('player:left', {
     userId,
     reconnectDeadline,
   });
   broadcastRoomUpdate(roomList, room);
+  if (room.mode === 'duel' && room.phase === 'playing') {
+    roomList.socketServer.to(room.code).emit('state', buildGameSnapshot(room));
+  }
 
   player.reconnectTimer = setTimeout(() => {
     handleReconnectTimeout(roomList, room, player);
@@ -84,10 +144,28 @@ export function reattachPlayer(roomList: RoomStore, room: Room, player: RoomPlay
 
   void clientSocket.join(room.code);
   clientSocket.to(room.code).emit('player:rejoined', { userId: player.userId });
+
+  // the opponent timed out while we were gone too, so nobody was there to win yet
+  if (room.mode === 'duel' && room.phase === 'playing' && room.players.size === 1) {
+    endMatch(roomList, room.code, {
+      outcome: 'won',
+      reason: 'forfeit',
+      durationSeconds: Math.round(room.elapsedSeconds),
+      winnerUserId: player.userId,
+    });
+    return;
+  }
+
+  if (room.mode === 'duel' && room.phase === 'playing' && areAllPlayersConnected(room) === true) {
+    room.pausedUntil = null;
+    room.pausedByUserId = null;
+    room.lastTickAt = Date.now();
+  }
+
   broadcastRoomUpdate(roomList, room);
 
   if (room.phase === 'playing') {
-    clientSocket.emit('state', buildGameSnapshot(room));
+    roomList.socketServer.to(room.code).emit('state', buildGameSnapshot(room));
   }
 }
 

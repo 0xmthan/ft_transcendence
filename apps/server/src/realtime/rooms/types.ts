@@ -39,6 +39,8 @@ export interface Room {
   startedAt: number;
   phaseDurationSeconds: number;
   elapsedSeconds: number;
+  pausedUntil: number | null;
+  pausedByUserId: number | null;
   result: MatchResult | null;
   fire: FireState;
   instances: Set<RoomInstance>;

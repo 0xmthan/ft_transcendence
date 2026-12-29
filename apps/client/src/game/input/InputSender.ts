@@ -20,8 +20,9 @@ export class InputSender {
       keys.down !== last.down ||
       keys.left !== last.left ||
       keys.right !== last.right ||
-      keys.e !== last.e;
-    const held = keys.up || keys.down || keys.left || keys.right || keys.e;
+      keys.e !== last.e ||
+      keys.shift !== last.shift;
+    const held = keys.up || keys.down || keys.left || keys.right || keys.e || keys.shift;
     const now = performance.now();
     if (!changed && !(held && now - this.lastSentAt >= REPEAT_MS)) return;
 

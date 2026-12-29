@@ -134,6 +134,8 @@ export function createRoom(
     startedAt: Date.now(),
     phaseDurationSeconds: parsePhaseDuration(rawPhaseDuration),
     elapsedSeconds: 0,
+    pausedUntil: null,
+    pausedByUserId: null,
     result: null,
     fire,
     instances: instances,

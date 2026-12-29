@@ -214,6 +214,10 @@ export function handleSnowballThrow(roomList: RoomStore, clientSocket: ClientSoc
     return;
   }
 
+  if (room.mode === 'duel' && room.pausedUntil !== null && room.pausedUntil !== undefined) {
+    return;
+  }
+
   const player = room.players.get(clientSocket.data.userId);
   if (player === undefined || player.health <= HEALTH.min) {
     return;

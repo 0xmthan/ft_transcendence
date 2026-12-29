@@ -38,7 +38,7 @@ export class Players {
   }
 
   // selfLook: our own character, which is baked already
-  sync(states: PlayerState[], selfId: number, selfLook: CharacterConfig) {
+  sync(states: PlayerState[], selfId: number, selfLook: CharacterConfig, showOpponentHealth = false) {
     for (const state of states) {
       const isSelf = state.userId === selfId;
       const look = isSelf ? selfLook : fromCharacterHash(state.characterHash);
@@ -57,6 +57,7 @@ export class Players {
         player.setLantern(lantern, isTorchBoosted(state, states));
       }
       player.setHuddling(state.connected === true && state.huddling === true);
+      player.setHealthBar(showOpponentHealth === true && isSelf === false, state.health);
     }
 
     for (const [userId, player] of this.byId) {

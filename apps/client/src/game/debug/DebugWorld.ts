@@ -24,6 +24,7 @@ import {
   SCENERY,
   SCENERY_VARIANTS,
   treeObstacles,
+  type DuelState,
   type FireState,
   type Obstacle,
   type HeldKeys,
@@ -32,6 +33,7 @@ import {
   type PlayerState,
   type Position,
   type ResourceKind,
+  type RoomMode,
   type RoundPhase,
   type RoundState,
   type SceneryPiece,
@@ -57,10 +59,14 @@ export const PLACES = {
 // what the panel and the HUD show
 export interface DebugView {
   userId: number;
+  mode: RoomMode;
   x: number;
   y: number;
   body_temp: number;
   exhausted: boolean;
+  sprinting: boolean;
+  sprintRemainingMs: number;
+  sprintCooldownMs: number;
   health: number;
   inventory: PlayerInventory;
   torch: PlayerState['torch'];
@@ -73,6 +79,8 @@ export interface DebugView {
   interactionTarget: PlayerState['interactionTarget'];
   fire: FireState;
   round: RoundState;
+  duel: DuelState | null;
+  pauseRemainingSeconds: number | null;
   players: PlayerState[];
 }
 
@@ -87,6 +95,9 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     body_temp: FIRE.maxTemp,
     health: HEALTH.max,
     huddling: false,
+    sprinting: false,
+    sprintRemainingMs: 0,
+    sprintCooldownMs: 0,
     exhausted: false,
     inventory: { wood: 0, stone: 0 },
     interactionTarget: null,
@@ -121,7 +132,7 @@ function hasNearbyPlayer(player: PlayerState, allPlayers: PlayerState[]): boolea
 // bots walk in a square, so every facing direction can be checked
 function botKeys(time: number): HeldKeys {
   const side = Math.floor(time / BOT_TURN_SECONDS) % 4;
-  return { right: side === 0, down: side === 1, left: side === 2, up: side === 3, e: false };
+  return { right: side === 0, down: side === 1, left: side === 2, up: side === 3, e: false, shift: false };
 }
 
 // a world without a server, for testing art and mechanics; development only
@@ -382,11 +393,15 @@ export class DebugWorld {
   private createView(): DebugView {
     return {
       userId: this.selfId,
+      mode: 'coop',
       x: Math.round(this.self.x),
       y: Math.round(this.self.y),
       body_temp: this.self.body_temp,
       health: this.self.health,
       exhausted: this.self.exhausted,
+      sprinting: false,
+      sprintRemainingMs: 0,
+      sprintCooldownMs: 0,
       inventory: { ...this.self.inventory },
       torch: this.self.torch,
       lanternOn: this.self.lanternOn,
@@ -398,6 +413,8 @@ export class DebugWorld {
       interactionTarget: this.self.interactionTarget,
       fire: { ...this.fire },
       round: this.round,
+      duel: null,
+      pauseRemainingSeconds: null,
       players: this.players.map((player) => ({ ...player })),
     };
   }

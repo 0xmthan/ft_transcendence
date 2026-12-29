@@ -1,5 +1,6 @@
 import type { ClientSocket } from '../auth.ts';
 import type { RoomPlayer } from '../simulation.ts';
+import { endMatch } from './endMatch.ts';
 import { broadcastRoomUpdate, clearPlayerReconnectTimer, closeRoom, reassignHostIfNeeded } from './lifecycle.ts';
 import type { Room, RoomStore } from './types.ts';
 
@@ -32,6 +33,16 @@ function detachPlayerFromRoom(
   });
 
   reassignHostIfNeeded(roomList, room, userId);
+  if (room.mode === 'duel' && room.phase === 'playing' && room.players.size === 1) {
+    const remaining = Array.from(room.players.values())[0];
+    endMatch(roomList, roomCode, {
+      outcome: 'won',
+      reason: 'forfeit',
+      durationSeconds: Math.round(room.elapsedSeconds),
+      winnerUserId: remaining.userId,
+    });
+    return;
+  }
   broadcastRoomUpdate(roomList, room);
 }
 

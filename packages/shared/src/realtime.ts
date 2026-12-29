@@ -1,4 +1,5 @@
 import * as zod from 'zod';
+import type { DuelState } from './duel.ts';
 import type { PlayerInteractionState } from './interaction.ts';
 import type { MatchResult, RoundState } from './round.ts';
 import type { SnowballHitEvent, SnowballState, ThrowSnowballPayload } from './snowball.ts';
@@ -49,6 +50,7 @@ export const inputSchema = zod.object({
   left: zod.boolean(),
   right: zod.boolean(),
   e: zod.boolean(),
+  shift: zod.boolean().default(false),
 });
 
 export type PlayerInput = zod.infer<typeof inputSchema>;
@@ -99,6 +101,9 @@ export interface PlayerState {
   inventory: PlayerInventory;
   health: number;
   huddling: boolean;
+  sprinting: boolean;
+  sprintRemainingMs: number;
+  sprintCooldownMs: number;
   // null in a duel
   torch: PlayerTorch | null;
   // in the hand, also when it has burnt out
@@ -137,6 +142,7 @@ export interface GameSnapshot {
   snowballs: SnowballState[];
   fire: FireState;
   round: RoundState | null;
+  duel: DuelState | null;
 }
 
 export type RoomErrorCode =

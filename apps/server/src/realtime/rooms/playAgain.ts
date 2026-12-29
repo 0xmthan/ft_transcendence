@@ -24,9 +24,11 @@ export function playAgain(roomList: RoomStore, clientSocket: ClientSocket): Room
   room.phase = 'waiting';
   room.tick = 0;
   room.elapsedSeconds = 0;
+  room.pausedUntil = null;
+  room.pausedByUserId = null;
   room.result = null;
   resetCampfire(room.fire);
-  resetPlayersForMatch(room.players);
+  resetPlayersForMatch(room.players, room.mode);
   clearRoomSnowballs(room);
   clearRoomResources(room);
   broadcastRoomUpdate(roomList, room);
