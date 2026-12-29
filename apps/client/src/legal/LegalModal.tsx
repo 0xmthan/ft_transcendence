@@ -1,6 +1,37 @@
+import { Link } from 'react-router';
 import Modal from '../ui/Modal.tsx';
-import { LEGAL_DOCUMENTS } from './legalContent.ts';
-import type { LegalPage } from './useLegalPage.ts';
+import { LEGAL_DOCUMENTS, type LegalPage } from './legalContent.ts';
+
+function LegalLink({ page, className }: { page: LegalPage; className: string }) {
+  return (
+    <Link to={`/${page}`} state={{ fromApp: true }} className={className}>
+      {LEGAL_DOCUMENTS[page].title}
+    </Link>
+  );
+}
+
+export function LegalFooter() {
+  const className = 'hover:text-snow focus-visible:text-snow focus-visible:underline focus-visible:outline-none';
+  return (
+    <p className="flex gap-2 text-caption text-snow/60">
+      <LegalLink page="privacy" className={className} />
+      <span aria-hidden>·</span>
+      <LegalLink page="terms" className={className} />
+    </p>
+  );
+}
+
+export function LegalLinks() {
+  const className =
+    'text-snow/70 underline underline-offset-2 hover:text-snow focus-visible:outline-2 focus-visible:outline-frost-400';
+
+  return (
+    <p className="max-w-xs text-caption leading-relaxed text-snow/60">
+      By continuing, you agree to our <LegalLink page="terms" className={className} /> and acknowledge our{' '}
+      <LegalLink page="privacy" className={className} />.
+    </p>
+  );
+}
 
 export default function LegalModal({ page, onClose }: { page: LegalPage; onClose: () => void }) {
   const doc = LEGAL_DOCUMENTS[page];
@@ -30,55 +61,5 @@ export default function LegalModal({ page, onClose }: { page: LegalPage; onClose
         ))}
       </div>
     </Modal>
-  );
-}
-
-function LegalLink({
-  page,
-  onOpen,
-  className,
-}: {
-  page: LegalPage;
-  onOpen: (page: LegalPage) => void;
-  className: string;
-}) {
-  return (
-    <a
-      href={`/${page}`}
-      className={className}
-      onClick={(event) => {
-        event.preventDefault();
-        onOpen(page);
-      }}
-    >
-      {LEGAL_DOCUMENTS[page].title}
-    </a>
-  );
-}
-
-export function LegalFooter({ onOpen }: { onOpen: (page: LegalPage) => void }) {
-  const className = 'hover:text-snow focus-visible:text-snow focus-visible:underline focus-visible:outline-none';
-  return (
-    <p className="flex gap-2 text-caption text-snow/60">
-      <LegalLink page="privacy" onOpen={onOpen} className={className} />
-      <span aria-hidden>·</span>
-      <LegalLink page="terms" onOpen={onOpen} className={className} />
-    </p>
-  );
-}
-
-export function LegalLinks({ onOpen }: { onOpen: (page: LegalPage) => void }) {
-  const link = (page: LegalPage) => (
-    <LegalLink
-      page={page}
-      onOpen={onOpen}
-      className="text-snow/70 underline underline-offset-2 hover:text-snow focus-visible:outline-2 focus-visible:outline-frost-400"
-    />
-  );
-
-  return (
-    <p className="max-w-xs text-caption leading-relaxed text-snow/60">
-      By continuing, you agree to our {link('terms')} and acknowledge our {link('privacy')}.
-    </p>
   );
 }
