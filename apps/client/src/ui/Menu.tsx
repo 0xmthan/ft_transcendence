@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 // showWorld: on small screens the menu keeps to the bottom, so the game stays visible above it
-// topLeft: navigation (back); topRight: account (username, log out)
+// topLeft: navigation (back); topRight: account (username, log out) and sound
 export function MenuScreen({
   open,
   showWorld = false,

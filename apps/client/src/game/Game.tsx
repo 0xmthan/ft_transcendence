@@ -9,6 +9,7 @@ import {
   CUSTOMISING,
   DEBUG_WORLD,
   MainScene,
+  MUTED,
   PLAYING,
   SELF_ID,
   type Customising,
@@ -22,6 +23,7 @@ interface GameProps {
   debugWorld: DebugWorld | null;
   character: CharacterConfig;
   customising: Customising | null;
+  muted: boolean;
 }
 
 const LOADED_AT = Date.now();
@@ -30,7 +32,7 @@ export default function Game(props: GameProps) {
   return <GameCanvas key={LOADED_AT} {...props} />;
 }
 
-function GameCanvas({ playing, selfId, campers, debugWorld, character, customising }: GameProps) {
+function GameCanvas({ playing, selfId, campers, debugWorld, character, customising, muted }: GameProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
 
@@ -73,6 +75,10 @@ function GameCanvas({ playing, selfId, campers, debugWorld, character, customisi
   useEffect(() => {
     gameRef.current?.registry.set(DEBUG_WORLD, debugWorld);
   }, [debugWorld]);
+
+  useEffect(() => {
+    gameRef.current?.registry.set(MUTED, muted);
+  }, [muted]);
 
   return <div ref={containerRef} style={{ position: 'fixed', inset: 0, overflow: 'hidden' }} />;
 }
