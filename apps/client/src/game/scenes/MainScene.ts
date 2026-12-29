@@ -28,6 +28,7 @@ import { FIRE_LEVELS, FireArt, loadFireArt } from '../world/FireArt.ts';
 import { FireGlow, loadFireGlow } from '../world/FireGlow.ts';
 import { Night } from '../world/Night.ts';
 import { Campfire } from '../entities/Campfire.ts';
+import { FirePrompt } from '../entities/FirePrompt.ts';
 import { Players } from '../entities/Players.ts';
 import { loadResources, Resources } from '../entities/Resources.ts';
 import { Snowballs, SNOWBALL_HEIGHT } from '../entities/Snowballs.ts';
@@ -91,6 +92,7 @@ export class MainScene extends Phaser.Scene {
   private customising: Customising | null = null;
   private night!: Night;
   private players!: Players;
+  private firePrompt!: FirePrompt;
   private snowballs!: Snowballs;
   private moveInput!: MoveInput;
   private inputSender!: InputSender;
@@ -137,6 +139,7 @@ export class MainScene extends Phaser.Scene {
     this.scenery.show(SCENERY);
     this.skins = new CharacterSkins(this);
     this.players = new Players(this, this.skins);
+    this.firePrompt = new FirePrompt(this);
     this.snowballs = new Snowballs(this);
     this.campers = new Campers(this, this.skins);
     this.menuCharacter = new MenuCharacter(this, this.skins);
@@ -215,6 +218,7 @@ export class MainScene extends Phaser.Scene {
     this.night.setNight(world.round.phase === 'night');
     this.resources.sync(world.resources);
     this.players.sync(world.players, world.selfId, this.character);
+    this.firePrompt.sync(world.self, this.fireLevel);
     this.sounds.hear({ players: world.players, fire: world.fire, round: world.round, snowballs: [] }, world.selfId);
     for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
     this.followCamera.follow(this.players.get(world.selfId) ?? FIRE_POINT);
@@ -228,6 +232,7 @@ export class MainScene extends Phaser.Scene {
     this.scenery.place(view);
     this.resources.place(view);
     this.players.place(view, delta);
+    this.firePrompt.place(view, this.fireLevel, this.time.now);
     this.snowballs.place(view, performance.now());
     this.placeMenuCharacter(view, delta);
   }
@@ -337,6 +342,7 @@ export class MainScene extends Phaser.Scene {
 
     this.resources.sync(snapshot.resources);
     this.players.sync(snapshot.players, this.selfId, this.character);
+    this.firePrompt.sync(self, this.fireLevel);
     for (const { ownerUserId, vx, vy } of this.snowballs.sync(snapshot.snowballs, arrival))
       this.players.get(ownerUserId)?.toss(vx, vy);
     this.sounds.hear(snapshot, this.selfId);
@@ -400,6 +406,7 @@ export class MainScene extends Phaser.Scene {
     this.night.reset();
     this.resources.clear();
     this.players.clear();
+    this.firePrompt.hide();
     this.snowballs.clear();
     this.skins.keepOnly(this.character);
     this.prediction.reset();

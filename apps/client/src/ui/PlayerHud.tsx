@@ -77,11 +77,7 @@ export function HudView({
     <>
       {hud !== null && (
         <>
-          <RoundHud
-            round={hud.round}
-            fire={hud.fire}
-            feedProgress={hud.interactionTarget?.kind === 'campfire' ? hud.interactionTarget.progress : 0}
-          />
+          <RoundHud round={hud.round} fire={hud.fire} />
           <Hotbar items={hotbarItems(hud)} selected={selected} />
         </>
       )}

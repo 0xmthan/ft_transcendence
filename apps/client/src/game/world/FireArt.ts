@@ -26,6 +26,9 @@ const FRAME_RATE = 12;
 const ART_SCALE = 0.4;
 const SPARK_KEY = 'fire-spark';
 
+// px from the middle of the fire to the side of its picture at scale 1
+export const fireHalfWidth = (level: number) => (LEVELS[level - 1].w * ART_SCALE) / 2;
+
 const key = (level: number, part: string) => `fire-${level}-${part}`;
 
 export function loadFireArt(scene: Phaser.Scene) {

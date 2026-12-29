@@ -7,6 +7,10 @@ import {
   SNOW,
   TORCH,
   updateTorch,
+  PLAYER,
+  fireFeedBox,
+  getFireLevelBaseWood,
+  getFireProgress,
   getFireMaxFuel,
   getCarryLimit,
   getFireRadius,
@@ -121,7 +125,7 @@ function botKeys(time: number): HeldKeys {
 }
 
 // a world without a server, for testing art and mechanics; development only
-// movement comes from @ft/shared, temperature and pickup copy apps/server/src/realtime (keep them the same)
+// movement comes from @ft/shared, temperature, pickup and feeding the fire copy apps/server/src/realtime (keep them the same)
 export class DebugWorld {
   readonly selfId = SELF_ID;
   readonly self = createPlayer(SELF_ID, 'You', PLACES.fire);
@@ -190,6 +194,7 @@ export class DebugWorld {
     const allPlayers = this.players;
     for (const player of allPlayers) this.updateTemperature(player, allPlayers, seconds);
     this.collect();
+    this.feedFire(keys.e, seconds);
 
     this.sinceNotify += seconds;
     if (this.sinceNotify >= NOTIFY_SECONDS) this.notify();
@@ -256,6 +261,7 @@ export class DebugWorld {
 
   setFireLevel(level: number) {
     this.fire.level = level;
+    this.fire.woodPool = getFireLevelBaseWood(level);
     this.fire.maxFuel = getFireMaxFuel(level);
     this.fire.fuel = this.fire.maxFuel;
     this.notify();
@@ -334,6 +340,37 @@ export class DebugWorld {
       inventory[resource.kind] += 1;
       return false;
     });
+  }
+
+  private feedFire(holding: boolean, seconds: number) {
+    const { self, fire } = this;
+    const box = fireFeedBox(fire.level);
+    const inReach =
+      Math.abs(self.x - box.x) < (PLAYER.width + box.width) / 2 &&
+      Math.abs(self.y - box.y) < (PLAYER.height + box.height) / 2;
+    if (!inReach) {
+      self.interactionTarget = null;
+      return;
+    }
+    const { wood } = self.inventory;
+    let progress = 0;
+    if (holding && wood > 0) {
+      progress = (self.interactionTarget?.progress ?? 0) + (seconds * 1000) / FIRE.interactionStrokeDuration;
+    }
+    self.interactionTarget = { targetId: 'fire', kind: 'campfire', progress: progress >= 1 ? 0 : progress };
+    if (progress < 1) return;
+
+    self.inventory.wood = 0;
+    const { level, requiredWood } = getFireProgress(fire.woodPool);
+    if (requiredWood !== null) fire.woodPool += wood;
+    const next = getFireProgress(fire.woodPool).level;
+    if (next > level) {
+      const { woodPool } = fire;
+      this.setFireLevel(next);
+      // the leftover counts for the next level, like on the server
+      if (getFireProgress(woodPool).requiredWood !== null) fire.woodPool = woodPool;
+    } else fire.fuel = Math.min(fire.fuel + wood * FIRE.woodFuelAmount, fire.maxFuel);
+    this.notify();
   }
 
   private notify() {

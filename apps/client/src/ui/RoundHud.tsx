@@ -6,15 +6,7 @@ import { clock } from './clock.ts';
 
 // day or night, the time left and the fire.. round is null in a duel
 // everything comes from the server
-export default function RoundHud({
-  round,
-  fire,
-  feedProgress,
-}: {
-  round: RoundState | null;
-  fire: FireState;
-  feedProgress: number; // 0 to 1 while E is held at the fire
-}) {
+export default function RoundHud({ round, fire }: { round: RoundState | null; fire: FireState }) {
   const { woodInPool, requiredWood } = getFireProgress(fire.woodPool);
   const fuel = fire.maxFuel > 0 ? fire.fuel / fire.maxFuel : 0;
   const low = fuel <= 0.25;
@@ -41,12 +33,6 @@ export default function RoundHud({
           {requiredWood === null ? 'max' : `${woodInPool}/${requiredWood}`}
         </span>
       </div>
-      {feedProgress > 0 && (
-        <div data-testid="fire-feed-progress" className="flex items-center gap-2">
-          <span className="text-snow/70">Hold E</span>
-          <ProgressBar value={feedProgress} label="Feed fire" className="flex-1" />
-        </div>
-      )}
     </Card>
   );
 }
