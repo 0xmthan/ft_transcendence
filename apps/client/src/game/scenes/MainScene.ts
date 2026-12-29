@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import {
+  DUEL,
   MAP,
   FIRE,
   SCENERY,
   SNOWBALL_MODES,
+  getFireRadius,
   getSpeedMultiplier,
   normalizeSnowballDirection,
   snowRadius,
@@ -101,6 +103,9 @@ export class MainScene extends Phaser.Scene {
   private readonly interpolation = new Interpolation();
   private lastSnapshotAt = 0;
   private mode: RoomMode = 'coop';
+  private matchStarted = false;
+  private matchEnded = false;
+  private duelPaused = false;
   private playing = false;
   // from the server, or from the debug world
   private fireLevel = 1;
@@ -161,7 +166,7 @@ export class MainScene extends Phaser.Scene {
     const onState = (snapshot: GameSnapshot) => this.applySnapshot(snapshot);
     const onSignal = ({ userId, signal }: { userId: number; signal: Signal }) => this.showSignal(userId, signal);
     const onHit = (event: SnowballHitEvent) => this.hitSnowball(event);
-    const onEnded = (result: MatchResult) => this.sounds.end(result.outcome);
+    const onEnded = (result: MatchResult) => this.playMatchEndSound(result);
     const onHidden = () => this.releaseKeys();
     socket.on('state', onState);
     socket.on('player:signal', onSignal);
@@ -192,19 +197,60 @@ export class MainScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
+    if (this.matchEnded === true && this.debugWorld === null) {
+      this.followCamera.update(delta);
+      this.night.update(0, this.fireLevel);
+      this.placeWorld(0);
+      return;
+    }
     if (this.debugWorld !== null) {
       this.updateDebugWorld(this.debugWorld, delta);
     } else if (this.selfId !== null) {
-      this.applyKeys(this.playing ? this.moveInput.held() : NO_KEYS);
+      let heldKeys = NO_KEYS;
+      if (this.playing === true && this.duelPaused === false) {
+        heldKeys = this.moveInput.held();
+      }
+      this.applyKeys(heldKeys);
       this.placePlayers(this.selfId);
     }
-    this.ground.setSnowRadius(snowRadius(this.fireLevel));
+    this.ground.setSnowRadius(this.targetSnowRadius());
     this.ground.update(delta);
     this.scenery.update(delta, this.ground.snowRadius);
     this.followCamera.update(delta);
     this.night.update(delta, this.fireLevel);
     this.placeWorld(delta);
     if (this.debugWorld !== null) this.debugOverlay?.draw(this.debugWorld, this.perspective);
+  }
+
+  private targetSnowRadius(): number {
+    if (this.selfId !== null && this.mode === 'duel') {
+      if (this.fireLevel <= 0) {
+        // push snow edge past the fire center so sudden death freezes the whole clearing
+        return -180;
+      }
+      return getFireRadius(this.fireLevel);
+    }
+    return snowRadius(this.fireLevel);
+  }
+
+  private playMatchEndSound(result: MatchResult) {
+    this.matchEnded = true;
+    this.sounds.stopLoops();
+    if (result.outcome === 'draw') {
+      return;
+    }
+    if (result.winnerUserId !== undefined) {
+      if (result.winnerUserId === null) {
+        return;
+      }
+      if (result.winnerUserId === this.selfId) {
+        this.sounds.end('won');
+      } else {
+        this.sounds.end('lost');
+      }
+      return;
+    }
+    this.sounds.end(result.outcome);
   }
 
   // no server, so nothing to predict or smooth; stands still while the menu is open
@@ -280,7 +326,9 @@ export class MainScene extends Phaser.Scene {
 
   // the server decides if we can throw.. we only say which way
   private throwSnowball(screenX: number, screenY: number) {
-    if (!this.playing || this.selfId === null || !socket.connected) return;
+    if (this.playing === false || this.duelPaused === true || this.selfId === null || socket.connected === false) {
+      return;
+    }
     const self = this.players.get(this.selfId);
     if (self === undefined) return;
     const aim = this.perspective.unproject(screenX, screenY, SNOWBALL_HEIGHT);
@@ -321,21 +369,35 @@ export class MainScene extends Phaser.Scene {
     this.clock.sync(snapshot.serverTime, now);
     const arrival = this.clock.toLocal(snapshot.serverTime);
 
+    this.mode = snapshot.mode;
+    this.fireLevel = snapshot.fire.level;
+    if (snapshot.phase === 'playing') {
+      this.matchEnded = false;
+    }
+    this.duelPaused = snapshot.mode === 'duel' && snapshot.duel !== null && snapshot.duel.pausedUntil !== null;
+
     const self = snapshot.players.find((state) => state.userId === this.selfId);
     // the server had only seen the keys we sent a full round trip before this arrived
     if (self !== undefined) {
-      this.prediction.setSpeedMultiplier(getSpeedMultiplier(self.body_temp));
+      let speedMultiplier = getSpeedMultiplier(self.body_temp);
+      if (snapshot.mode === 'duel' && self.sprinting === true) {
+        speedMultiplier = speedMultiplier * DUEL.sprintSpeedMultiplier;
+      }
+      this.prediction.setSpeedMultiplier(speedMultiplier);
       this.prediction.correct(self, arrival - roundTripMs(), arrival);
     }
-    this.mode = snapshot.mode;
-    this.fireLevel = snapshot.fire.level;
     this.prediction.setFireLevel(this.fireLevel);
-    // duels have no rounds, so no nights
-    this.night.setNight(snapshot.round?.phase === 'night');
+    if (this.matchStarted === false) {
+      this.matchStarted = true;
+      this.ground.resetSnowRadius(this.targetSnowRadius());
+      this.night.resetLightRadius(this.fireLevel);
+    }
+    const isDark = snapshot.mode === 'duel' || snapshot.round?.phase === 'night';
+    this.night.setNight(isDark);
     this.interpolation.add(snapshot.players, arrival);
 
     this.resources.sync(snapshot.resources);
-    this.players.sync(snapshot.players, this.selfId, this.character);
+    this.players.sync(snapshot.players, this.selfId, this.character, snapshot.mode === 'duel');
     for (const { ownerUserId, vx, vy } of this.snowballs.sync(snapshot.snowballs, arrival))
       this.players.get(ownerUserId)?.toss(vx, vy);
     this.sounds.hear(snapshot, this.selfId);
@@ -394,6 +456,10 @@ export class MainScene extends Phaser.Scene {
   }
 
   private clearWorld() {
+    this.mode = 'coop';
+    this.matchStarted = false;
+    this.matchEnded = false;
+    this.duelPaused = false;
     this.fireLevel = 1;
     this.ground.resetSnowRadius(snowRadius(1));
     this.night.reset();

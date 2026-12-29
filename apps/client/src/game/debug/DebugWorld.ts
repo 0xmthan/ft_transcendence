@@ -18,6 +18,7 @@ import {
   SCENERY,
   SCENERY_VARIANTS,
   treeObstacles,
+  type DuelState,
   type FireState,
   type Obstacle,
   type HeldKeys,
@@ -25,6 +26,7 @@ import {
   type PlayerState,
   type Position,
   type ResourceKind,
+  type RoomMode,
   type RoundPhase,
   type RoundState,
   type SceneryPiece,
@@ -50,10 +52,14 @@ export const PLACES = {
 // what the panel and the HUD show
 export interface DebugView {
   userId: number;
+  mode: RoomMode;
   x: number;
   y: number;
   body_temp: number;
   exhausted: boolean;
+  sprinting: boolean;
+  sprintRemainingMs: number;
+  sprintCooldownMs: number;
   health: number;
   inventory: PlayerInventory;
   temperature: TemperatureMode;
@@ -63,6 +69,8 @@ export interface DebugView {
   interactionTarget: PlayerState['interactionTarget'];
   fire: FireState;
   round: RoundState;
+  duel: DuelState | null;
+  pauseRemainingSeconds: number | null;
   players: PlayerState[];
 }
 
@@ -78,6 +86,7 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     health: HEALTH.max,
     huddling: false,
     sprinting: false,
+    sprintRemainingMs: 0,
     sprintCooldownMs: 0,
     exhausted: false,
     inventory: { wood: 0, stone: 0 },
@@ -319,11 +328,15 @@ export class DebugWorld {
   private createView(): DebugView {
     return {
       userId: this.selfId,
+      mode: 'coop',
       x: Math.round(this.self.x),
       y: Math.round(this.self.y),
       body_temp: this.self.body_temp,
       health: this.self.health,
       exhausted: this.self.exhausted,
+      sprinting: false,
+      sprintRemainingMs: 0,
+      sprintCooldownMs: 0,
       inventory: { ...this.self.inventory },
       temperature: this.temperature,
       botCount: this.bots.length,
@@ -332,6 +345,8 @@ export class DebugWorld {
       interactionTarget: this.self.interactionTarget,
       fire: { ...this.fire },
       round: this.round,
+      duel: null,
+      pauseRemainingSeconds: null,
       players: this.players.map((player) => ({ ...player })),
     };
   }

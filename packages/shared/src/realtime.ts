@@ -91,6 +91,7 @@ export interface PlayerState {
   health: number;
   huddling: boolean;
   sprinting: boolean;
+  sprintRemainingMs: number;
   sprintCooldownMs: number;
   interactionTarget: PlayerInteractionState | null;
 }

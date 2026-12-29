@@ -275,25 +275,22 @@ function applyPlayerKnockback(player: RoomPlayer, deltaSeconds: number, obstacle
   }
 }
 
-// advances duel-only Shift sprint burst timer and cooldown on the server
+// advances duel-only Shift sprint: 1s burst when ready, then 7s recharge starting from 0
 function stepDuelSprint(player: RoomPlayer, deltaMs: number): void {
   if (player.sprintRemainingMs > 0) {
     player.sprintRemainingMs = Math.max(player.sprintRemainingMs - deltaMs, 0);
+    return;
   }
+
   if (player.sprintCooldownMs > 0) {
     player.sprintCooldownMs = Math.max(player.sprintCooldownMs - deltaMs, 0);
+    return;
   }
 
   const moving =
     player.input.up === true || player.input.down === true || player.input.left === true || player.input.right === true;
 
-  if (
-    player.input.shift === true &&
-    moving === true &&
-    player.exhausted === false &&
-    player.sprintRemainingMs === 0 &&
-    player.sprintCooldownMs === 0
-  ) {
+  if (player.input.shift === true && moving === true && player.exhausted === false) {
     player.sprintRemainingMs = DUEL.sprintDurationMs;
     player.sprintCooldownMs = DUEL.sprintCooldownMs;
   }
@@ -448,6 +445,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
     health: player.health,
     huddling: player.huddling,
     sprinting: player.sprintRemainingMs > 0,
+    sprintRemainingMs: Math.round(player.sprintRemainingMs),
     sprintCooldownMs: Math.round(player.sprintCooldownMs),
     exhausted: player.exhausted,
     inventory: {

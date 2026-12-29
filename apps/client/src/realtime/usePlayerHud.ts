@@ -1,24 +1,33 @@
 import { useEffect, useState } from 'react';
 import { socket } from './socket.ts';
 import type {
+  DuelState,
   FireState,
   GameSnapshot,
   PlayerInteractionState,
   PlayerInventory,
   PlayerState,
+  RoomMode,
   RoundState,
 } from '@ft/shared';
 
 export interface PlayerHudState {
   userId: number;
+  mode: RoomMode;
   body_temp: number;
   health: number;
   exhausted: boolean;
+  sprinting: boolean;
+  sprintRemainingMs: number;
+  sprintCooldownMs: number;
   inventory: PlayerInventory;
   interactionTarget: PlayerInteractionState | null;
   fire: FireState;
   // null in a duel
   round: RoundState | null;
+  // null in co-op
+  duel: DuelState | null;
+  pauseRemainingSeconds: number | null;
   // everyone in the room, us included
   players: PlayerState[];
 }
@@ -42,15 +51,25 @@ export function usePlayerHud(userId: number | null): PlayerHudState | null {
         setHud(null);
         return;
       }
+      let pauseRemainingSeconds: number | null = null;
+      if (snapshot.duel !== null && snapshot.duel.pausedUntil !== null) {
+        pauseRemainingSeconds = Math.max(0, Math.ceil((snapshot.duel.pausedUntil - snapshot.serverTime) / 1000));
+      }
       setHud({
         userId,
+        mode: snapshot.mode,
         body_temp: player.body_temp,
         health: player.health,
         exhausted: player.exhausted,
+        sprinting: player.sprinting,
+        sprintRemainingMs: player.sprintRemainingMs,
+        sprintCooldownMs: player.sprintCooldownMs,
         inventory: player.inventory,
         interactionTarget: player.interactionTarget,
         fire: snapshot.fire,
         round: snapshot.round,
+        duel: snapshot.duel,
+        pauseRemainingSeconds,
         players: snapshot.players,
       });
     };

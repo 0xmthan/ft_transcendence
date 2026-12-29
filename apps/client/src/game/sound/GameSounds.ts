@@ -2,11 +2,13 @@ import Phaser from 'phaser';
 import {
   FIRE,
   HEALTH,
+  getFireRadius,
   isInSnow,
   type GameSnapshot,
   type MatchOutcome,
   type PlayerState,
   type Position,
+  type RoomMode,
   type RoundPhase,
   type SnowballHitEvent,
 } from '@ft/shared';
@@ -22,7 +24,16 @@ const SHELTERED_BLIZZARD = 0.6;
 const LOOP_FADE_MS = 300;
 
 // the part of a snapshot that makes sound
-export type HeardWorld = Pick<GameSnapshot, 'players' | 'fire' | 'round' | 'snowballs'>;
+export type HeardWorld = Pick<GameSnapshot, 'players' | 'fire' | 'round' | 'snowballs'> & {
+  mode?: RoomMode;
+};
+
+function isInSnowZone(x: number, y: number, fireLevel: number, mode: RoomMode): boolean {
+  if (mode === 'duel') {
+    return Math.hypot(x - FIRE.x, y - FIRE.y) > getFireRadius(fireLevel);
+  }
+  return isInSnow(x, y, fireLevel);
+}
 
 interface Heard {
   wood: number;
@@ -56,7 +67,7 @@ export class GameSounds {
     loadSounds(scene);
   }
 
-  hear({ players, fire, round, snowballs }: HeardWorld, selfId: number) {
+  hear({ players, fire, round, snowballs, mode = 'coop' }: HeardWorld, selfId: number) {
     const self = players.find((player) => player.userId === selfId);
     if (self === undefined) return;
     this.ear = { x: self.x, y: self.y };
@@ -88,8 +99,8 @@ export class GameSounds {
       this.lastShiverAt = now;
       this.play('shiver');
     }
-    this.walk(players, fire.level);
-    this.playLoops(self, next, now);
+    this.walk(players, fire.level, mode);
+    this.playLoops(self, next, mode, now);
   }
 
   hit({ x, y, targetKind }: SnowballHitEvent) {
@@ -101,7 +112,15 @@ export class GameSounds {
   }
 
   end(outcome: MatchOutcome) {
+    if (outcome === 'draw') {
+      return;
+    }
     this.play(outcome === 'won' ? 'win' : 'lose');
+  }
+
+  stopLoops() {
+    for (const loop of this.loops.values()) loop.destroy();
+    this.loops.clear();
   }
 
   // when a match is over or we leave it
@@ -109,11 +128,10 @@ export class GameSounds {
     this.heard = null;
     this.lastShiverAt = -Infinity;
     this.walks.clear();
-    for (const loop of this.loops.values()) loop.destroy();
-    this.loops.clear();
+    this.stopLoops();
   }
 
-  private walk(players: PlayerState[], fireLevel: number) {
+  private walk(players: PlayerState[], fireLevel: number, mode: RoomMode) {
     for (const { userId, x, y } of players) {
       const last = this.walks.get(userId) ?? { x, y, distance: 0 };
       const moved = Math.hypot(x - last.x, y - last.y);
@@ -121,17 +139,17 @@ export class GameSounds {
       let distance = moved > STRIDE ? 0 : last.distance + moved;
       if (distance >= STRIDE) {
         distance -= STRIDE;
-        this.play('step', { x, y }, isInSnow(x, y, fireLevel) ? 1 : BARE_GROUND_STEP);
+        this.play('step', { x, y }, isInSnowZone(x, y, fireLevel, mode) ? 1 : BARE_GROUND_STEP);
       }
       this.walks.set(userId, { x, y, distance });
     }
   }
 
-  private playLoops(self: PlayerState, { level, phase }: Heard, now: number) {
+  private playLoops(self: PlayerState, { level, phase }: Heard, mode: RoomMode, now: number) {
     const fade = Math.min((now - this.lastLoopsAt) / LOOP_FADE_MS, 1);
     this.lastLoopsAt = now;
-    const night = phase === 'night';
-    const blizzard = isInSnow(self.x, self.y, level) ? 1 : SHELTERED_BLIZZARD;
+    const night = phase === 'night' || mode === 'duel';
+    const blizzard = isInSnowZone(self.x, self.y, level, mode) ? 1 : SHELTERED_BLIZZARD;
     this.playLoop('loop-fire', level === 0 ? 0 : this.loudness(FIRE) * (0.7 + 0.1 * level), fade);
     this.playLoop('loop-wind', night ? 0 : 1, fade);
     this.playLoop('loop-blizzard', night ? blizzard : 0, fade);

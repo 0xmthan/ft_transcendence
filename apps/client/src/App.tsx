@@ -69,11 +69,12 @@ export default function App() {
   const canStart = room?.phase === 'waiting' && !roomDisabled && startProblem(room, userId) === null;
   const canPlayAgain = room?.phase === 'ended' && !roomDisabled && room.hostUserId === userId;
   const playable = debugging || room?.phase === 'playing';
+  const inMatch = playable || room?.phase === 'ended';
   const menuOpen = menuWanted || !playable;
   const overlayOpen = menuOpen || isSubPage;
   const campers = useMemo(
-    () => (room === null || playable ? null : room.players.filter((player) => player.userId !== userId)),
-    [room, playable, userId],
+    () => (room === null || inMatch ? null : room.players.filter((player) => player.userId !== userId)),
+    [room, inMatch, userId],
   );
   const [wasPlayable, setWasPlayable] = useState(playable);
   if (playable !== wasPlayable) {
@@ -341,7 +342,7 @@ export default function App() {
     <>
       <Game
         playing={!overlayOpen && legalPage === null}
-        selfId={playable && !debugging ? userId : null}
+        selfId={inMatch && !debugging ? userId : null}
         campers={campers}
         debugWorld={debugWorld}
         character={character.saved}
@@ -390,8 +391,8 @@ export default function App() {
           </Routes>
         </MenuScreen>
       </div>
-      <RoomNotices notices={notices} belowHud={!overlayOpen && room?.mode === 'coop'} onDone={dismissNotice} />
-      {username !== null && <PingBadge status={connection} />}
+      <RoomNotices notices={notices} belowHud={!overlayOpen && room !== null} onDone={dismissNotice} />
+      {username !== null && <PingBadge status={connection} centered={!overlayOpen && legalPage === null} />}
       {import.meta.env.DEV && debugWorld !== null && !overlayOpen && legalPage === null && (
         <DebugPanel world={debugWorld} />
       )}

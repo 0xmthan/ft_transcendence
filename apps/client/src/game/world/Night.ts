@@ -42,6 +42,10 @@ export class Night {
     this.started = true;
   }
 
+  resetLightRadius(fireLevel: number) {
+    this.lightRadius = getFireRadius(fireLevel);
+  }
+
   reset() {
     this.started = false;
     this.amount = 0;

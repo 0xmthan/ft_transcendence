@@ -5,24 +5,22 @@ export interface DuelFireStage {
   endsAtSeconds: number;
 }
 
-// shared 1v1 snowball duel configuration: 2-minute match starting at max fire level (4)
-// fire drops 4 -> 3 -> 2 -> 1 -> 0 over time while darkness and snow close in around it
+// shared 1v1 snowball duel configuration: 3 fire stages of 20s (level 3 -> 2 -> 1) plus 10s after the fire goes out
 export const DUEL = {
-  durationSeconds: 120,
-  startFireLevel: 4,
+  durationSeconds: 70,
+  startFireLevel: 3,
   fireStages: [
-    { level: 4, endsAtSeconds: 30 },
-    { level: 3, endsAtSeconds: 60 },
-    { level: 2, endsAtSeconds: 85 },
-    { level: 1, endsAtSeconds: 105 },
+    { level: 3, endsAtSeconds: 20 },
+    { level: 2, endsAtSeconds: 40 },
+    { level: 1, endsAtSeconds: 60 },
   ] as readonly DuelFireStage[],
   heatPerSecond: 18,
   coolPerSecond: 14,
   freezeDamagePerSecond: 10,
   spawnRadius: 200,
   sprintSpeedMultiplier: 1.75,
-  sprintDurationMs: 1200,
-  sprintCooldownMs: 5000,
+  sprintDurationMs: 1000,
+  sprintCooldownMs: 7000,
 } as const;
 
 export interface DuelState {
@@ -30,7 +28,6 @@ export interface DuelState {
   totalSeconds: number;
   fireLevel: number;
   fireRadius: number;
-  suddenDeath: boolean;
   pausedUntil: number | null;
   pausedByUserId: number | null;
 }
@@ -76,7 +73,6 @@ export function getDuelState(
     totalSeconds: DUEL.durationSeconds,
     fireLevel,
     fireRadius,
-    suddenDeath: fireLevel === 0,
     pausedUntil,
     pausedByUserId,
   };
