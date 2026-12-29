@@ -59,7 +59,7 @@ function tickRoom(roomList: RoomStore, room: Room): void {
     deltaSeconds = MAX_DELTA_SECONDS;
   }
 
-  if (room.mode === 'duel' && room.pausedUntil !== null) {
+  if (room.mode === 'duel' && room.pausedUntil !== null && room.pausedUntil !== undefined) {
     room.tick++;
     const pausedSnapshot = buildGameSnapshot(room);
     roomList.socketServer.to(room.code).emit('state', pausedSnapshot);
@@ -80,7 +80,7 @@ function tickRoom(roomList: RoomStore, room: Room): void {
     }
   }
 
-  stepPlayers(room.players, deltaSeconds, room.fire.level);
+  stepPlayers(room.players, deltaSeconds, room.fire.level, room.mode);
   const snowballHits = stepSnowballs(room, deltaSeconds);
   let hitIndex = 0;
   while (hitIndex < snowballHits.length) {
@@ -164,6 +164,8 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     knockbackVx: 0,
     knockbackVy: 0,
     knockbackRemainingMs: 0,
+    sprintRemainingMs: 0,
+    sprintCooldownMs: 0,
     reconnectTimer: null,
     body_temp: INITIAL_BODY_TEMP,
     health: HEALTH.max,

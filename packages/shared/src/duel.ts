@@ -20,6 +20,9 @@ export const DUEL = {
   coolPerSecond: 14,
   freezeDamagePerSecond: 10,
   spawnRadius: 200,
+  sprintSpeedMultiplier: 1.75,
+  sprintDurationMs: 1200,
+  sprintCooldownMs: 5000,
 } as const;
 
 export interface DuelState {

@@ -77,6 +77,8 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     body_temp: FIRE.maxTemp,
     health: HEALTH.max,
     huddling: false,
+    sprinting: false,
+    sprintCooldownMs: 0,
     exhausted: false,
     inventory: { wood: 0, stone: 0 },
     interactionTarget: null,
@@ -108,7 +110,7 @@ function hasNearbyPlayer(player: PlayerState, allPlayers: PlayerState[]): boolea
 // bots walk in a square, so every facing direction can be checked
 function botKeys(time: number): HeldKeys {
   const side = Math.floor(time / BOT_TURN_SECONDS) % 4;
-  return { right: side === 0, down: side === 1, left: side === 2, up: side === 3, e: false };
+  return { right: side === 0, down: side === 1, left: side === 2, up: side === 3, e: false, shift: false };
 }
 
 // a world without a server, for testing art and mechanics; development only

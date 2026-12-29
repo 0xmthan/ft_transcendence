@@ -71,6 +71,7 @@ export interface PlayerInputState {
   left: boolean;
   right: boolean;
   e: boolean;
+  shift: boolean;
 }
 
 export interface RoomPlayer extends Box {
@@ -86,6 +87,8 @@ export interface RoomPlayer extends Box {
   knockbackVx: number;
   knockbackVy: number;
   knockbackRemainingMs: number;
+  sprintRemainingMs: number;
+  sprintCooldownMs: number;
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   body_temp: number;
   health: number;
@@ -147,6 +150,7 @@ export function createEmptyInput(): PlayerInputState {
     left: false,
     right: false,
     e: false,
+    shift: false,
   };
 }
 
@@ -236,6 +240,8 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>, mode: Roo
     player.knockbackVx = 0;
     player.knockbackVy = 0;
     player.knockbackRemainingMs = 0;
+    player.sprintRemainingMs = 0;
+    player.sprintCooldownMs = 0;
     player.interactionTarget = null;
     player.activeInteractionKey = null;
     player.strokeAmountMs = 0;
@@ -269,11 +275,41 @@ function applyPlayerKnockback(player: RoomPlayer, deltaSeconds: number, obstacle
   }
 }
 
+// advances duel-only Shift sprint burst timer and cooldown on the server
+function stepDuelSprint(player: RoomPlayer, deltaMs: number): void {
+  if (player.sprintRemainingMs > 0) {
+    player.sprintRemainingMs = Math.max(player.sprintRemainingMs - deltaMs, 0);
+  }
+  if (player.sprintCooldownMs > 0) {
+    player.sprintCooldownMs = Math.max(player.sprintCooldownMs - deltaMs, 0);
+  }
+
+  const moving =
+    player.input.up === true || player.input.down === true || player.input.left === true || player.input.right === true;
+
+  if (
+    player.input.shift === true &&
+    moving === true &&
+    player.exhausted === false &&
+    player.sprintRemainingMs === 0 &&
+    player.sprintCooldownMs === 0
+  ) {
+    player.sprintRemainingMs = DUEL.sprintDurationMs;
+    player.sprintCooldownMs = DUEL.sprintCooldownMs;
+  }
+}
+
 //advances every connected player's position for one tick based on their held keys and deltaSeconds
 //the movement rules are in packages/shared because the client predicts its own player with the same function
-export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: number, fireLevel: number): void {
+export function stepPlayers(
+  players: Map<number, RoomPlayer>,
+  deltaSeconds: number,
+  fireLevel: number,
+  mode: RoomMode = 'coop',
+): void {
   const playerList = Array.from(players.values());
   const obstacles = worldObstacles(fireLevel);
+  const deltaMs = deltaSeconds * 1000;
   let index = 0;
 
   while (index < playerList.length) {
@@ -284,7 +320,14 @@ export function stepPlayers(players: Map<number, RoomPlayer>, deltaSeconds: numb
       continue;
     }
 
-    const speedMultiplier = getSpeedMultiplier(player.body_temp);
+    let speedMultiplier = getSpeedMultiplier(player.body_temp);
+    if (mode === 'duel') {
+      stepDuelSprint(player, deltaMs);
+      if (player.sprintRemainingMs > 0) {
+        speedMultiplier = speedMultiplier * DUEL.sprintSpeedMultiplier;
+      }
+    }
+
     const next = movePlayer(player, player.input, deltaSeconds, speedMultiplier, obstacles);
     player.x = next.x;
     player.y = next.y;
@@ -404,6 +447,8 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
     body_temp: player.body_temp,
     health: player.health,
     huddling: player.huddling,
+    sprinting: player.sprintRemainingMs > 0,
+    sprintCooldownMs: Math.round(player.sprintCooldownMs),
     exhausted: player.exhausted,
     inventory: {
       wood: player.inventory.wood,

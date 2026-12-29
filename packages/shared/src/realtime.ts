@@ -50,6 +50,7 @@ export const inputSchema = zod.object({
   left: zod.boolean(),
   right: zod.boolean(),
   e: zod.boolean(),
+  shift: zod.boolean().default(false),
 });
 
 export type PlayerInput = zod.infer<typeof inputSchema>;
@@ -89,6 +90,8 @@ export interface PlayerState {
   inventory: PlayerInventory;
   health: number;
   huddling: boolean;
+  sprinting: boolean;
+  sprintCooldownMs: number;
   interactionTarget: PlayerInteractionState | null;
 }
 
