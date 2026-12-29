@@ -3,6 +3,7 @@ import {
   MAP,
   FIRE,
   SCENERY,
+  SNOWBALL_MODES,
   getSpeedMultiplier,
   normalizeSnowballDirection,
   snowRadius,
@@ -10,6 +11,7 @@ import {
   type HeldKeys,
   type MatchResult,
   type PlayerState,
+  type RoomMode,
   type Signal,
   type SnowballHitEvent,
 } from '@ft/shared';
@@ -98,6 +100,7 @@ export class MainScene extends Phaser.Scene {
   private readonly prediction = new Prediction();
   private readonly interpolation = new Interpolation();
   private lastSnapshotAt = 0;
+  private mode: RoomMode = 'coop';
   private playing = false;
   // from the server, or from the debug world
   private fireLevel = 1;
@@ -287,9 +290,20 @@ export class MainScene extends Phaser.Scene {
 
   private hitSnowball(event: SnowballHitEvent) {
     if (this.selfId === null) return;
-    const target = event.targetUserId === null ? undefined : this.players.get(event.targetUserId);
+    const { ownerUserId, targetUserId, vx, vy } = event;
+    const target = targetUserId === null ? undefined : this.players.get(targetUserId);
+    target?.shove();
+    if (targetUserId === this.selfId) this.knockBackSelf(vx, vy);
+    // from very close it hits before we ever saw it fly
+    if (!this.snowballs.has(event.id)) this.players.get(ownerUserId)?.toss(vx, vy);
     this.snowballs.hit(event.id, target ?? event);
     this.sounds.hit(event);
+  }
+
+  private knockBackSelf(vx: number, vy: number) {
+    const direction = normalizeSnowballDirection(vx, vy);
+    const speed = SNOWBALL_MODES[this.mode].playerKnockbackSpeed;
+    if (direction !== null) this.prediction.knockBack(direction.x * speed, direction.y * speed);
   }
 
   private placePlayers(selfId: number) {
@@ -311,8 +325,9 @@ export class MainScene extends Phaser.Scene {
     // the server had only seen the keys we sent a full round trip before this arrived
     if (self !== undefined) {
       this.prediction.setSpeedMultiplier(getSpeedMultiplier(self.body_temp));
-      this.prediction.correct(self, arrival - roundTripMs());
+      this.prediction.correct(self, arrival - roundTripMs(), arrival);
     }
+    this.mode = snapshot.mode;
     this.fireLevel = snapshot.fire.level;
     this.prediction.setFireLevel(this.fireLevel);
     // duels have no rounds, so no nights

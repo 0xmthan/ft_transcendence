@@ -156,6 +156,10 @@ export class Player {
     this.progress = 0;
   }
 
+  shove() {
+    this.motion.shove();
+  }
+
   showSignal(signal: Signal) {
     this.signalBubble.setText(SIGNAL_LABELS[signal]);
     this.signalUntil = performance.now() + SIGNAL.showMs;

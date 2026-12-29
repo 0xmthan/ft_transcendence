@@ -109,6 +109,10 @@ export class Snowballs {
     return thrown;
   }
 
+  has(id: number) {
+    return this.flights.has(id);
+  }
+
   // where: the point it hit, or the player as we see them
   hit(id: number, where: Position) {
     this.burst(where, SNOWBALL_HEIGHT);
