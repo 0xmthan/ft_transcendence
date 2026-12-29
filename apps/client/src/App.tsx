@@ -21,6 +21,7 @@ import PingBadge from './ui/PingBadge.tsx';
 import { PlayerHud } from './ui/PlayerHud.tsx';
 import RoomNotices from './ui/RoomNotices.tsx';
 import { JoinPanel, RoomMessage, RoomPanel } from './ui/RoomPanels.tsx';
+import { useMuted } from './ui/useMuted.ts';
 
 type MenuKind = 'main' | 'auth' | 'create' | 'join' | 'room' | 'pause' | 'customise';
 
@@ -63,6 +64,7 @@ export default function App() {
     setWasPlayable(playable);
     setMenuOpen(false);
   }
+  const sound = useMuted();
   const legal = useLegalPage();
   const character = useCharacter(me.data ?? null);
 
@@ -176,13 +178,21 @@ export default function App() {
         debugWorld={debugWorld}
         character={character.saved}
         customising={menu === 'customise' ? character.customising : null}
+        muted={sound.muted}
       />
       <div className="pointer-events-none fixed inset-0" inert={legal.page !== null}>
         <MenuScreen
           open={menuOpen}
           showWorld={menu === 'customise'}
           topLeft={topLeft}
-          topRight={topRight}
+          topRight={
+            <>
+              {topRight}
+              <Button variant="text" active={false} icon={sound.muted ? 'volumeOff' : 'volume'} onClick={sound.toggle}>
+                {sound.muted ? 'Sound off' : 'Sound on'}
+              </Button>
+            </>
+          }
           footer={<LegalFooter onOpen={legal.open} />}
         >
           {menu === 'main' && (

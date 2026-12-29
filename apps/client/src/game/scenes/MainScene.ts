@@ -7,8 +7,10 @@ import {
   snowRadius,
   type GameSnapshot,
   type HeldKeys,
+  type MatchResult,
   type PlayerState,
   type Signal,
+  type SnowballHitEvent,
 } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
@@ -30,6 +32,7 @@ import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
 import { listenForSignals } from '../input/SignalInput.ts';
 import { DebugOverlay } from '../debug/DebugOverlay.ts';
 import type { DebugWorld } from '../debug/DebugWorld.ts';
+import { GameSounds } from '../sound/GameSounds.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
 import { Interpolation } from '../net/Interpolation.ts';
 import { Prediction } from '../net/Prediction.ts';
@@ -45,6 +48,7 @@ export const CAMPERS = 'campers';
 export const DEBUG_WORLD = 'debugWorld';
 export const CHARACTER = 'character';
 export const CUSTOMISING = 'customising';
+export const MUTED = 'muted';
 
 export interface Customising {
   config: CharacterConfig;
@@ -85,6 +89,7 @@ export class MainScene extends Phaser.Scene {
   private moveInput!: MoveInput;
   private inputSender!: InputSender;
   private followCamera!: FollowCamera;
+  private sounds!: GameSounds;
   private readonly clock = new ServerClock();
   private readonly prediction = new Prediction();
   private readonly interpolation = new Interpolation();
@@ -134,6 +139,9 @@ export class MainScene extends Phaser.Scene {
     listenForSignals(this, (signal) => this.sendSignal(signal));
     this.followCamera = new FollowCamera(this, FIRE_POINT, this.perspective);
 
+    this.sounds = new GameSounds(this);
+
+    this.watchRegistry(MUTED, (value) => this.sound.setMute(value === true));
     this.watchRegistry(CHARACTER, (value) => this.setCharacter(value as CharacterConfig | undefined));
     this.watchRegistry(CUSTOMISING, (value) => this.setCustomising((value as Customising | null | undefined) ?? null));
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
@@ -142,17 +150,22 @@ export class MainScene extends Phaser.Scene {
     this.watchRegistry(DEBUG_WORLD, (value) => this.setDebugWorld((value as DebugWorld | null | undefined) ?? null));
 
     const onState = (snapshot: GameSnapshot) => this.applySnapshot(snapshot);
-    const onSignal = ({ userId, signal }: { userId: number; signal: Signal }) =>
-      this.players.get(userId)?.showSignal(signal);
+    const onSignal = ({ userId, signal }: { userId: number; signal: Signal }) => this.showSignal(userId, signal);
+    const onHit = (event: SnowballHitEvent) => this.sounds.hit(event);
+    const onEnded = (result: MatchResult) => this.sounds.end(result.outcome);
     const onHidden = () => this.releaseKeys();
     socket.on('state', onState);
     socket.on('player:signal', onSignal);
+    socket.on('snowball:hit', onHit);
+    socket.on('room:ended', onEnded);
     this.game.events.on(Phaser.Core.Events.HIDDEN, onHidden);
 
     // destroying the game (React unmount) doesn't emit SHUTDOWN, only DESTROY
     const cleanUp = () => {
       socket.off('state', onState);
       socket.off('player:signal', onSignal);
+      socket.off('snowball:hit', onHit);
+      socket.off('room:ended', onEnded);
       this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden);
       this.skins.close();
     };
@@ -192,6 +205,7 @@ export class MainScene extends Phaser.Scene {
     this.night.setNight(world.round.phase === 'night');
     this.resources.sync(world.resources);
     this.players.sync(world.players, world.selfId, this.character);
+    this.sounds.hear({ players: world.players, fire: world.fire, round: world.round, snowballs: [] }, world.selfId);
     for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
     this.followCamera.follow(this.players.get(world.selfId) ?? FIRE_POINT);
   }
@@ -243,8 +257,15 @@ export class MainScene extends Phaser.Scene {
 
   // our own bubble also waits for the server, so we see what the others see
   private sendSignal(signal: Signal) {
-    if (this.debugWorld !== null) this.players.get(this.debugWorld.selfId)?.showSignal(signal);
+    if (this.debugWorld !== null) this.showSignal(this.debugWorld.selfId, signal);
     else if (this.selfId !== null && socket.connected) socket.emit('signal', signal);
+  }
+
+  private showSignal(userId: number, signal: Signal) {
+    const player = this.players.get(userId);
+    if (player === undefined) return;
+    player.showSignal(signal);
+    this.sounds.signal(player);
   }
 
   private placePlayers(selfId: number) {
@@ -276,6 +297,7 @@ export class MainScene extends Phaser.Scene {
 
     this.resources.sync(snapshot.resources);
     this.players.sync(snapshot.players, this.selfId, this.character);
+    this.sounds.hear(snapshot, this.selfId);
     this.followCamera.follow(this.players.get(this.selfId) ?? FIRE_POINT);
   }
 
@@ -340,6 +362,7 @@ export class MainScene extends Phaser.Scene {
     this.prediction.reset();
     this.interpolation.clear();
     this.clock.reset();
+    this.sounds.reset();
     this.followCamera.follow(FIRE_POINT);
   }
 
