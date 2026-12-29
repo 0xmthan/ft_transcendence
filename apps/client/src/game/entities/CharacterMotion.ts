@@ -1,5 +1,8 @@
 import type { CharacterPose } from './CharacterSkins.ts';
 
+// as long as the toss animations
+const TOSS_MS = 400;
+
 // turns the positions of a player into what its character does..
 export class CharacterMotion {
   readonly pose: CharacterPose = { anim: 'idleStraight', view: 'front', flip: false };
@@ -10,6 +13,14 @@ export class CharacterMotion {
   private last: { x: number; y: number } | null = null;
   private velocityX = 0;
   private velocityY = 0;
+  private tossLeft = 0;
+
+  toss(x: number, y: number) {
+    const length = Math.hypot(x, y);
+    if (length === 0) return;
+    this.tossLeft = TOSS_MS;
+    this.face(x / length, y / length);
+  }
 
   update(x: number, y: number, delta: number) {
     if (delta <= 0) return;
@@ -22,6 +33,13 @@ export class CharacterMotion {
     this.velocityX += ((dx * 1000) / delta - this.velocityX) * ease;
     this.velocityY += ((dy * 1000) / delta - this.velocityY) * ease;
     const speed = Math.hypot(this.velocityX, this.velocityY);
+
+    this.tossLeft -= delta;
+    if (this.tossLeft > 0) {
+      this.rate = 1;
+      this.pose.anim = speed < 20 ? 'toss' : 'tossWalk';
+      return;
+    }
 
     if (speed < 20) {
       this.gait = 'idle';

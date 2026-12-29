@@ -81,8 +81,9 @@ export class Snowballs {
     this.scene = scene;
   }
 
-  // at: when the server sent these, on our clock
-  sync(states: readonly SnowballState[], at: number) {
+  // at: when the server sent these, on our clock.. returns the ones that were just thrown
+  sync(states: readonly SnowballState[], at: number): SnowballState[] {
+    const thrown = states.filter(({ id }) => !this.flights.has(id));
     for (const state of states) {
       const flight = this.flights.get(state.id);
       if (flight !== undefined) {
@@ -105,6 +106,7 @@ export class Snowballs {
       this.burst(state, heightAfter(Math.hypot(state.x - start.x, state.y - start.y)));
       this.remove(id);
     }
+    return thrown;
   }
 
   // where: the point it hit, or the player as we see them
@@ -131,15 +133,17 @@ export class Snowballs {
     const y = state.y + state.vy * seconds;
     const ground = view.project(x, y);
     const height = heightAfter(Math.hypot(x - start.x, y - start.y));
+    // still in the hand
+    const visible = time >= startedAt;
     image
       .setPosition(ground.x, ground.y - height * ground.scale)
       .setScale((SNOWBALL.radius / ART_RADIUS) * ground.scale)
       .setDepth(ground.y)
-      .setVisible(true);
+      .setVisible(visible);
     shadow
       .setPosition(ground.x, ground.y)
       .setScale(ground.scale * 0.35, ground.groundScaleY * 0.35)
-      .setVisible(true);
+      .setVisible(visible);
   }
 
   private burst({ x, y }: Position, height: number) {

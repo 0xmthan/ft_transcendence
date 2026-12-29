@@ -321,7 +321,8 @@ export class MainScene extends Phaser.Scene {
 
     this.resources.sync(snapshot.resources);
     this.players.sync(snapshot.players, this.selfId, this.character);
-    this.snowballs.sync(snapshot.snowballs, arrival);
+    for (const { ownerUserId, vx, vy } of this.snowballs.sync(snapshot.snowballs, arrival))
+      this.players.get(ownerUserId)?.toss(vx, vy);
     this.sounds.hear(snapshot, this.selfId);
     this.followCamera.follow(this.players.get(this.selfId) ?? FIRE_POINT);
   }
