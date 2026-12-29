@@ -150,6 +150,14 @@ function registerSocketHandlers(socketServer: GameSocketServer, roomManager: Roo
       }
     });
 
+    clientSocket.on('lantern:set', (on) => {
+      try {
+        roomManager.handleSetLantern(clientSocket, on);
+      } catch (err) {
+        console.error('lantern:set error:', err);
+      }
+    });
+
     clientSocket.on('snowball:throw', (payload) => {
       try {
         roomManager.handleSnowballThrow(clientSocket, payload);

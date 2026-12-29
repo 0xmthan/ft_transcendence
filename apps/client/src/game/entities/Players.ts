@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { LANTERN_SLOT, TORCH, type PlayerState } from '@ft/shared';
+import { TORCH, type PlayerState } from '@ft/shared';
 import { fromCharacterHash, type CharacterConfig } from '../../character/config.ts';
 import type { LanternLight } from '../world/Night.ts';
 import type { Perspective } from '../view/Perspective.ts';
@@ -52,7 +52,7 @@ export class Players {
       if (state.connected) {
         player.setTemperature(state.exhausted);
         if (state.torch !== null) this.skins.prepareLantern(look);
-        const held = state.torch !== null && state.selectedSlot === LANTERN_SLOT;
+        const held = state.torch !== null && state.lanternOn;
         const lantern = !held ? null : state.torch?.lit ? 'lit' : 'unlit';
         player.setLantern(lantern, isTorchBoosted(state, states));
       }

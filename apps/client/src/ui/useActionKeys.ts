@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { HOTBAR_SLOTS, type HotbarSlot, type Signal } from '@ft/shared';
+import { HOTBAR_SLOTS, LANTERN_SLOT, type HotbarSlot, type Signal } from '@ft/shared';
 import { requestSignal, SIGNALS } from '../game/input/signals.ts';
 
 export const WHEEL_RADIUS = 130;
@@ -26,10 +26,14 @@ function signalAt(dx: number, dy: number): Signal | null {
   return SIGNALS[Math.round((turns + 1) * SIGNALS.length) % SIGNALS.length];
 }
 
-// number keys send signals while the wheel is open and pick slots otherwise.. the same slot again empties the hands
-export function useActionKeys(selected: HotbarSlot, onSelect: (slot: HotbarSlot) => void) {
+// number keys send signals while the wheel is open and pick slots otherwise.. the same slot again empties the hand
+// the lantern is in the other hand, so its slot turns it on and off
+export function useActionKeys(selected: HotbarSlot, onSelect: (slot: HotbarSlot) => void, onToggleLantern: () => void) {
   const [wheel, setWheel] = useState<Wheel | null>(null);
-  const pickSlot = useEffectEvent((slot: number) => onSelect(slot === selected ? null : slot));
+  const pickSlot = useEffectEvent((slot: number) => {
+    if (slot === LANTERN_SLOT) onToggleLantern();
+    else onSelect(slot === selected ? null : slot);
+  });
 
   useEffect(() => {
     let open: (Wheel & { by: 'mouse' | 'key'; startX: number; startY: number }) | null = null;

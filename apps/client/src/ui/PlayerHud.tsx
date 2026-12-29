@@ -10,9 +10,10 @@ import SignalWheel from './SignalWheel.tsx';
 import { useActionKeys } from './useActionKeys.ts';
 
 const selectSlot = (slot: HotbarSlot) => socket.emit('slot:select', slot);
+const setLantern = (on: boolean) => socket.emit('lantern:set', on);
 
 export function PlayerHud({ userId }: { userId: number | null }) {
-  return <HudView hud={usePlayerHud(userId)} onSelectSlot={selectSlot} />;
+  return <HudView hud={usePlayerHud(userId)} onSelectSlot={selectSlot} onSetLantern={setLantern} />;
 }
 
 // every item keeps its own slot, so nothing moves when one runs out
@@ -34,12 +35,14 @@ function hotbarItems({ torch, inventory, fire }: PlayerHudState): (HotbarItem | 
 export function HudView({
   hud,
   onSelectSlot,
+  onSetLantern,
 }: {
   hud: PlayerHudState | null;
   onSelectSlot: (slot: HotbarSlot) => void;
+  onSetLantern: (on: boolean) => void;
 }) {
   const selected = hud?.selectedSlot ?? null;
-  const wheel = useActionKeys(selected, onSelectSlot);
+  const wheel = useActionKeys(selected, onSelectSlot, () => onSetLantern(hud?.lanternOn !== true));
   let temp = 0;
   let health = 0;
   let exhausted = false;

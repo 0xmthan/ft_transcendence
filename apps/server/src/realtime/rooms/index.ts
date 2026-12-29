@@ -1,4 +1,5 @@
 import type { GameSocketServer } from '../auth.ts';
+import { handleSelectSlot, handleSetLantern } from './hotbar.ts';
 import { createRoom } from './createRoom.ts';
 import { endMatch } from './endMatch.ts';
 import { handleInput } from './input.ts';
@@ -7,7 +8,6 @@ import { leaveRoom, removeUserFromRoom } from './leaveRoom.ts';
 import { disposeAllRooms, updatePlayerCharacter } from './lifecycle.ts';
 import { playAgain } from './playAgain.ts';
 import { handleDisconnect, isPlayerDisconnected, reconnectPlayer } from './reconnect.ts';
-import { handleSelectSlot } from './selectSlot.ts';
 import { handleSignal } from './signal.ts';
 import { handleSnowballThrow } from './snowball.ts';
 import { startMatch } from './startMatch.ts';
@@ -42,6 +42,7 @@ export function createRoomManager(socketServer: GameSocketServer): RoomManager {
     handleInput: (clientSocket, rawInput) => handleInput(roomList, clientSocket, rawInput),
     handleSignal: (clientSocket, rawSignal) => handleSignal(roomList, clientSocket, rawSignal),
     handleSelectSlot: (clientSocket, rawSlot) => handleSelectSlot(roomList, clientSocket, rawSlot),
+    handleSetLantern: (clientSocket, rawOn) => handleSetLantern(roomList, clientSocket, rawOn),
     handleSnowballThrow: (clientSocket, rawPayload) => handleSnowballThrow(roomList, clientSocket, rawPayload),
     handleDisconnect: (clientSocket) => handleDisconnect(roomList, clientSocket),
     dispose: () => disposeAllRooms(roomList),

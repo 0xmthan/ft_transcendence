@@ -94,6 +94,7 @@ export interface RoomPlayer extends Box {
   exhausted: boolean;
   // null in a duel
   torch: PlayerTorch | null;
+  lanternOn: boolean;
   selectedSlot: HotbarSlot;
   inventory: PlayerInventory;
   interactionTarget: WorldInstance<Room, RoomPlayer> | null;
@@ -237,6 +238,7 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
     player.activeInteractionKey = null;
     player.strokeAmountMs = 0;
     player.torch = null;
+    player.lanternOn = false;
     player.selectedSlot = null;
     index = index + 1;
   }
@@ -355,7 +357,7 @@ export function updateTemperature(
     if (mode === 'duel') {
       player.torch = null;
     } else {
-      player.torch = updateTorch(player.torch, player.selectedSlot, insideFire, deltaSeconds);
+      player.torch = updateTorch(player.torch, player.lanternOn, deltaSeconds);
     }
 
     if (player.torch?.lit === true) {
@@ -398,6 +400,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
     },
     interactionTarget: toPlayerInteractionState(player),
     torch: player.torch === null ? null : { fuel: Math.round(player.torch.fuel * 100) / 100, lit: player.torch.lit },
+    lanternOn: player.lanternOn,
     selectedSlot: player.selectedSlot,
   };
 }

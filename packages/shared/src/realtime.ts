@@ -101,6 +101,8 @@ export interface PlayerState {
   huddling: boolean;
   // null in a duel
   torch: PlayerTorch | null;
+  // in the hand, also when it has burnt out
+  lanternOn: boolean;
   selectedSlot: HotbarSlot;
   interactionTarget: PlayerInteractionState | null;
 }
@@ -163,6 +165,7 @@ export interface ClientToServerEvents {
   input: (input: PlayerInput) => void;
   signal: (signal: Signal) => void;
   'slot:select': (slot: HotbarSlot) => void;
+  'lantern:set': (on: boolean) => void;
   'snowball:throw': (payload: ThrowSnowballPayload) => void;
   // answered right away
   ping: (ack: () => void) => void;

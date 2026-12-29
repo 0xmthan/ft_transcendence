@@ -18,6 +18,7 @@ export interface PlayerHudState {
   exhausted: boolean;
   inventory: PlayerInventory;
   torch: PlayerTorch | null;
+  lanternOn: boolean;
   selectedSlot: HotbarSlot;
   interactionTarget: PlayerInteractionState | null;
   fire: FireState;
@@ -53,6 +54,7 @@ export function usePlayerHud(userId: number | null): PlayerHudState | null {
         exhausted: player.exhausted,
         inventory: player.inventory,
         torch: player.torch,
+        lanternOn: player.lanternOn,
         selectedSlot: player.selectedSlot,
         interactionTarget: player.interactionTarget,
         fire: snapshot.fire,

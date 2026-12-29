@@ -5,7 +5,6 @@ import {
   RESOURCES,
   ROUND,
   SNOW,
-  LANTERN_SLOT,
   TORCH,
   updateTorch,
   getFireMaxFuel,
@@ -61,6 +60,7 @@ export interface DebugView {
   health: number;
   inventory: PlayerInventory;
   torch: PlayerState['torch'];
+  lanternOn: boolean;
   selectedSlot: HotbarSlot;
   temperature: TemperatureMode;
   botCount: number;
@@ -87,6 +87,7 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     inventory: { wood: 0, stone: 0 },
     interactionTarget: null,
     torch: null,
+    lanternOn: false,
     selectedSlot: null,
   };
 }
@@ -216,7 +217,7 @@ export class DebugWorld {
     // bots hold their lantern, to check lights that merge
     this.bots.push({
       ...createPlayer(SELF_ID + 1 + index, BOT_NAMES[index], position),
-      selectedSlot: LANTERN_SLOT,
+      lanternOn: true,
     });
     this.notify();
   }
@@ -237,6 +238,11 @@ export class DebugWorld {
       y: this.self.y + Math.sin(id) * distance,
     });
   }
+
+  readonly setLantern = (on: boolean) => {
+    this.self.lanternOn = on;
+    this.notify();
+  };
 
   readonly selectSlot = (slot: HotbarSlot) => {
     this.self.selectedSlot = slot;
@@ -287,7 +293,7 @@ export class DebugWorld {
     const huddling = nearFire === false && hasNearbyPlayer(player, allPlayers);
     player.huddling = huddling;
 
-    player.torch = updateTorch(player.torch, player.selectedSlot, nearFire, seconds);
+    player.torch = updateTorch(player.torch, player.lanternOn, seconds);
 
     if (this.temperature === 'normal') {
       let cooling: number = FIRE.coolPerSecond;
@@ -346,6 +352,7 @@ export class DebugWorld {
       exhausted: this.self.exhausted,
       inventory: { ...this.self.inventory },
       torch: this.self.torch,
+      lanternOn: this.self.lanternOn,
       selectedSlot: this.self.selectedSlot,
       temperature: this.temperature,
       botCount: this.bots.length,
