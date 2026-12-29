@@ -154,6 +154,22 @@ export const ANIMATIONS = {
       return { ...p, handR, stance: true, elbowL: kit.lantern ? undefined : [-0.3, -1, 0.5], handL: kit.lantern ? p.handL : key(t, [[0, [44, 86, 30]], [0.18, [46, 92, 26]], [0.45, [122, 172, 58]], [0.6, [10, 70, 62]], [0.75, [0, 60, 64]], [1, [44, 86, 30]]]), footL: key(t, [[0, [16, 0, 25, 0]], [0.3, [22, 26, 24, 0]], [0.5, [54, 0, 25, 0]], [0.8, [50, 0, 25, 0]], [1, [16, 0, 25, 0]]]), footR: [-34, key(t, [[0.5, 0], [0.62, 12], [0.85, 10], [1, 0]]), 28, key(t, [[0.45, 0], [0.62, 0.5], [0.85, 0.4], [1, 0]])], lean: key(t, [[0, 0.05], [0.45, -0.18], [0.6, 0.32], [0.75, 0.3], [1, 0.05]]), twist: key(t, [[0, 0], [0.45, -0.5], [0.6, 0.42], [0.75, 0.4], [1, 0]]), bob: key(t, [[0, -8], [0.45, -14], [0.6, -20], [1, -8]]), headTilt: -0.05, elbowR: t > 0.25 && t < 0.62 ? [-0.7, -0.4, -1] : undefined, wind: key(t, [[0, 0], [0.45, 0.3], [0.6, -0.7], [1, 0]]), snowball: t < release ? 'hand' : (t - release) / (1 - release) };
     },
   },
+  // what the game plays.. the ball is in the air already, so only the end of the throw
+  toss: {
+    label: 'Throw, quick',
+    seconds: 0.4,
+    hides: ['axe'],
+    pose: (t, kit) => ANIMATIONS.throw.pose(0.5 + t / 2, kit),
+  },
+  tossWalk: {
+    label: 'Throw, quick, walking',
+    seconds: 0.4,
+    hides: ['axe'],
+    pose(t, kit) {
+      const { footL, footR, bob } = ANIMATIONS.walk.pose(t * 0.75, kit);
+      return { ...ANIMATIONS.toss.pose(t, kit), footL, footR, bob };
+    },
+  },
   pickup: {
     label: 'Pick up',
     seconds: 1.5,

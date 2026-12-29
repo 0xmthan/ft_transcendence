@@ -93,9 +93,7 @@ function createSnowballHitEvent(
   targetUserId: number | null,
 ): SnowballHitEvent {
   return {
-    id: snowball.id,
-    x: Math.round(snowball.x * 100) / 100,
-    y: Math.round(snowball.y * 100) / 100,
+    ...toSnowballState(snowball),
     targetKind,
     targetUserId,
   };
