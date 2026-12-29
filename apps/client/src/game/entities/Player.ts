@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PLAYER, SIGNAL, type Signal } from '@ft/shared';
+import { SIGNAL_LABELS } from '../input/signals.ts';
 import { color } from '../utils/color.ts';
 import type { CharacterConfig } from '../../character/config.ts';
 import type { Perspective } from '../view/Perspective.ts';
@@ -16,12 +17,6 @@ const NAME_FONT_SIZE = '16px';
 const NAME_FONT_FAMILY = '"Inter Variable", sans-serif';
 const NAME_GAP = 6; // px between the top of the body and the name
 const SIGNAL_GAP = 4; // px between the name and the signal bubble
-const SIGNAL_LABELS: Record<Signal, string> = {
-  come: 'Come here!',
-  danger: 'Danger!',
-  help: "Help, I'm cold!",
-  wave: 'Hi!',
-};
 const HUDDLE_GLOW_KEY = 'player-huddle-glow';
 const HUDDLE_GLOW_RADIUS = 56;
 const HUDDLE_GLOW_ALPHA = 0.42;
@@ -66,7 +61,7 @@ export class Player {
   private readonly baseColor: number;
   private groundX: number;
   private groundY: number;
-  // null in a duel
+  // null when it is not in the hand
   private lantern: Lantern | null = null;
   private targetLightRadius = 0;
   private currentLightRadius = 0;

@@ -147,6 +147,7 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     activeInteractionKey: null,
     strokeAmountMs: 0,
     torch: null,
+    selectedSlot: null,
   };
 }
 

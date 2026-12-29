@@ -96,13 +96,20 @@ export class CharacterSkins {
 
   // while it bakes, whatever else of this character is ready
   withLantern(config: CharacterConfig, lantern: Lantern): CharacterSkin | null {
-    const skin = this.get(config, undefined, lantern);
     const other = lantern === 'lit' ? 'unlit' : 'lit';
-    if (skin === null)
-      return this.skins.get(bakeKey(config, undefined, other)) ?? this.skins.get(bakeKey(config)) ?? null;
-    // bakes the other one too, so it is there when the lantern goes out
-    this.get(config, undefined, other);
-    return skin;
+    return (
+      this.get(config, undefined, lantern) ??
+      this.skins.get(bakeKey(config, undefined, other)) ??
+      this.skins.get(bakeKey(config)) ??
+      null
+    );
+  }
+
+  // bakes both lanterns once the character itself is there, so taking one out doesn't wait
+  prepareLantern(config: CharacterConfig) {
+    if (this.get(config) === null) return;
+    this.get(config, undefined, 'lit');
+    this.get(config, undefined, 'unlit');
   }
 
   // frees the memory of every other character

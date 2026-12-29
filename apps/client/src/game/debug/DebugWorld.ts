@@ -5,7 +5,9 @@ import {
   RESOURCES,
   ROUND,
   SNOW,
+  LANTERN_SLOT,
   TORCH,
+  updateTorch,
   getFireMaxFuel,
   getCarryLimit,
   getFireRadius,
@@ -22,6 +24,7 @@ import {
   type FireState,
   type Obstacle,
   type HeldKeys,
+  type HotbarSlot,
   type PlayerInventory,
   type PlayerState,
   type Position,
@@ -58,6 +61,7 @@ export interface DebugView {
   health: number;
   inventory: PlayerInventory;
   torch: PlayerState['torch'];
+  selectedSlot: HotbarSlot;
   temperature: TemperatureMode;
   botCount: number;
   canAddBot: boolean;
@@ -83,6 +87,7 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     inventory: { wood: 0, stone: 0 },
     interactionTarget: null,
     torch: null,
+    selectedSlot: null,
   };
 }
 
@@ -208,7 +213,11 @@ export class DebugWorld {
     if (this.bots.length >= MAX_BOTS) return;
     const index = this.bots.length;
     const position = { x: this.self.x + 60 * (index + 1), y: this.self.y + 40 };
-    this.bots.push(createPlayer(SELF_ID + 1 + index, BOT_NAMES[index], position));
+    // bots hold their lantern, to check lights that merge
+    this.bots.push({
+      ...createPlayer(SELF_ID + 1 + index, BOT_NAMES[index], position),
+      selectedSlot: LANTERN_SLOT,
+    });
     this.notify();
   }
 
@@ -228,6 +237,11 @@ export class DebugWorld {
       y: this.self.y + Math.sin(id) * distance,
     });
   }
+
+  readonly selectSlot = (slot: HotbarSlot) => {
+    this.self.selectedSlot = slot;
+    this.notify();
+  };
 
   emptyInventory() {
     this.self.inventory = { wood: 0, stone: 0 };
@@ -273,12 +287,7 @@ export class DebugWorld {
     const huddling = nearFire === false && hasNearbyPlayer(player, allPlayers);
     player.huddling = huddling;
 
-    if (nearFire === true) {
-      player.torch = { fuel: TORCH.fuelSeconds, lit: true };
-    } else {
-      const remainingFuel = Math.max((player.torch?.fuel ?? TORCH.fuelSeconds) - seconds, 0);
-      player.torch = { fuel: remainingFuel, lit: remainingFuel > 0 };
-    }
+    player.torch = updateTorch(player.torch, player.selectedSlot, nearFire, seconds);
 
     if (this.temperature === 'normal') {
       let cooling: number = FIRE.coolPerSecond;
@@ -337,6 +346,7 @@ export class DebugWorld {
       exhausted: this.self.exhausted,
       inventory: { ...this.self.inventory },
       torch: this.self.torch,
+      selectedSlot: this.self.selectedSlot,
       temperature: this.temperature,
       botCount: this.bots.length,
       canAddBot: this.bots.length < MAX_BOTS,

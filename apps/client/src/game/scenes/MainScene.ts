@@ -27,7 +27,7 @@ import { Players } from '../entities/Players.ts';
 import { loadResources, Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
-import { listenForSignals } from '../input/SignalInput.ts';
+import { listenForSignals } from '../input/signals.ts';
 import { DebugOverlay } from '../debug/DebugOverlay.ts';
 import type { DebugWorld } from '../debug/DebugWorld.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
@@ -131,7 +131,6 @@ export class MainScene extends Phaser.Scene {
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
-    listenForSignals(this, (signal) => this.sendSignal(signal));
     this.followCamera = new FollowCamera(this, FIRE_POINT, this.perspective);
 
     this.watchRegistry(CHARACTER, (value) => this.setCharacter(value as CharacterConfig | undefined));
@@ -145,6 +144,7 @@ export class MainScene extends Phaser.Scene {
     const onSignal = ({ userId, signal }: { userId: number; signal: Signal }) =>
       this.players.get(userId)?.showSignal(signal);
     const onHidden = () => this.releaseKeys();
+    const stopSignals = listenForSignals((signal) => this.sendSignal(signal));
     socket.on('state', onState);
     socket.on('player:signal', onSignal);
     this.game.events.on(Phaser.Core.Events.HIDDEN, onHidden);
@@ -153,6 +153,7 @@ export class MainScene extends Phaser.Scene {
     const cleanUp = () => {
       socket.off('state', onState);
       socket.off('player:signal', onSignal);
+      stopSignals();
       this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden);
       this.skins.close();
     };

@@ -26,8 +26,10 @@ import {
   type SnowballState,
   type WorldInstance,
   type WorldResource,
+  type HotbarSlot,
   type PlayerTorch,
   TORCH,
+  updateTorch,
 } from '@ft/shared';
 import { toSnowballState, type RoomSnowball } from './rooms/snowball.ts';
 import type { Room } from './rooms/types.ts';
@@ -92,6 +94,7 @@ export interface RoomPlayer extends Box {
   exhausted: boolean;
   // null in a duel
   torch: PlayerTorch | null;
+  selectedSlot: HotbarSlot;
   inventory: PlayerInventory;
   interactionTarget: WorldInstance<Room, RoomPlayer> | null;
   activeInteractionKey: InteractionKey | null;
@@ -234,6 +237,7 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
     player.activeInteractionKey = null;
     player.strokeAmountMs = 0;
     player.torch = null;
+    player.selectedSlot = null;
     index = index + 1;
   }
 }
@@ -350,11 +354,8 @@ export function updateTemperature(
 
     if (mode === 'duel') {
       player.torch = null;
-    } else if (insideFire) {
-      player.torch = { fuel: TORCH.fuelSeconds, lit: true };
     } else {
-      const remainingFuel = Math.max((player.torch?.fuel ?? TORCH.fuelSeconds) - deltaSeconds, 0);
-      player.torch = { fuel: remainingFuel, lit: remainingFuel > 0 };
+      player.torch = updateTorch(player.torch, player.selectedSlot, insideFire, deltaSeconds);
     }
 
     if (player.torch?.lit === true) {
@@ -397,6 +398,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
     },
     interactionTarget: toPlayerInteractionState(player),
     torch: player.torch === null ? null : { fuel: Math.round(player.torch.fuel * 100) / 100, lit: player.torch.lit },
+    selectedSlot: player.selectedSlot,
   };
 }
 

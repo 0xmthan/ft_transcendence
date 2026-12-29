@@ -44,7 +44,7 @@ export default function DebugPanel({ world }: { world: DebugWorld }) {
 
   return (
     <>
-      <HudView hud={view} />
+      <HudView hud={view} onSelectSlot={world.selectSlot} />
       <Card className="fixed top-4 left-4 flex w-60 flex-col gap-3 p-3 font-sans text-snow select-none">
         <div className="flex justify-between text-caption">
           <span className="font-semibold">Debug world</span>

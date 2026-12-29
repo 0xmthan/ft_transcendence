@@ -3,6 +3,7 @@ import { socket } from './socket.ts';
 import type {
   FireState,
   GameSnapshot,
+  HotbarSlot,
   PlayerInteractionState,
   PlayerInventory,
   PlayerState,
@@ -17,6 +18,7 @@ export interface PlayerHudState {
   exhausted: boolean;
   inventory: PlayerInventory;
   torch: PlayerTorch | null;
+  selectedSlot: HotbarSlot;
   interactionTarget: PlayerInteractionState | null;
   fire: FireState;
   // null in a duel
@@ -51,6 +53,7 @@ export function usePlayerHud(userId: number | null): PlayerHudState | null {
         exhausted: player.exhausted,
         inventory: player.inventory,
         torch: player.torch,
+        selectedSlot: player.selectedSlot,
         interactionTarget: player.interactionTarget,
         fire: snapshot.fire,
         round: snapshot.round,
