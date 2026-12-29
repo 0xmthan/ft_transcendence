@@ -62,7 +62,17 @@ function Dot({
   );
 }
 
-// bottom-left minimap: full map in co-op, or dark campfire-centered arena with active amber safe circle in 1v1
+function isOtherVisible(player: PlayerState, showOthers: boolean, safeRadius: number | null): boolean {
+  if (showOthers === true) {
+    return true;
+  }
+  if (safeRadius === null || safeRadius <= 0) {
+    return false;
+  }
+  return Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= safeRadius;
+}
+
+// bottom-right minimap: full map in co-op, or dark arena with active amber safe circle in 1v1
 export default function Minimap({
   players,
   userId,
@@ -71,14 +81,13 @@ export default function Minimap({
 }: {
   players: PlayerState[];
   userId: number;
-  showOthers: boolean; // off in a duel, or the opponent could never hide
+  showOthers: boolean; // in 1v1, the opponent only appears while inside the lit amber fire circle
   safeRadius?: number | null;
 }) {
   const self = players.find((player) => player.userId === userId);
-  let others: PlayerState[] = [];
-  if (showOthers === true) {
-    others = players.filter((player) => player.userId !== userId);
-  }
+  const others = players.filter(
+    (player) => player.userId !== userId && isOtherVisible(player, showOthers, safeRadius) === true,
+  );
   const zoomedToArena = safeRadius !== null;
   let fireDotClass = 'size-3';
   if (safeRadius === 0) {
