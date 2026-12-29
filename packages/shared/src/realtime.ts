@@ -1,4 +1,5 @@
 import * as zod from 'zod';
+import type { DuelState } from './duel.ts';
 import type { PlayerInteractionState } from './interaction.ts';
 import type { MatchResult, RoundState } from './round.ts';
 import type { SnowballHitEvent, SnowballState, ThrowSnowballPayload } from './snowball.ts';
@@ -121,6 +122,7 @@ export interface GameSnapshot {
   snowballs: SnowballState[];
   fire: FireState;
   round: RoundState | null;
+  duel: DuelState | null;
 }
 
 export type RoomErrorCode =

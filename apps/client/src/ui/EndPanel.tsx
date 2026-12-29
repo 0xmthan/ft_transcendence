@@ -8,6 +8,9 @@ const REASONS: Record<MatchEndReason, string> = {
   survived: 'The fire is still burning and the nights are over.',
   fire_out: 'The fire went out.',
   all_frozen: 'Everyone froze.',
+  ko: 'A player froze out of the duel.',
+  timeout: 'Time ran out.',
+  forfeit: 'A player left the duel.',
 };
 
 // shown when a match is over, until the host takes the room back to the lobby

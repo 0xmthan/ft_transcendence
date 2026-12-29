@@ -421,5 +421,6 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     snowballs: snowballStates,
     fire,
     round,
+    duel: null,
   };
 }
