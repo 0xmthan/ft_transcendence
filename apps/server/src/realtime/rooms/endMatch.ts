@@ -30,6 +30,8 @@ export function endMatch(roomList: RoomStore, roomCode: string, result: MatchRes
   clearAllPlayerInputs(room);
   clearRoomSnowballs(room);
   room.pendingRespawns = [];
+  room.pausedUntil = null;
+  room.pausedByUserId = null;
   room.phase = 'ended';
   room.result = result;
 

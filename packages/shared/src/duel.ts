@@ -1,23 +1,33 @@
-import { FIRE } from './world.ts';
+import { getFireRadius } from './world.ts';
 
-// shared 1v1 snowball duel configuration: 2-minute match, no wood/fuel/huddle/heal,
-// and a warming ring that shrinks smoothly during the final third of the match
+export interface DuelFireStage {
+  level: number;
+  endsAtSeconds: number;
+}
+
+// shared 1v1 snowball duel configuration: 2-minute match starting at max fire level (4)
+// fire drops 4 -> 3 -> 2 -> 1 -> 0 over time while darkness and snow close in around it
 export const DUEL = {
   durationSeconds: 120,
-  shrinkStartFraction: 2 / 3,
-  initialFireRadius: FIRE.radius,
-  minFireRadius: 100,
+  startFireLevel: 4,
+  fireStages: [
+    { level: 4, endsAtSeconds: 30 },
+    { level: 3, endsAtSeconds: 60 },
+    { level: 2, endsAtSeconds: 85 },
+    { level: 1, endsAtSeconds: 105 },
+  ] as readonly DuelFireStage[],
   heatPerSecond: 18,
-  coolPerSecond: 7,
-  freezeDamagePerSecond: 6,
-  spawnRadius: 150,
+  coolPerSecond: 14,
+  freezeDamagePerSecond: 10,
+  spawnRadius: 200,
 } as const;
 
 export interface DuelState {
   remainingSeconds: number;
   totalSeconds: number;
+  fireLevel: number;
   fireRadius: number;
-  shrinking: boolean;
+  suddenDeath: boolean;
   pausedUntil: number | null;
   pausedByUserId: number | null;
 }
@@ -26,52 +36,44 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-function getSafeDuration(totalSeconds: number): number {
-  if (Number.isFinite(totalSeconds) === false || totalSeconds <= 0) {
-    return DUEL.durationSeconds;
+// returns the campfire level (4 -> 3 -> 2 -> 1 -> 0) for the given elapsed duel time
+export function getDuelFireLevel(elapsedSeconds: number): number {
+  const clampedElapsed = clamp(elapsedSeconds, 0, DUEL.durationSeconds);
+  let index = 0;
+
+  while (index < DUEL.fireStages.length) {
+    const stage = DUEL.fireStages[index];
+    if (clampedElapsed < stage.endsAtSeconds) {
+      return stage.level;
+    }
+    index++;
   }
-  return totalSeconds;
+
+  return 0;
 }
 
-// returns the current warming radius around the campfire for a 1v1 match:
-// constant during the first two thirds, then shrinks linearly down to minFireRadius
-export function getDuelFireRadius(elapsedSeconds: number, totalSeconds: number = DUEL.durationSeconds): number {
-  const safeTotal = getSafeDuration(totalSeconds);
-  const clampedElapsed = clamp(elapsedSeconds, 0, safeTotal);
-  const shrinkStartSeconds = safeTotal * DUEL.shrinkStartFraction;
-
-  if (clampedElapsed <= shrinkStartSeconds) {
-    return DUEL.initialFireRadius;
-  }
-
-  const shrinkDuration = safeTotal - shrinkStartSeconds;
-  if (shrinkDuration <= 0) {
-    return DUEL.minFireRadius;
-  }
-
-  const progress = clamp((clampedElapsed - shrinkStartSeconds) / shrinkDuration, 0, 1);
-  const radius = DUEL.initialFireRadius - (DUEL.initialFireRadius - DUEL.minFireRadius) * progress;
-  return Math.round(radius * 100) / 100;
+// returns the current warming and light radius around the campfire for a 1v1 match
+export function getDuelFireRadius(elapsedSeconds: number): number {
+  return getFireRadius(getDuelFireLevel(elapsedSeconds));
 }
 
-// computes the 1v1 clock, warming radius, and pause info broadcast in each state snapshot
+// computes the 1v1 clock, fire stage, warming radius, and pause info broadcast in each state snapshot
 export function getDuelState(
   elapsedSeconds: number,
   pausedUntil: number | null,
   pausedByUserId: number | null,
-  totalSeconds: number = DUEL.durationSeconds,
 ): DuelState {
-  const safeTotal = getSafeDuration(totalSeconds);
-  const clampedElapsed = clamp(elapsedSeconds, 0, safeTotal);
-  const shrinkStartSeconds = safeTotal * DUEL.shrinkStartFraction;
-  const remainingSeconds = Math.round((safeTotal - clampedElapsed) * 100) / 100;
-  const fireRadius = getDuelFireRadius(clampedElapsed, safeTotal);
+  const clampedElapsed = clamp(elapsedSeconds, 0, DUEL.durationSeconds);
+  const remainingSeconds = Math.round((DUEL.durationSeconds - clampedElapsed) * 100) / 100;
+  const fireLevel = getDuelFireLevel(clampedElapsed);
+  const fireRadius = getFireRadius(fireLevel);
 
   return {
     remainingSeconds,
-    totalSeconds: safeTotal,
+    totalSeconds: DUEL.durationSeconds,
+    fireLevel,
     fireRadius,
-    shrinking: clampedElapsed >= shrinkStartSeconds,
+    suddenDeath: fireLevel === 0,
     pausedUntil,
     pausedByUserId,
   };

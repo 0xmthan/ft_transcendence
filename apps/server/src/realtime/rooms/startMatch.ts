@@ -1,4 +1,4 @@
-import type { RoomResult } from '@ft/shared';
+import { DUEL, getFireLevelBaseWood, getFireMaxFuel, type RoomResult } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { initializeRoomResources } from '../resources.ts';
 import { buildGameSnapshot, resetPlayersForMatch } from '../simulation.ts';
@@ -52,12 +52,23 @@ export function startMatch(roomList: RoomStore, clientSocket: ClientSocket): Roo
   room.tick = 0;
   room.startedAt = Date.now();
   room.elapsedSeconds = 0;
+  room.pausedUntil = null;
+  room.pausedByUserId = null;
   room.result = null;
   resetCampfire(room.fire);
-  resetPlayersForMatch(room.players);
+  if (room.mode === 'duel') {
+    const duelMaxFuel = getFireMaxFuel(DUEL.startFireLevel);
+    room.fire.level = DUEL.startFireLevel;
+    room.fire.woodPool = getFireLevelBaseWood(DUEL.startFireLevel);
+    room.fire.maxFuel = duelMaxFuel;
+    room.fire.fuel = duelMaxFuel;
+  }
+  resetPlayersForMatch(room.players, room.mode);
   clearRoomSnowballs(room);
   clearRoomResources(room);
-  initializeRoomResources(room);
+  if (room.mode === 'coop') {
+    initializeRoomResources(room);
+  }
   startRoomLoop(roomList, room);
   broadcastRoomUpdate(roomList, room);
 

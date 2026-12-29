@@ -2,7 +2,11 @@ import {
   HEALTH,
   PLAYER,
   REALTIME,
+  getDuelFireLevel,
+  getFireLevelBaseWood,
+  getFireMaxFuel,
   getRoundState,
+  type FireState,
   type PlayerState,
   type RoomCloseReason,
   type RoomState,
@@ -19,6 +23,7 @@ import {
   type RoomPlayer,
 } from '../simulation.ts';
 import { stepCampfireFuel } from './campfire.ts';
+import { evaluateDuelMatchResult } from './duelResult.ts';
 import { endMatch } from './endMatch.ts';
 import { evaluateCoopMatchResult } from './roundResult.ts';
 import { clearRoomSnowballs, stepSnowballs } from './snowball.ts';
@@ -27,6 +32,15 @@ import { checkCollision, checkInteractions } from '../interaction.ts';
 
 const TICK_INTERVAL_MS = 1000 / REALTIME.tickRate;
 const MAX_DELTA_SECONDS = 0.1;
+
+// updates the room campfire to the current timed duel fire level (4 -> 3 -> 2 -> 1 -> 0)
+function syncDuelFireLevel(fire: FireState, level: number): void {
+  const maxFuel = getFireMaxFuel(level);
+  fire.level = level;
+  fire.woodPool = getFireLevelBaseWood(level);
+  fire.maxFuel = maxFuel;
+  fire.fuel = maxFuel;
+}
 
 function tickRoom(roomList: RoomStore, room: Room): void {
   if (room.phase !== 'playing') {
@@ -45,12 +59,25 @@ function tickRoom(roomList: RoomStore, room: Room): void {
     deltaSeconds = MAX_DELTA_SECONDS;
   }
 
+  if (room.mode === 'duel' && room.pausedUntil !== null) {
+    room.tick++;
+    const pausedSnapshot = buildGameSnapshot(room);
+    roomList.socketServer.to(room.code).emit('state', pausedSnapshot);
+    return;
+  }
+
   let isNight = false;
   if (room.mode === 'coop') {
     room.elapsedSeconds = room.elapsedSeconds + deltaSeconds;
     const round = getRoundState(room.elapsedSeconds, room.phaseDurationSeconds);
     isNight = round.phase === 'night';
     stepCampfireFuel(room.fire, deltaSeconds, isNight);
+  } else {
+    room.elapsedSeconds = room.elapsedSeconds + deltaSeconds;
+    const duelFireLevel = getDuelFireLevel(room.elapsedSeconds);
+    if (duelFireLevel !== room.fire.level) {
+      syncDuelFireLevel(room.fire, duelFireLevel);
+    }
   }
 
   stepPlayers(room.players, deltaSeconds, room.fire.level);
@@ -61,12 +88,17 @@ function tickRoom(roomList: RoomStore, room: Room): void {
     hitIndex++;
   }
   updateTemperature(room.players, deltaSeconds, room.fire.level, room.mode, isNight);
-  updateRoomResources(room, now);
-  checkCollision(room, Array.from(room.instances));
-  checkInteractions(room, deltaSeconds * 1000);
+  if (room.mode === 'coop') {
+    updateRoomResources(room, now);
+    checkCollision(room, Array.from(room.instances));
+    checkInteractions(room, deltaSeconds * 1000);
+  }
   room.tick++;
 
-  const matchResult = evaluateCoopMatchResult(room);
+  let matchResult = evaluateCoopMatchResult(room);
+  if (room.mode === 'duel') {
+    matchResult = evaluateDuelMatchResult(room);
+  }
   if (matchResult !== null) {
     endMatch(roomList, room.code, matchResult);
     return;
