@@ -1,31 +1,19 @@
-import { ROUND, type FireState, type RoundState } from '@ft/shared';
+import { getFireProgress, ROUND, type FireState, type RoundState } from '@ft/shared';
 import Card from './Card.tsx';
 import Icon from './Icon.tsx';
 import ProgressBar from './ProgressBar.tsx';
 import { clock } from './clock.ts';
 
-// co-op only: day or night.. the time left and the fire..
+// day or night, the time left and the fire.. round is null in a duel
 // everything comes from the server
-export default function RoundHud({ round, fire }: { round: RoundState; fire: FireState }) {
-  const night = round.phase === 'night';
+export default function RoundHud({ round, fire }: { round: RoundState | null; fire: FireState }) {
+  const { woodInPool, requiredWood } = getFireProgress(fire.woodPool);
   const fuel = fire.maxFuel > 0 ? fire.fuel / fire.maxFuel : 0;
   const low = fuel <= 0.25;
 
   return (
     <Card className="pointer-events-none fixed top-4 left-1/2 flex w-64 -translate-x-1/2 flex-col gap-2 px-3 py-2.5 font-sans text-caption text-snow backdrop-blur-sm select-none">
-      <div className="flex items-center gap-2">
-        <Icon name={night ? 'moon' : 'sun'} className={`size-5 ${night ? 'text-frost-200' : 'text-fire-300'}`} />
-        <span data-testid="round-phase" className="text-body font-semibold">
-          {night ? 'Night' : 'Day'} {round.dayNumber}
-        </span>
-        <span data-testid="round-phase-left" className="text-body font-semibold tabular-nums">
-          {clock(round.phaseRemainingSeconds)}
-        </span>
-        <span data-testid="round-left" className="ml-auto text-snow/70 tabular-nums">
-          {clock(round.remainingSeconds)} left
-        </span>
-      </div>
-      <PhaseSteps round={round} />
+      {round !== null && <RoundRows round={round} />}
       <div className="flex items-center gap-2">
         <Icon name="flame" className={`size-3.5 ${low ? 'text-ember-400' : 'text-fire-400'}`} />
         <span data-testid="fire-level" className="text-snow/70">
@@ -37,6 +25,12 @@ export default function RoundHud({ round, fire }: { round: RoundState; fire: Fir
           className={`w-7 text-right font-semibold tabular-nums ${low ? 'text-ember-400' : ''}`}
         >
           {Math.ceil(fire.fuel)}
+        </span>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-snow/70">{requiredWood === null ? 'Wood' : 'Wood to next level'}</span>
+        <span data-testid="fire-wood-pool" className="ml-auto font-semibold text-fire-300 tabular-nums">
+          {requiredWood === null ? 'max' : `${woodInPool}/${requiredWood}`}
         </span>
       </div>
     </Card>
@@ -60,5 +54,26 @@ function PhaseSteps({ round }: { round: RoundState }) {
         );
       })}
     </div>
+  );
+}
+
+function RoundRows({ round }: { round: RoundState }) {
+  const night = round.phase === 'night';
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <Icon name={night ? 'moon' : 'sun'} className={`size-5 ${night ? 'text-frost-200' : 'text-fire-300'}`} />
+        <span data-testid="round-phase" className="text-body font-semibold">
+          {night ? 'Night' : 'Day'} {round.dayNumber}
+        </span>
+        <span data-testid="round-phase-left" className="text-body font-semibold tabular-nums">
+          {clock(round.phaseRemainingSeconds)}
+        </span>
+        <span data-testid="round-left" className="ml-auto text-snow/70 tabular-nums">
+          {clock(round.remainingSeconds)} left
+        </span>
+      </div>
+      <PhaseSteps round={round} />
+    </>
   );
 }

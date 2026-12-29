@@ -390,7 +390,7 @@ export default function App() {
           </Routes>
         </MenuScreen>
       </div>
-      <RoomNotices notices={notices} belowHud={!overlayOpen && room?.mode === 'coop'} onDone={dismissNotice} />
+      <RoomNotices notices={notices} belowHud={!overlayOpen && room !== null} onDone={dismissNotice} />
       {username !== null && <PingBadge status={connection} />}
       {import.meta.env.DEV && debugWorld !== null && !overlayOpen && legalPage === null && (
         <DebugPanel world={debugWorld} />

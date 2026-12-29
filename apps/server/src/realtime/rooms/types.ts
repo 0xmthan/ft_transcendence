@@ -63,6 +63,8 @@ export interface RoomManager {
   playAgain: (clientSocket: ClientSocket) => RoomResult;
   handleInput: (clientSocket: ClientSocket, rawInput: unknown) => void;
   handleSignal: (clientSocket: ClientSocket, rawSignal: unknown) => void;
+  handleSelectSlot: (clientSocket: ClientSocket, rawSlot: unknown) => void;
+  handleSetLantern: (clientSocket: ClientSocket, rawOn: unknown) => void;
   handleSnowballThrow: (clientSocket: ClientSocket, rawPayload: unknown) => void;
   handleDisconnect: (clientSocket: ClientSocket) => void;
   dispose: () => void;
