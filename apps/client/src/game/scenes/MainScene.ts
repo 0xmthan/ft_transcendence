@@ -28,6 +28,7 @@ import { Night } from '../world/Night.ts';
 import { Campfire } from '../entities/Campfire.ts';
 import { Players } from '../entities/Players.ts';
 import { loadResources, Resources } from '../entities/Resources.ts';
+import { Snowballs, SNOWBALL_HEIGHT } from '../entities/Snowballs.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
 import { listenForSignals } from '../input/SignalInput.ts';
@@ -67,9 +68,6 @@ const LOBBY_ZOOM = 1.25;
 // stop predicting instead of running ahead alone
 const STALLED_MS = 1000;
 
-// px above the ground a snowball flies at.. the cursor aims at this height
-const SNOWBALL_HEIGHT = CHARACTER_HEIGHT / 2;
-
 const FIRE_POINT = { x: FIRE.x, y: FIRE.y };
 // world px between the fire levels the debug world lines up
 const FIRE_PREVIEW_GAP = 200;
@@ -91,6 +89,7 @@ export class MainScene extends Phaser.Scene {
   private customising: Customising | null = null;
   private night!: Night;
   private players!: Players;
+  private snowballs!: Snowballs;
   private moveInput!: MoveInput;
   private inputSender!: InputSender;
   private followCamera!: FollowCamera;
@@ -135,6 +134,7 @@ export class MainScene extends Phaser.Scene {
     this.scenery.show(SCENERY);
     this.skins = new CharacterSkins(this);
     this.players = new Players(this, this.skins);
+    this.snowballs = new Snowballs(this);
     this.campers = new Campers(this, this.skins);
     this.menuCharacter = new MenuCharacter(this, this.skins);
     this.night = new Night(this, this.perspective);
@@ -157,7 +157,7 @@ export class MainScene extends Phaser.Scene {
 
     const onState = (snapshot: GameSnapshot) => this.applySnapshot(snapshot);
     const onSignal = ({ userId, signal }: { userId: number; signal: Signal }) => this.showSignal(userId, signal);
-    const onHit = (event: SnowballHitEvent) => this.sounds.hit(event);
+    const onHit = (event: SnowballHitEvent) => this.hitSnowball(event);
     const onEnded = (result: MatchResult) => this.sounds.end(result.outcome);
     const onHidden = () => this.releaseKeys();
     socket.on('state', onState);
@@ -224,6 +224,7 @@ export class MainScene extends Phaser.Scene {
     this.scenery.place(view);
     this.resources.place(view);
     this.players.place(view, delta);
+    this.snowballs.place(view, performance.now());
     this.placeMenuCharacter(view, delta);
   }
 
@@ -284,6 +285,13 @@ export class MainScene extends Phaser.Scene {
     if (direction !== null) socket.emit('snowball:throw', { dirX: direction.x, dirY: direction.y });
   }
 
+  private hitSnowball(event: SnowballHitEvent) {
+    if (this.selfId === null) return;
+    const target = event.targetUserId === null ? undefined : this.players.get(event.targetUserId);
+    this.snowballs.hit(event.id, target ?? event);
+    this.sounds.hit(event);
+  }
+
   private placePlayers(selfId: number) {
     const now = performance.now();
     for (const [userId, player] of this.players.entries()) {
@@ -313,6 +321,7 @@ export class MainScene extends Phaser.Scene {
 
     this.resources.sync(snapshot.resources);
     this.players.sync(snapshot.players, this.selfId, this.character);
+    this.snowballs.sync(snapshot.snowballs, arrival);
     this.sounds.hear(snapshot, this.selfId);
     this.followCamera.follow(this.players.get(this.selfId) ?? FIRE_POINT);
   }
@@ -374,6 +383,7 @@ export class MainScene extends Phaser.Scene {
     this.night.reset();
     this.resources.clear();
     this.players.clear();
+    this.snowballs.clear();
     this.skins.keepOnly(this.character);
     this.prediction.reset();
     this.interpolation.clear();
