@@ -3,7 +3,7 @@ import type { DuelState } from './duel.ts';
 import type { PlayerInteractionState } from './interaction.ts';
 import type { MatchResult, RoundState } from './round.ts';
 import type { SnowballHitEvent, SnowballState, ThrowSnowballPayload } from './snowball.ts';
-import type { Box, ResourceKind } from './world.ts';
+import type { Box, PlayerTorch, ResourceKind } from './world.ts';
 
 export const REALTIME = {
   // socket.io path behind nginx; the client connects with io({ path: REALTIME.path })
@@ -65,6 +65,17 @@ export const SIGNAL = {
 export const signalSchema = zod.enum(['come', 'danger', 'help', 'wave']);
 export type Signal = zod.infer<typeof signalSchema>;
 
+export const HOTBAR_SLOTS = 5;
+
+// the hotbar slot in the player's hand, null for empty hands
+export const slotSchema = zod
+  .number()
+  .int()
+  .min(0)
+  .max(HOTBAR_SLOTS - 1)
+  .nullable();
+export type HotbarSlot = zod.infer<typeof slotSchema>;
+
 export interface WorldResource {
   id: number;
   kind: ResourceKind;
@@ -93,6 +104,11 @@ export interface PlayerState {
   sprinting: boolean;
   sprintRemainingMs: number;
   sprintCooldownMs: number;
+  // null in a duel
+  torch: PlayerTorch | null;
+  // in the hand, also when it has burnt out
+  lanternOn: boolean;
+  selectedSlot: HotbarSlot;
   interactionTarget: PlayerInteractionState | null;
 }
 
@@ -154,6 +170,8 @@ export interface ClientToServerEvents {
   'room:play_again': (ack: (result: RoomResult) => void) => void;
   input: (input: PlayerInput) => void;
   signal: (signal: Signal) => void;
+  'slot:select': (slot: HotbarSlot) => void;
+  'lantern:set': (on: boolean) => void;
   'snowball:throw': (payload: ThrowSnowballPayload) => void;
   // answered right away
   ping: (ack: () => void) => void;

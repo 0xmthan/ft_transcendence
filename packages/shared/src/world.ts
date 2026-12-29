@@ -186,3 +186,28 @@ export const RESOURCES = {
 export function getCarryLimit(kind: ResourceKind, fireLevel: number): number {
   return RESOURCES.carryLimit[kind] + Math.max(fireLevel - 1, 0) * RESOURCES.carryLimitPerLevel[kind];
 }
+
+// personal torch: burns for fuelSeconds while on, never refills, and slows cooling while lit
+export const TORCH = {
+  fuelSeconds: 40,
+  // while lit, the outside cooling rate is multiplied by this value
+  warmthMultiplier: 0.125,
+  // two lit torches within this distance strengthen both lights
+  boostRadius: 80,
+} as const;
+
+export const LANTERN_SLOT = 0;
+
+export interface PlayerTorch {
+  fuel: number;
+  lit: boolean;
+}
+
+// torch: null when the match has just started, so it is full
+export function updateTorch(torch: PlayerTorch | null, on: boolean, deltaSeconds: number): PlayerTorch {
+  let fuel = torch?.fuel ?? TORCH.fuelSeconds;
+  if (on) {
+    fuel = Math.max(fuel - deltaSeconds, 0);
+  }
+  return { fuel, lit: on && fuel > 0 };
+}

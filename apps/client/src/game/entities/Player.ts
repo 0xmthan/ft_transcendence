@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import { HEALTH, PLAYER, SIGNAL, type Signal } from '@ft/shared';
+import { SIGNAL_LABELS } from '../input/signals.ts';
 import { color } from '../utils/color.ts';
 import type { CharacterConfig } from '../../character/config.ts';
 import type { Perspective } from '../view/Perspective.ts';
 import { CharacterMotion } from './CharacterMotion.ts';
 import { createCharacterShadow } from './CharacterShadow.ts';
 import { CHARACTER_HEIGHT, type CharacterSkins } from './CharacterSkins.ts';
+import type { Lantern } from '../../character/bakery.ts';
 
 export const SELF_COLOR = '#f7684f';
 export const OTHER_COLOR = '#81c784';
@@ -22,15 +24,11 @@ const HEALTH_BAR_BORDER = 0xf3f6fa;
 const HEALTH_BAR_GOOD = 0x81c784;
 const HEALTH_BAR_LOW = 0xff7a6b;
 const SIGNAL_GAP = 4; // px between the name and the signal bubble
-const SIGNAL_LABELS: Record<Signal, string> = {
-  come: 'Come here!',
-  danger: 'Danger!',
-  help: "Help, I'm cold!",
-  wave: 'Hi!',
-};
 const HUDDLE_GLOW_KEY = 'player-huddle-glow';
 const HUDDLE_GLOW_RADIUS = 56;
 const HUDDLE_GLOW_ALPHA = 0.42;
+const LANTERN_RADIUS = 90;
+const BOOSTED_LANTERN_RADIUS = 140;
 
 function createHuddleGlow(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Image {
   if (scene.textures.exists(HUDDLE_GLOW_KEY) === false) {
@@ -54,6 +52,7 @@ function createHuddleGlow(scene: Phaser.Scene, x: number, y: number): Phaser.Gam
 // only draws.. whoever owns it decides where the player is
 export class Player {
   private readonly warmthGlow: Phaser.GameObjects.Image;
+  private readonly lanternGlow: Phaser.GameObjects.Image;
   // stands in for the character until its pictures are baked
   private readonly body: Phaser.GameObjects.Rectangle;
   private readonly character: Phaser.GameObjects.Image;
@@ -73,6 +72,10 @@ export class Player {
   private readonly baseColor: number;
   private groundX: number;
   private groundY: number;
+  // null when it is not in the hand
+  private lantern: Lantern | null = null;
+  private targetLightRadius = 0;
+  private currentLightRadius = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -89,6 +92,7 @@ export class Player {
     this.groundX = x;
     this.groundY = y;
     this.warmthGlow = createHuddleGlow(scene, x, y);
+    this.lanternGlow = createHuddleGlow(scene, x, y).setBlendMode(Phaser.BlendModes.ADD);
     this.body = scene.add.rectangle(x, y, PLAYER.width, PLAYER.height, this.baseColor);
     this.character = scene.add.image(x, y, '__DEFAULT').setVisible(false);
     this.shadow = createCharacterShadow(scene);
@@ -137,6 +141,11 @@ export class Player {
     return this.groundY;
   }
 
+  // how far the lantern lights the ground, 0 without a lit one
+  get lightRadius() {
+    return this.currentLightRadius;
+  }
+
   setPosition(x: number, y: number) {
     this.groundX = x;
     this.groundY = y;
@@ -148,12 +157,19 @@ export class Player {
     const at = view.project(this.groundX, this.groundY);
     // lies on the ground, under everything that stands
     this.warmthGlow.setScale(at.scale, at.groundScaleY).setPosition(at.x, at.y).setDepth(-0.4);
+    this.currentLightRadius += (this.targetLightRadius - this.currentLightRadius) * (1 - Math.exp(-delta / 150));
+    const glowScale = this.currentLightRadius / HUDDLE_GLOW_RADIUS;
+    this.lanternGlow
+      .setVisible(this.currentLightRadius > 1)
+      .setScale(at.scale * glowScale, at.groundScaleY * glowScale)
+      .setPosition(at.x, at.y)
+      .setDepth(-0.4);
     this.body.setOrigin(0.5, 1).setScale(at.scale).setPosition(at.x, at.y).setDepth(at.y);
     this.shadow.setScale(at.scale, at.groundScaleY * 0.7).setPosition(at.x, at.y);
 
     this.motion.update(this.groundX, this.groundY, delta);
     const { pose, rate } = this.motion;
-    const skin = this.skins.get(this.look);
+    const skin = this.lantern === null ? this.skins.get(this.look) : this.skins.withLantern(this.look, this.lantern);
     if (skin !== null) {
       this.progress = (this.progress + (delta * rate) / 1000 / skin.seconds(pose)) % 1;
       skin.show(this.character, pose, this.progress, at.scale);
@@ -209,6 +225,7 @@ export class Player {
     this.healthBarFill.setAlpha(alpha);
     if (connected === false) {
       this.warmthGlow.setVisible(false);
+      this.targetLightRadius = 0;
     }
   }
 
@@ -226,6 +243,11 @@ export class Player {
 
   setHuddling(huddling: boolean) {
     this.warmthGlow.setVisible(huddling);
+  }
+
+  setLantern(lantern: Lantern | null, boosted: boolean) {
+    this.lantern = lantern;
+    this.targetLightRadius = lantern !== 'lit' ? 0 : boosted ? BOOSTED_LANTERN_RADIUS : LANTERN_RADIUS;
   }
 
   setTemperature(is_exhausted: boolean) {
@@ -246,6 +268,7 @@ export class Player {
 
   destroy() {
     this.warmthGlow.destroy();
+    this.lanternGlow.destroy();
     this.body.destroy();
     this.character.destroy();
     this.shadow.destroy();

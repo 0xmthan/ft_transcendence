@@ -190,7 +190,7 @@ export function drawCharacter(ctx, config, opts = {}) {
   const flick = Math.sin(now * 13) * 0.5 + Math.sin(now * 23.7) * 0.5;
   const drawLantern = () => {
     if (!kit.lantern) return;
-    g.at(lanternAt[0], lanternAt[1], (pose.swing ?? 0) + wind * -0.12, 1, 1, () => LANTERNS.draw(g, cfg.c.lantern, flick));
+    g.at(lanternAt[0], lanternAt[1], (pose.swing ?? 0) + wind * -0.12, 1, 1, () => LANTERNS.draw(g, cfg.c.lantern, flick, items.lantern !== 'unlit'));
   };
   const chopping = kit.axe && a.needs === 'axe';
   const heldInRight = () => {
@@ -395,7 +395,7 @@ export function drawCharacter(ctx, config, opts = {}) {
     const behindLog = pose.seat === true;
     if (behindLog) cape.behind?.(g, r, cfg.c.cape);
     seat();
-    if (items.lantern && !kit.lantern) g.at(-96, -72, 0, 1.05, 1.05, () => LANTERNS.draw(g, cfg.c.lantern, flick));
+    if (items.lantern && !kit.lantern) g.at(-96, -72, 0, 1.05, 1.05, () => LANTERNS.draw(g, cfg.c.lantern, flick, items.lantern !== 'unlit'));
     stowed();
     pack();
     if (!hat.full) inHead(() => underHat(() => hair.behind?.(g, hairC, S)));
@@ -492,7 +492,7 @@ export function drawCharacter(ctx, config, opts = {}) {
       drawAxe();
       onlyForearm('armR');
     }
-    if (items.lantern && !kit.lantern) g.at(-100, -66, 0, 1.05, 1.05, () => LANTERNS.draw(g, cfg.c.lantern, flick));
+    if (items.lantern && !kit.lantern) g.at(-100, -66, 0, 1.05, 1.05, () => LANTERNS.draw(g, cfg.c.lantern, flick, items.lantern !== 'unlit'));
   }
 
   if (!puffsBehind) puffs();
@@ -534,7 +534,7 @@ export function drawCharacter(ctx, config, opts = {}) {
       g.fill(ellipse(x + q * 46, y - q * 20, 5 + q * 15, 4 + q * 11), '#eef6ff', 0.42 * (1 - q));
     }
   }
-  if (effects && items.lantern) {
+  if (effects && items.lantern && items.lantern !== 'unlit') {
     const [x, y] = kit.lantern ? [lanternAt[0], lanternAt[1] + 44] : front ? [-96, -26] : [-100, -20];
     glow(g, x, y, 170 + flick * 6, 1);
   }

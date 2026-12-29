@@ -1,11 +1,30 @@
-import { DUEL, FIRE, HEALTH, getCarryLimit, getFireProgress } from '@ft/shared';
+import { DUEL, FIRE, HEALTH, TORCH, getCarryLimit, type HotbarSlot } from '@ft/shared';
+import { socket } from '../realtime/socket.ts';
 import { usePlayerHud, type PlayerHudState } from '../realtime/usePlayerHud.ts';
 import Card from './Card.tsx';
 import DuelHud from './DuelHud.tsx';
+import Hotbar, { type HotbarItem } from './Hotbar.tsx';
 import Icon, { type IconName } from './Icon.tsx';
 import Minimap from './Minimap.tsx';
-import ProgressBar from './ProgressBar.tsx';
 import RoundHud from './RoundHud.tsx';
+import SignalWheel from './SignalWheel.tsx';
+import { useActionKeys } from './useActionKeys.ts';
+
+const selectSlot = (slot: HotbarSlot) => socket.emit('slot:select', slot);
+const setLantern = (on: boolean) => socket.emit('lantern:set', on);
+
+// every item keeps its own slot, so nothing moves when one runs out
+function hotbarItems({ torch, inventory, fire }: PlayerHudState): (HotbarItem | null)[] {
+  const resource = (kind: 'wood' | 'stone'): HotbarItem | null => {
+    const count = inventory[kind];
+    return count > 0 ? { kind, count, full: count >= getCarryLimit(kind, fire.level) } : null;
+  };
+  return [
+    torch === null ? null : { kind: 'lantern', durability: torch.fuel / TORCH.fuelSeconds, lit: torch.lit },
+    resource('wood'),
+    resource('stone'),
+  ];
+}
 
 function SprintCard({
   sprinting,
@@ -62,10 +81,18 @@ function SprintCard({
   );
 }
 
-//renders the gameplay HUD: HP/Temp top-right, mode HUD top-center, and sprint + minimap bottom-left
+//renders the gameplay HUD: HP/Temp top-right, mode HUD top-center, hotbar/sprint at bottom, and minimap bottom-right
 //carry limits come from the shared getCarryLimit so HUD and server always agree on the cap
 //read-only display driven completely by server state snapshots (or by the debug world)
-export function HudView({ hud }: { hud: PlayerHudState | null }) {
+export function HudView({
+  hud,
+  onSelectSlot,
+  onSetLantern,
+}: {
+  hud: PlayerHudState | null;
+  onSelectSlot: (slot: HotbarSlot) => void;
+  onSetLantern: (on: boolean) => void;
+}) {
   let isDuel = false;
   let temp = 0;
   let health = 0;
@@ -73,12 +100,7 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
   let sprinting = false;
   let sprintRemainingMs = 0;
   let sprintCooldownMs = 0;
-  let wood = 0;
-  let stone = 0;
-  let nearFire = false;
-  let fireWood = '';
-  let fireLevel = 1;
-  let feedProgress = 0;
+  let selected: HotbarSlot = null;
   let minimapSafeRadius: number | null = null;
   if (hud !== null) {
     isDuel = hud.mode === 'duel';
@@ -88,24 +110,24 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
     sprinting = hud.sprinting;
     sprintRemainingMs = hud.sprintRemainingMs;
     sprintCooldownMs = hud.sprintCooldownMs;
-    wood = hud.inventory.wood;
-    stone = hud.inventory.stone;
-    nearFire = isDuel === false && hud.interactionTarget?.kind === 'campfire';
-    feedProgress = hud.interactionTarget?.progress ?? 0;
-    fireLevel = hud.fire.level;
-    const { woodInPool, requiredWood } = getFireProgress(hud.fire.woodPool);
-    if (requiredWood === null) {
-      fireWood = 'max';
-    } else {
-      fireWood = `${woodInPool}/${requiredWood}`;
-    }
+    selected = hud.selectedSlot;
     if (isDuel === true && hud.duel !== null) {
       minimapSafeRadius = hud.duel.fireRadius;
     }
   }
 
-  const woodLimit = getCarryLimit('wood', fireLevel);
-  const stoneLimit = getCarryLimit('stone', fireLevel);
+  const handleSelectSlot = (slot: HotbarSlot) => {
+    if (isDuel === false) {
+      onSelectSlot(slot);
+    }
+  };
+  const handleToggleLantern = () => {
+    if (isDuel === false) {
+      onSetLantern(hud?.lanternOn !== true);
+    }
+  };
+  const wheel = useActionKeys(selected, handleSelectSlot, handleToggleLantern);
+
   const percentage = (temp / FIRE.maxTemp) * 100;
   const healthPercentage = (health / HEALTH.max) * 100;
 
@@ -127,16 +149,6 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
     healthTextClass = 'text-ember-400';
   }
 
-  let woodCountClass = 'text-snow';
-  if (wood >= woodLimit) {
-    woodCountClass = 'text-fire-300';
-  }
-
-  let stoneCountClass = 'text-snow';
-  if (stone >= stoneLimit) {
-    stoneCountClass = 'text-fire-300';
-  }
-
   return (
     <>
       {hud !== null && hud.duel !== null && (
@@ -147,7 +159,13 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
           pauseRemainingSeconds={hud.pauseRemainingSeconds}
         />
       )}
-      {hud !== null && hud.duel === null && hud.round !== null && <RoundHud round={hud.round} fire={hud.fire} />}
+      {hud !== null && hud.duel === null && (
+        <>
+          <RoundHud round={hud.round} fire={hud.fire} />
+          <Hotbar items={hotbarItems(hud)} selected={selected} />
+        </>
+      )}
+      {wheel !== null && <SignalWheel wheel={wheel} />}
       <div
         className={`pointer-events-none fixed inset-0 transition-opacity duration-500 ${vignetteOpacity}`}
         style={{
@@ -195,69 +213,27 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
             <span className="w-7 text-right text-caption font-semibold text-snow/85 tabular-nums">{temp}</span>
           </div>
         </Card>
-        {isDuel === false && (
-          <Card className="flex items-center justify-between px-3 py-1.5 text-caption backdrop-blur-sm">
-            <span className="flex items-center gap-1.5">
-              <span className="inline-block h-2 w-4 rounded-xs border border-[#3e2723] bg-[#8d5524]" aria-hidden />
-              <span className="text-snow/70">Wood</span>
-              <span data-testid="inventory-wood" className={`font-semibold tabular-nums ${woodCountClass}`}>
-                {wood}/{woodLimit}
-              </span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="inline-block size-2.5 rounded-full border border-[#334155] bg-[#94a3b8]" aria-hidden />
-              <span className="text-snow/70">Stone</span>
-              <span data-testid="inventory-stone" className={`font-semibold tabular-nums ${stoneCountClass}`}>
-                {stone}/{stoneLimit}
-              </span>
-            </span>
-          </Card>
-        )}
-        {nearFire === true && (
-          <Card
-            data-testid="fire-panel"
-            className="flex flex-col gap-1.5 border-fire-500/40 px-3 py-1.5 text-caption backdrop-blur-sm"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5">
-                <span className="text-snow/70">Fire wood</span>
-                <span data-testid="fire-wood-pool" className="font-semibold text-fire-300 tabular-nums">
-                  {fireWood}
-                </span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="text-snow/70">Your wood</span>
-                <span data-testid="fire-inventory-wood" className="font-semibold text-snow tabular-nums">
-                  {wood}/{woodLimit}
-                </span>
-              </span>
-            </div>
-            {feedProgress > 0 && (
-              <div data-testid="fire-feed-progress" className="flex items-center gap-2">
-                <span className="text-snow/70">Hold E</span>
-                <ProgressBar value={feedProgress} label="Feed fire" className="flex-1" />
-              </div>
-            )}
-          </Card>
-        )}
+        {hud !== null && isDuel === false && <Minimap players={hud.players} userId={hud.userId} showOthers={true} />}
       </div>
       {isDuel === true && (
-        <SprintCard
-          sprinting={sprinting}
-          sprintRemainingMs={sprintRemainingMs}
-          sprintCooldownMs={sprintCooldownMs}
-          exhausted={exhausted}
-        />
+        <>
+          <SprintCard
+            sprinting={sprinting}
+            sprintRemainingMs={sprintRemainingMs}
+            sprintCooldownMs={sprintCooldownMs}
+            exhausted={exhausted}
+          />
+          {hud !== null && (
+            <div className="pointer-events-none fixed right-4 bottom-4 flex w-44 flex-col gap-2 font-sans text-snow select-none">
+              <Minimap players={hud.players} userId={hud.userId} showOthers={true} safeRadius={minimapSafeRadius} />
+            </div>
+          )}
+        </>
       )}
-      <div className="pointer-events-none fixed right-4 bottom-4 flex w-44 flex-col gap-2 font-sans text-snow select-none">
-        {hud !== null && (
-          <Minimap players={hud.players} userId={hud.userId} showOthers={true} safeRadius={minimapSafeRadius} />
-        )}
-      </div>
     </>
   );
 }
 
 export function PlayerHud({ userId }: { userId: number | null }) {
-  return <HudView hud={usePlayerHud(userId)} />;
+  return <HudView hud={usePlayerHud(userId)} onSelectSlot={selectSlot} onSetLantern={setLantern} />;
 }

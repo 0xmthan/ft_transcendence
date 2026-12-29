@@ -142,6 +142,22 @@ function registerSocketHandlers(socketServer: GameSocketServer, roomManager: Roo
       }
     });
 
+    clientSocket.on('slot:select', (slot) => {
+      try {
+        roomManager.handleSelectSlot(clientSocket, slot);
+      } catch (err) {
+        console.error('slot:select error:', err);
+      }
+    });
+
+    clientSocket.on('lantern:set', (on) => {
+      try {
+        roomManager.handleSetLantern(clientSocket, on);
+      } catch (err) {
+        console.error('lantern:set error:', err);
+      }
+    });
+
     clientSocket.on('snowball:throw', (payload) => {
       try {
         roomManager.handleSnowballThrow(clientSocket, payload);

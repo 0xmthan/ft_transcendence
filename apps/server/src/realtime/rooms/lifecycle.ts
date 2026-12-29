@@ -180,6 +180,9 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
     interactionTarget: null,
     activeInteractionKey: null,
     strokeAmountMs: 0,
+    torch: null,
+    lanternOn: false,
+    selectedSlot: null,
   };
 }
 

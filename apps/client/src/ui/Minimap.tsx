@@ -95,12 +95,17 @@ export default function Minimap({
     otherBaseClass = 'size-2.5 ring-2 ring-snow';
   }
 
+  let sizeClass = 'size-36 self-end';
+  if (zoomedToArena === true) {
+    sizeClass = 'size-44';
+  }
+
   return (
     <Card
       data-testid="minimap"
       role="img"
       aria-label="Minimap"
-      className="relative size-44 overflow-hidden backdrop-blur-sm"
+      className={`relative overflow-hidden backdrop-blur-sm ${sizeClass}`}
     >
       {safeRadius !== null && <DeathCircleOverlay safeRadius={safeRadius} />}
       <Dot at={FIRE} color="var(--color-fire-500)" className={fireDotClass} zoomedToArena={zoomedToArena} />

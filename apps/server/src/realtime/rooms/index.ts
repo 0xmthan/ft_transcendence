@@ -1,4 +1,5 @@
 import type { GameSocketServer } from '../auth.ts';
+import { handleSelectSlot, handleSetLantern } from './hotbar.ts';
 import { createRoom } from './createRoom.ts';
 import { endMatch } from './endMatch.ts';
 import { handleInput } from './input.ts';
@@ -40,6 +41,8 @@ export function createRoomManager(socketServer: GameSocketServer): RoomManager {
     playAgain: (clientSocket) => playAgain(roomList, clientSocket),
     handleInput: (clientSocket, rawInput) => handleInput(roomList, clientSocket, rawInput),
     handleSignal: (clientSocket, rawSignal) => handleSignal(roomList, clientSocket, rawSignal),
+    handleSelectSlot: (clientSocket, rawSlot) => handleSelectSlot(roomList, clientSocket, rawSlot),
+    handleSetLantern: (clientSocket, rawOn) => handleSetLantern(roomList, clientSocket, rawOn),
     handleSnowballThrow: (clientSocket, rawPayload) => handleSnowballThrow(roomList, clientSocket, rawPayload),
     handleDisconnect: (clientSocket) => handleDisconnect(roomList, clientSocket),
     dispose: () => disposeAllRooms(roomList),

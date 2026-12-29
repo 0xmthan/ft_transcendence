@@ -5,6 +5,12 @@ import {
   RESOURCES,
   ROUND,
   SNOW,
+  TORCH,
+  updateTorch,
+  PLAYER,
+  fireFeedBox,
+  getFireLevelBaseWood,
+  getFireProgress,
   getFireMaxFuel,
   getCarryLimit,
   getFireRadius,
@@ -22,6 +28,7 @@ import {
   type FireState,
   type Obstacle,
   type HeldKeys,
+  type HotbarSlot,
   type PlayerInventory,
   type PlayerState,
   type Position,
@@ -62,6 +69,9 @@ export interface DebugView {
   sprintCooldownMs: number;
   health: number;
   inventory: PlayerInventory;
+  torch: PlayerState['torch'];
+  lanternOn: boolean;
+  selectedSlot: HotbarSlot;
   temperature: TemperatureMode;
   botCount: number;
   canAddBot: boolean;
@@ -91,6 +101,9 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     exhausted: false,
     inventory: { wood: 0, stone: 0 },
     interactionTarget: null,
+    torch: null,
+    lanternOn: false,
+    selectedSlot: null,
   };
 }
 
@@ -123,7 +136,7 @@ function botKeys(time: number): HeldKeys {
 }
 
 // a world without a server, for testing art and mechanics; development only
-// movement comes from @ft/shared, temperature and pickup copy apps/server/src/realtime (keep them the same)
+// movement comes from @ft/shared, temperature, pickup and feeding the fire copy apps/server/src/realtime (keep them the same)
 export class DebugWorld {
   readonly selfId = SELF_ID;
   readonly self = createPlayer(SELF_ID, 'You', PLACES.fire);
@@ -192,6 +205,7 @@ export class DebugWorld {
     const allPlayers = this.players;
     for (const player of allPlayers) this.updateTemperature(player, allPlayers, seconds);
     this.collect();
+    this.feedFire(keys.e, seconds);
 
     this.sinceNotify += seconds;
     if (this.sinceNotify >= NOTIFY_SECONDS) this.notify();
@@ -216,7 +230,11 @@ export class DebugWorld {
     if (this.bots.length >= MAX_BOTS) return;
     const index = this.bots.length;
     const position = { x: this.self.x + 60 * (index + 1), y: this.self.y + 40 };
-    this.bots.push(createPlayer(SELF_ID + 1 + index, BOT_NAMES[index], position));
+    // bots hold their lantern, to check lights that merge
+    this.bots.push({
+      ...createPlayer(SELF_ID + 1 + index, BOT_NAMES[index], position),
+      lanternOn: true,
+    });
     this.notify();
   }
 
@@ -237,6 +255,16 @@ export class DebugWorld {
     });
   }
 
+  readonly setLantern = (on: boolean) => {
+    this.self.lanternOn = on;
+    this.notify();
+  };
+
+  readonly selectSlot = (slot: HotbarSlot) => {
+    this.self.selectedSlot = slot;
+    this.notify();
+  };
+
   emptyInventory() {
     this.self.inventory = { wood: 0, stone: 0 };
     this.notify();
@@ -244,6 +272,7 @@ export class DebugWorld {
 
   setFireLevel(level: number) {
     this.fire.level = level;
+    this.fire.woodPool = getFireLevelBaseWood(level);
     this.fire.maxFuel = getFireMaxFuel(level);
     this.fire.fuel = this.fire.maxFuel;
     this.notify();
@@ -281,6 +310,8 @@ export class DebugWorld {
     const huddling = nearFire === false && hasNearbyPlayer(player, allPlayers);
     player.huddling = huddling;
 
+    player.torch = updateTorch(player.torch, player.lanternOn, seconds);
+
     if (this.temperature === 'normal') {
       let cooling: number = FIRE.coolPerSecond;
       if (isInSnow(player.x, player.y, this.fire.level) === true) {
@@ -291,6 +322,9 @@ export class DebugWorld {
       }
       if (huddling === true) {
         cooling = cooling * HUDDLE.coolMultiplier;
+      }
+      if (player.torch.lit === true) {
+        cooling = cooling * TORCH.warmthMultiplier;
       }
       let change = -cooling * seconds;
       if (nearFire === true) {
@@ -319,6 +353,37 @@ export class DebugWorld {
     });
   }
 
+  private feedFire(holding: boolean, seconds: number) {
+    const { self, fire } = this;
+    const box = fireFeedBox(fire.level);
+    const inReach =
+      Math.abs(self.x - box.x) < (PLAYER.width + box.width) / 2 &&
+      Math.abs(self.y - box.y) < (PLAYER.height + box.height) / 2;
+    if (!inReach) {
+      self.interactionTarget = null;
+      return;
+    }
+    const { wood } = self.inventory;
+    let progress = 0;
+    if (holding && wood > 0) {
+      progress = (self.interactionTarget?.progress ?? 0) + (seconds * 1000) / FIRE.interactionStrokeDuration;
+    }
+    self.interactionTarget = { targetId: 'fire', kind: 'campfire', progress: progress >= 1 ? 0 : progress };
+    if (progress < 1) return;
+
+    self.inventory.wood = 0;
+    const { level, requiredWood } = getFireProgress(fire.woodPool);
+    if (requiredWood !== null) fire.woodPool += wood;
+    const next = getFireProgress(fire.woodPool).level;
+    if (next > level) {
+      const { woodPool } = fire;
+      this.setFireLevel(next);
+      // the leftover counts for the next level, like on the server
+      if (getFireProgress(woodPool).requiredWood !== null) fire.woodPool = woodPool;
+    } else fire.fuel = Math.min(fire.fuel + wood * FIRE.woodFuelAmount, fire.maxFuel);
+    this.notify();
+  }
+
   private notify() {
     this.sinceNotify = 0;
     this.view = this.createView();
@@ -338,6 +403,9 @@ export class DebugWorld {
       sprintRemainingMs: 0,
       sprintCooldownMs: 0,
       inventory: { ...this.self.inventory },
+      torch: this.self.torch,
+      lanternOn: this.self.lanternOn,
+      selectedSlot: this.self.selectedSlot,
       temperature: this.temperature,
       botCount: this.bots.length,
       canAddBot: this.bots.length < MAX_BOTS,

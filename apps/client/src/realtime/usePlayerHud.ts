@@ -4,9 +4,11 @@ import type {
   DuelState,
   FireState,
   GameSnapshot,
+  HotbarSlot,
   PlayerInteractionState,
   PlayerInventory,
   PlayerState,
+  PlayerTorch,
   RoomMode,
   RoundState,
 } from '@ft/shared';
@@ -21,6 +23,9 @@ export interface PlayerHudState {
   sprintRemainingMs: number;
   sprintCooldownMs: number;
   inventory: PlayerInventory;
+  torch: PlayerTorch | null;
+  lanternOn: boolean;
+  selectedSlot: HotbarSlot;
   interactionTarget: PlayerInteractionState | null;
   fire: FireState;
   // null in a duel
@@ -65,6 +70,9 @@ export function usePlayerHud(userId: number | null): PlayerHudState | null {
         sprintRemainingMs: player.sprintRemainingMs,
         sprintCooldownMs: player.sprintCooldownMs,
         inventory: player.inventory,
+        torch: player.torch,
+        lanternOn: player.lanternOn,
+        selectedSlot: player.selectedSlot,
         interactionTarget: player.interactionTarget,
         fire: snapshot.fire,
         round: snapshot.round,

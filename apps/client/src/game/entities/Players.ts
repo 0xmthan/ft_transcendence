@@ -1,9 +1,22 @@
 import Phaser from 'phaser';
-import type { PlayerState } from '@ft/shared';
+import { TORCH, type PlayerState } from '@ft/shared';
 import { fromCharacterHash, type CharacterConfig } from '../../character/config.ts';
+import type { LanternLight } from '../world/Night.ts';
 import type { Perspective } from '../view/Perspective.ts';
 import type { CharacterSkins } from './CharacterSkins.ts';
 import { Player } from './Player.ts';
+
+// a lit lantern gets brighter when another connected player's lit lantern is close enough
+function isTorchBoosted(state: PlayerState, states: PlayerState[]): boolean {
+  if (state.connected === false || state.torch?.lit !== true) return false;
+  const maxDistanceSq = TORCH.boostRadius * TORCH.boostRadius;
+  return states.some((other) => {
+    if (other.userId === state.userId || other.connected === false || other.torch?.lit !== true) return false;
+    const deltaX = other.x - state.x;
+    const deltaY = other.y - state.y;
+    return deltaX * deltaX + deltaY * deltaY <= maxDistanceSq;
+  });
+}
 
 // the players in the room.. the scene moves them every frame
 export class Players {
@@ -38,6 +51,10 @@ export class Players {
       player.setConnected(state.connected);
       if (state.connected) {
         player.setTemperature(state.exhausted);
+        if (state.torch !== null) this.skins.prepareLantern(look);
+        const held = state.torch !== null && state.lanternOn;
+        const lantern = !held ? null : state.torch?.lit ? 'lit' : 'unlit';
+        player.setLantern(lantern, isTorchBoosted(state, states));
       }
       player.setHuddling(state.connected === true && state.huddling === true);
       player.setHealthBar(showOpponentHealth === true && isSelf === false, state.health);
@@ -48,6 +65,10 @@ export class Players {
       player.destroy();
       this.byId.delete(userId);
     }
+  }
+
+  get lights(): LanternLight[] {
+    return [...this.byId.values()].map(({ x, y, lightRadius }) => ({ x, y, radius: lightRadius }));
   }
 
   place(view: Perspective, delta: number) {

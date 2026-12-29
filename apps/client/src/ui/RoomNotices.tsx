@@ -10,13 +10,13 @@ export default function RoomNotices({
   onDone,
 }: {
   notices: RoomNotice[];
-  belowHud: boolean; // leaves room for the round HUD
+  belowHud: boolean; // leaves room for the fire and round HUD
   onDone: (noticeId: number) => void;
 }) {
   return (
     <div
       role="status"
-      className={`pointer-events-none fixed inset-x-0 flex flex-col items-center gap-2 font-sans select-none ${belowHud ? 'top-32' : 'top-6'}`}
+      className={`pointer-events-none fixed inset-x-0 flex flex-col items-center gap-2 font-sans select-none ${belowHud ? 'top-40' : 'top-6'}`}
     >
       {notices.map((notice) => (
         <Notice key={notice.id} notice={notice} onDone={onDone} />

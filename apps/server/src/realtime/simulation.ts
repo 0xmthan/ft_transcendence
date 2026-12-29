@@ -29,6 +29,10 @@ import {
   type SnowballState,
   type WorldInstance,
   type WorldResource,
+  type HotbarSlot,
+  type PlayerTorch,
+  TORCH,
+  updateTorch,
 } from '@ft/shared';
 import { toSnowballState, type RoomSnowball } from './rooms/snowball.ts';
 import type { Room } from './rooms/types.ts';
@@ -94,6 +98,10 @@ export interface RoomPlayer extends Box {
   health: number;
   huddling: boolean;
   exhausted: boolean;
+  // null in a duel
+  torch: PlayerTorch | null;
+  lanternOn: boolean;
+  selectedSlot: HotbarSlot;
   inventory: PlayerInventory;
   interactionTarget: WorldInstance<Room, RoomPlayer> | null;
   activeInteractionKey: InteractionKey | null;
@@ -245,6 +253,9 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>, mode: Roo
     player.interactionTarget = null;
     player.activeInteractionKey = null;
     player.strokeAmountMs = 0;
+    player.torch = null;
+    player.lanternOn = false;
+    player.selectedSlot = null;
     index = index + 1;
   }
 }
@@ -359,6 +370,9 @@ function hasNearbyTeammate(player: RoomPlayer, playerList: RoomPlayer[]): boolea
 // applies 1v1 duel temperature and death-zone freeze damage using the current fire level radius
 function stepDuelPlayerTemperature(player: RoomPlayer, deltaSeconds: number, fireRadius: number): void {
   player.huddling = false;
+  player.torch = null;
+  player.lanternOn = false;
+  player.selectedSlot = null;
   const distanceToFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y);
   let rate = -DUEL.coolPerSecond;
   if (fireRadius > 0 && distanceToFire <= fireRadius) {
@@ -415,6 +429,12 @@ export function updateTemperature(
       coolPerSecond = coolPerSecond * HUDDLE.coolMultiplier;
     }
 
+    player.torch = updateTorch(player.torch, player.lanternOn, deltaSeconds);
+
+    if (player.torch.lit === true) {
+      coolPerSecond = coolPerSecond * TORCH.warmthMultiplier;
+    }
+
     let rate = -coolPerSecond;
     if (insideFire === true) {
       rate = FIRE.heatPerSecond;
@@ -434,6 +454,14 @@ export function updateTemperature(
 // we are rounding the coordinates to 2 decimal places because sending full floats 30 times a second bloats
 // JSON snapshots while keeping full precision in physics prevents rounding drift
 export function createPlayerState(player: RoomPlayer): PlayerState {
+  let torch: PlayerState['torch'] = null;
+  if (player.torch !== null && player.torch !== undefined) {
+    torch = {
+      fuel: Math.round(player.torch.fuel * 100) / 100,
+      lit: player.torch.lit,
+    };
+  }
+
   return {
     userId: player.userId,
     username: player.username,
@@ -453,6 +481,9 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
       stone: player.inventory.stone,
     },
     interactionTarget: toPlayerInteractionState(player),
+    torch,
+    lanternOn: player.lanternOn === true,
+    selectedSlot: player.selectedSlot ?? null,
   };
 }
 
