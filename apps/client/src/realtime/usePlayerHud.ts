@@ -16,7 +16,7 @@ export interface PlayerHudState {
   health: number;
   exhausted: boolean;
   inventory: PlayerInventory;
-  torch: PlayerTorch;
+  torch: PlayerTorch | null;
   interactionTarget: PlayerInteractionState | null;
   fire: FireState;
   // null in a duel

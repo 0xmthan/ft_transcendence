@@ -93,8 +93,8 @@ export interface PlayerState {
   inventory: PlayerInventory;
   health: number;
   huddling: boolean;
-  insideFire: boolean;
-  torch: PlayerTorch;
+  // null in a duel
+  torch: PlayerTorch | null;
   interactionTarget: PlayerInteractionState | null;
 }
 

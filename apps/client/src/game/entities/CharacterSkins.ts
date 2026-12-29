@@ -5,6 +5,7 @@ import {
   forgetBaked,
   type BakedAnimation,
   type BakedSheet,
+  type Lantern,
   type View,
 } from '../../character/bakery.ts';
 import { DEFAULT_CHARACTER, type CharacterConfig } from '../../character/config.ts';
@@ -83,21 +84,32 @@ export class CharacterSkins {
     this.textures = scene.textures;
   }
 
-  get(config: CharacterConfig, pose?: string): CharacterSkin | null {
-    const key = bakeKey(config, pose);
+  get(config: CharacterConfig, pose?: string, lantern?: Lantern): CharacterSkin | null {
+    const key = bakeKey(config, pose, lantern);
     const skin = this.skins.get(key);
     if (skin === undefined) {
       this.skins.set(key, null);
-      void this.load(key, config, pose);
+      void this.load(key, config, pose, lantern);
     }
     return skin ?? null;
   }
 
+  // while it bakes, whatever else of this character is ready
+  withLantern(config: CharacterConfig, lantern: Lantern): CharacterSkin | null {
+    const skin = this.get(config, undefined, lantern);
+    const other = lantern === 'lit' ? 'unlit' : 'lit';
+    if (skin === null)
+      return this.skins.get(bakeKey(config, undefined, other)) ?? this.skins.get(bakeKey(config)) ?? null;
+    // bakes the other one too, so it is there when the lantern goes out
+    this.get(config, undefined, other);
+    return skin;
+  }
+
   // frees the memory of every other character
   keepOnly(config: CharacterConfig) {
-    const kept = bakeKey(config);
+    const kept = [bakeKey(config), bakeKey(config, undefined, 'lit'), bakeKey(config, undefined, 'unlit')];
     for (const [key, skin] of this.skins) {
-      if (key === kept) continue;
+      if (kept.includes(key)) continue;
       skin?.removeFrom(this.textures);
       this.skins.delete(key);
       forgetBaked(key);
@@ -109,11 +121,11 @@ export class CharacterSkins {
     this.skins.clear();
   }
 
-  private async load(key: string, config: CharacterConfig, pose?: string) {
+  private async load(key: string, config: CharacterConfig, pose?: string, lantern?: Lantern) {
     try {
-      const sheets = await bakeCharacter(config, pose).catch((error: unknown) => {
+      const sheets = await bakeCharacter(config, pose, lantern).catch((error: unknown) => {
         console.error('could not bake a character, using the default', error);
-        return bakeCharacter(DEFAULT_CHARACTER, pose);
+        return bakeCharacter(DEFAULT_CHARACTER, pose, lantern);
       });
       const skin = new CharacterSkin(key, sheets);
       if (this.skins.get(key) !== null) return;

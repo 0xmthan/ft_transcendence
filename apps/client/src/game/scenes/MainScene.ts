@@ -24,7 +24,6 @@ import { FireGlow, loadFireGlow } from '../world/FireGlow.ts';
 import { Night } from '../world/Night.ts';
 import { Campfire } from '../entities/Campfire.ts';
 import { Players } from '../entities/Players.ts';
-import { loadPlayerArt } from '../entities/Player.ts';
 import { loadResources, Resources } from '../entities/Resources.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
@@ -105,7 +104,6 @@ export class MainScene extends Phaser.Scene {
   }
 
   preload() {
-    loadPlayerArt(this);
     loadRocks(this);
     loadScenery(this);
     loadResources(this);
@@ -182,7 +180,7 @@ export class MainScene extends Phaser.Scene {
     this.ground.update(delta);
     this.scenery.update(delta, this.ground.snowRadius);
     this.followCamera.update(delta);
-    this.night.update(delta, this.fireLevel);
+    this.night.update(delta, this.fireLevel, this.players.lights);
     this.placeWorld(delta);
     if (this.debugWorld !== null) this.debugOverlay?.draw(this.debugWorld, this.perspective);
   }

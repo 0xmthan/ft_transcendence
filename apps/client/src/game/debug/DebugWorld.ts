@@ -82,8 +82,7 @@ function createPlayer(userId: number, username: string, { x, y }: Position): Pla
     exhausted: false,
     inventory: { wood: 0, stone: 0 },
     interactionTarget: null,
-    insideFire: true,
-    torch: { fuel: 0, lit: false },
+    torch: null,
   };
 }
 
@@ -273,12 +272,11 @@ export class DebugWorld {
     const nearFire = Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= getFireRadius(this.fire.level);
     const huddling = nearFire === false && hasNearbyPlayer(player, allPlayers);
     player.huddling = huddling;
-    player.insideFire = nearFire;
 
     if (nearFire === true) {
       player.torch = { fuel: TORCH.fuelSeconds, lit: true };
     } else {
-      const remainingFuel = Math.max(player.torch.fuel - seconds, 0);
+      const remainingFuel = Math.max((player.torch?.fuel ?? TORCH.fuelSeconds) - seconds, 0);
       player.torch = { fuel: remainingFuel, lit: remainingFuel > 0 };
     }
 
@@ -338,7 +336,7 @@ export class DebugWorld {
       health: this.self.health,
       exhausted: this.self.exhausted,
       inventory: { ...this.self.inventory },
-      torch: { ...this.self.torch },
+      torch: this.self.torch,
       temperature: this.temperature,
       botCount: this.bots.length,
       canAddBot: this.bots.length < MAX_BOTS,

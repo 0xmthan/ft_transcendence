@@ -23,16 +23,12 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
   let fireWood = '';
   let fireLevel = 1;
   let feedProgress = 0;
-  let torchLit = false;
-  let torchFuel = 0;
   if (hud !== null) {
     temp = Math.round(hud.body_temp);
     health = Math.round(hud.health);
     exhausted = hud.exhausted;
     wood = hud.inventory.wood;
     stone = hud.inventory.stone;
-    torchLit = hud.torch.lit;
-    torchFuel = hud.torch.fuel / TORCH.fuelSeconds;
     nearFire = hud.interactionTarget?.kind === 'campfire';
     feedProgress = hud.interactionTarget?.progress ?? 0;
     fireLevel = hud.fire.level;
@@ -139,18 +135,24 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
             </span>
           </span>
         </Card>
-        <Card className="flex items-center gap-2 px-3 py-1.5 text-caption backdrop-blur-sm">
-          <span className="flex w-14 items-center gap-1.5 text-snow/70">
-            <span
-              className={`inline-block size-2.5 rounded-full ${torchLit ? 'bg-fire-400' : 'bg-snow/25'}`}
-              aria-hidden
-            />
-            Torch
-          </span>
-          <div data-testid="hud-torch" className="flex-1">
-            <ProgressBar value={torchFuel} label="Torch fuel" tone={torchLit ? 'fire' : 'frost'} />
-          </div>
-        </Card>
+        {hud !== null && hud.torch !== null && (
+          <Card className="flex items-center gap-2 px-3 py-1.5 text-caption backdrop-blur-sm">
+            <span className="flex w-16 items-center gap-1.5 text-snow/70">
+              <span
+                className={`inline-block size-2.5 rounded-full ${hud.torch.lit ? 'bg-fire-400' : 'bg-snow/25'}`}
+                aria-hidden
+              />
+              Lantern
+            </span>
+            <div data-testid="hud-lantern" className="flex-1">
+              <ProgressBar
+                value={hud.torch.fuel / TORCH.fuelSeconds}
+                label="Lantern fuel"
+                tone={hud.torch.lit ? 'fire' : 'frost'}
+              />
+            </div>
+          </Card>
+        )}
         {hud !== null && <Minimap players={hud.players} userId={hud.userId} showOthers={hud.round !== null} />}
         {nearFire && (
           <Card

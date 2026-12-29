@@ -90,8 +90,8 @@ export interface RoomPlayer extends Box {
   health: number;
   huddling: boolean;
   exhausted: boolean;
-  insideFire: boolean;
-  torch: PlayerTorch;
+  // null in a duel
+  torch: PlayerTorch | null;
   inventory: PlayerInventory;
   interactionTarget: WorldInstance<Room, RoomPlayer> | null;
   activeInteractionKey: InteractionKey | null;
@@ -233,8 +233,7 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>): void {
     player.interactionTarget = null;
     player.activeInteractionKey = null;
     player.strokeAmountMs = 0;
-    player.insideFire = true;
-    player.torch = { fuel: 0, lit: false };
+    player.torch = null;
     index = index + 1;
   }
 }
@@ -337,7 +336,6 @@ export function updateTemperature(
     const insideFire = distanceToFire <= getFireRadius(fireLevel);
     const huddling = mode === 'coop' && insideFire === false && hasNearbyTeammate(player, playerList);
     player.huddling = huddling;
-    player.insideFire = insideFire;
 
     let coolPerSecond: number = FIRE.coolPerSecond;
     if (isInSnow(player.x, player.y, fireLevel) === true) {
@@ -351,15 +349,17 @@ export function updateTemperature(
     }
 
     if (mode === 'duel') {
-      player.torch = { fuel: 0, lit: false };
+      player.torch = null;
     } else if (insideFire) {
       player.torch = { fuel: TORCH.fuelSeconds, lit: true };
     } else {
-      const remainingFuel = Math.max(player.torch.fuel - deltaSeconds, 0);
+      const remainingFuel = Math.max((player.torch?.fuel ?? TORCH.fuelSeconds) - deltaSeconds, 0);
       player.torch = { fuel: remainingFuel, lit: remainingFuel > 0 };
     }
 
-    coolPerSecond = coolPerSecond * (player.torch.lit ? TORCH.warmthMultiplier : 1);
+    if (player.torch?.lit === true) {
+      coolPerSecond = coolPerSecond * TORCH.warmthMultiplier;
+    }
 
     let rate = -coolPerSecond;
     if (insideFire === true) {
@@ -396,11 +396,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
       stone: player.inventory.stone,
     },
     interactionTarget: toPlayerInteractionState(player),
-    insideFire: player.insideFire,
-    torch: {
-      fuel: Math.round(player.torch.fuel * 100) / 100,
-      lit: player.torch.lit,
-    },
+    torch: player.torch === null ? null : { fuel: Math.round(player.torch.fuel * 100) / 100, lit: player.torch.lit },
   };
 }
 

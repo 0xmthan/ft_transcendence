@@ -6,11 +6,7 @@ import type { Perspective } from '../view/Perspective.ts';
 import { CharacterMotion } from './CharacterMotion.ts';
 import { createCharacterShadow } from './CharacterShadow.ts';
 import { CHARACTER_HEIGHT, type CharacterSkins } from './CharacterSkins.ts';
-
-import torch from '../assets/torch.png?no-inline';
-import torch_faded from '../assets/torch-faded.png?no-inline';
-import torch_glow from '../assets/torch-glow.png?no-inline';
-import ground_illum from '../assets/ground-illum.png?no-inline';
+import type { Lantern } from '../../character/bakery.ts';
 
 export const SELF_COLOR = '#f7684f';
 export const OTHER_COLOR = '#81c784';
@@ -26,50 +22,37 @@ const SIGNAL_LABELS: Record<Signal, string> = {
   help: "Help, I'm cold!",
   wave: 'Hi!',
 };
+const HUDDLE_GLOW_KEY = 'player-huddle-glow';
+const HUDDLE_GLOW_RADIUS = 56;
+const HUDDLE_GLOW_ALPHA = 0.42;
+const LANTERN_RADIUS = 90;
+const BOOSTED_LANTERN_RADIUS = 140;
 
-type TorchAssetKind = 'TORCH' | 'TORCH_FADED' | 'TORCH_GLOW' | 'GROUND_ILLUM';
-
-const TORCH_ASSET_KEYS: Record<TorchAssetKind, string> = {
-  TORCH: torch,
-  TORCH_FADED: torch_faded,
-  TORCH_GLOW: torch_glow,
-  GROUND_ILLUM: ground_illum,
-};
-
-export function loadPlayerArt(scene: Phaser.Scene): void {
-  (Object.keys(TORCH_ASSET_KEYS) as TorchAssetKind[]).forEach((kind) => {
-    const url = TORCH_ASSET_KEYS[kind];
-    scene.load.image(kind, url);
-  });
-}
-
-const TORCH_KEY = 'TORCH';
-const TORCH_FADED_KEY = 'TORCH_FADED';
-const TORCH_GLOW_KEY = 'TORCH_GLOW';
-const GROUND_ILLUM_KEY = 'GROUND_ILLUM';
-const TORCH_OFFSET_X = PLAYER.width / 2;
-const TORCH_OFFSET_Y = -PLAYER.height * 0.55;
-const TORCH_SCALE = 1.3;
-
-function createTorch(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Image {
-  return scene.add.image(x, y, TORCH_FADED_KEY);
-}
-
-function createTorchGlow(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Image {
-  return scene.add.image(x, y, TORCH_GLOW_KEY).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
-}
-
-function createGroundIllum(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Image {
-  return scene.add.image(x, y, GROUND_ILLUM_KEY).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+function createHuddleGlow(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Image {
+  if (scene.textures.exists(HUDDLE_GLOW_KEY) === false) {
+    const size = HUDDLE_GLOW_RADIUS * 2;
+    const texture = scene.textures.createCanvas(HUDDLE_GLOW_KEY, size, size);
+    if (texture !== null) {
+      const context = texture.getContext();
+      const center = size / 2;
+      const gradient = context.createRadialGradient(center, center, 0, center, center, HUDDLE_GLOW_RADIUS);
+      gradient.addColorStop(0, `rgba(255, 165, 58, ${HUDDLE_GLOW_ALPHA})`);
+      gradient.addColorStop(0.5, 'rgba(255, 140, 0, 0.18)');
+      gradient.addColorStop(1, 'rgba(255, 140, 0, 0)');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, size, size);
+      texture.refresh();
+    }
+  }
+  return scene.add.image(x, y, HUDDLE_GLOW_KEY).setVisible(false);
 }
 
 // only draws.. whoever owns it decides where the player is
 export class Player {
+  private readonly warmthGlow: Phaser.GameObjects.Image;
+  private readonly lanternGlow: Phaser.GameObjects.Image;
   // stands in for the character until its pictures are baked
   private readonly body: Phaser.GameObjects.Rectangle;
-  private torchSprite: Phaser.GameObjects.Image;
-  private torchGlow: Phaser.GameObjects.Image;
-  private groundIllum: Phaser.GameObjects.Image;
   private readonly character: Phaser.GameObjects.Image;
   private readonly shadow: Phaser.GameObjects.Image;
   private readonly skins: CharacterSkins;
@@ -83,9 +66,10 @@ export class Player {
   private readonly baseColor: number;
   private groundX: number;
   private groundY: number;
-  private torchBoosted = false;
-  private torchLit = false;
-  private connected = true;
+  // null in a duel
+  private lantern: Lantern | null = null;
+  private targetLightRadius = 0;
+  private currentLightRadius = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -101,10 +85,9 @@ export class Player {
     this.baseColor = color(isSelf ? SELF_COLOR : OTHER_COLOR);
     this.groundX = x;
     this.groundY = y;
+    this.warmthGlow = createHuddleGlow(scene, x, y);
+    this.lanternGlow = createHuddleGlow(scene, x, y).setBlendMode(Phaser.BlendModes.ADD);
     this.body = scene.add.rectangle(x, y, PLAYER.width, PLAYER.height, this.baseColor);
-    this.torchSprite = createTorch(scene, x + TORCH_OFFSET_X, y + TORCH_OFFSET_Y);
-    this.torchGlow = createTorchGlow(scene, x + TORCH_OFFSET_X, y + TORCH_OFFSET_Y);
-    this.groundIllum = createGroundIllum(scene, x + TORCH_OFFSET_X, y + TORCH_OFFSET_Y);
     this.character = scene.add.image(x, y, '__DEFAULT').setVisible(false);
     this.shadow = createCharacterShadow(scene);
     this.nameTag = scene.add
@@ -143,54 +126,35 @@ export class Player {
     return this.groundY;
   }
 
+  // how far the lantern lights the ground, 0 without a lit one
+  get lightRadius() {
+    return this.currentLightRadius;
+  }
+
   setPosition(x: number, y: number) {
     this.groundX = x;
     this.groundY = y;
     this.body.setPosition(x, y);
-    this.torchSprite.setPosition(x + TORCH_OFFSET_X, y + TORCH_OFFSET_Y);
-    this.torchGlow.setPosition(x + TORCH_OFFSET_X, y + TORCH_OFFSET_Y);
-    this.groundIllum.setPosition(x + TORCH_OFFSET_X, y);
     this.nameTag.setPosition(x, y - PLAYER.height / 2 - NAME_GAP);
-  }
-
-  setTorchLit(lit: boolean, boosted: boolean) {
-    this.torchLit = lit;
-    this.torchBoosted = boosted;
-    this.torchSprite.setTexture(lit ? TORCH_KEY : TORCH_FADED_KEY);
-    this.torchSprite.setVisible(this.connected);
-    this.torchGlow.setVisible(this.connected && lit);
-    this.groundIllum.setVisible(this.connected && lit);
-    if (!lit) return;
-    this.torchGlow.setAlpha(boosted ? 1 : 0.72);
-    this.groundIllum.setAlpha(boosted ? 0.85 : 0.55);
   }
 
   place(view: Perspective, delta: number) {
     const at = view.project(this.groundX, this.groundY);
-    const glowAt = view.project(this.groundX + TORCH_OFFSET_X, this.groundY + TORCH_OFFSET_Y);
-    const boostScale = this.torchBoosted ? 1.55 : 1;
-
-    this.groundIllum
-      .setScale(at.scale * boostScale, at.groundScaleY * boostScale)
-      .setPosition(glowAt.x, at.y)
-      .setDepth(at.y - 0.1)
-      .setVisible(this.connected && this.torchLit);
-    this.torchSprite
-      .setScale(TORCH_SCALE * at.scale)
-      .setPosition(glowAt.x, glowAt.y)
-      .setDepth(at.y + 0.1)
-      .setVisible(this.connected);
-    this.torchGlow
-      .setScale(TORCH_SCALE * at.scale * boostScale)
-      .setPosition(glowAt.x, glowAt.y)
-      .setDepth(at.y + 0.2)
-      .setVisible(this.connected && this.torchLit);
+    // lies on the ground, under everything that stands
+    this.warmthGlow.setScale(at.scale, at.groundScaleY).setPosition(at.x, at.y).setDepth(-0.4);
+    this.currentLightRadius += (this.targetLightRadius - this.currentLightRadius) * (1 - Math.exp(-delta / 150));
+    const glowScale = this.currentLightRadius / HUDDLE_GLOW_RADIUS;
+    this.lanternGlow
+      .setVisible(this.currentLightRadius > 1)
+      .setScale(at.scale * glowScale, at.groundScaleY * glowScale)
+      .setPosition(at.x, at.y)
+      .setDepth(-0.4);
     this.body.setOrigin(0.5, 1).setScale(at.scale).setPosition(at.x, at.y).setDepth(at.y);
     this.shadow.setScale(at.scale, at.groundScaleY * 0.7).setPosition(at.x, at.y);
 
     this.motion.update(this.groundX, this.groundY, delta);
     const { pose, rate } = this.motion;
-    const skin = this.skins.get(this.look);
+    const skin = this.lantern === null ? this.skins.get(this.look) : this.skins.withLantern(this.look, this.lantern);
     if (skin !== null) {
       this.progress = (this.progress + (delta * rate) / 1000 / skin.seconds(pose)) % 1;
       skin.show(this.character, pose, this.progress, at.scale);
@@ -217,22 +181,24 @@ export class Player {
   }
 
   setConnected(connected: boolean) {
-    this.connected = connected;
     const alpha = connected ? 1 : DISCONNECTED_ALPHA;
     this.body.setAlpha(alpha);
     this.character.setAlpha(alpha);
     this.shadow.setAlpha(alpha);
     this.nameTag.setAlpha(alpha);
-    this.torchSprite.setAlpha(alpha);
-    if (!connected) {
-      this.torchSprite.setVisible(false);
-      this.torchGlow.setVisible(false);
-      this.groundIllum.setVisible(false);
-    } else {
-      this.torchSprite.setVisible(true);
-      this.torchGlow.setVisible(this.torchLit);
-      this.groundIllum.setVisible(this.torchLit);
+    if (connected === false) {
+      this.warmthGlow.setVisible(false);
+      this.targetLightRadius = 0;
     }
+  }
+
+  setHuddling(huddling: boolean) {
+    this.warmthGlow.setVisible(huddling);
+  }
+
+  setLantern(lantern: Lantern | null, boosted: boolean) {
+    this.lantern = lantern;
+    this.targetLightRadius = lantern !== 'lit' ? 0 : boosted ? BOOSTED_LANTERN_RADIUS : LANTERN_RADIUS;
   }
 
   setTemperature(is_exhausted: boolean) {
@@ -252,13 +218,12 @@ export class Player {
   }
 
   destroy() {
+    this.warmthGlow.destroy();
+    this.lanternGlow.destroy();
     this.body.destroy();
     this.character.destroy();
     this.shadow.destroy();
     this.nameTag.destroy();
     this.signalBubble.destroy();
-    this.groundIllum.destroy();
-    this.torchGlow.destroy();
-    this.torchSprite.destroy();
   }
 }
