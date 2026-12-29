@@ -5,6 +5,8 @@ import Card from './Card.tsx';
 // world px visible across the minimap in 1v1 so the active fire circle fills the frame cleanly
 const DUEL_VIEW_SIZE = 1300;
 const EDGE_MARGIN_PERCENT = 4;
+const DUEL_SELF_COLOR = '#22c55e';
+const DUEL_OPPONENT_COLOR = '#ef4444';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
@@ -88,8 +90,8 @@ export default function Minimap({
   let otherColor = OTHER_COLOR;
   let otherBaseClass = 'size-2.5';
   if (zoomedToArena === true) {
-    selfColor = OTHER_COLOR;
-    otherColor = SELF_COLOR;
+    selfColor = DUEL_SELF_COLOR;
+    otherColor = DUEL_OPPONENT_COLOR;
     otherBaseClass = 'size-2.5 ring-2 ring-snow';
   }
 
