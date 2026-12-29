@@ -62,16 +62,6 @@ function Dot({
   );
 }
 
-function isOtherVisible(player: PlayerState, showOthers: boolean, safeRadius: number | null): boolean {
-  if (showOthers === true) {
-    return true;
-  }
-  if (safeRadius === null || safeRadius <= 0) {
-    return false;
-  }
-  return Math.hypot(player.x - FIRE.x, player.y - FIRE.y) <= safeRadius;
-}
-
 // bottom-right minimap: full map in co-op, or dark arena with active amber safe circle in 1v1
 export default function Minimap({
   players,
@@ -81,17 +71,26 @@ export default function Minimap({
 }: {
   players: PlayerState[];
   userId: number;
-  showOthers: boolean; // in 1v1, the opponent only appears while inside the lit amber fire circle
+  showOthers: boolean;
   safeRadius?: number | null;
 }) {
   const self = players.find((player) => player.userId === userId);
-  const others = players.filter(
-    (player) => player.userId !== userId && isOtherVisible(player, showOthers, safeRadius) === true,
-  );
+  let others: PlayerState[] = [];
+  if (showOthers === true) {
+    others = players.filter((player) => player.userId !== userId);
+  }
   const zoomedToArena = safeRadius !== null;
   let fireDotClass = 'size-3';
   if (safeRadius === 0) {
     fireDotClass = 'size-3 opacity-30';
+  }
+  let selfColor = SELF_COLOR;
+  let otherColor = OTHER_COLOR;
+  let otherBaseClass = 'size-2.5';
+  if (zoomedToArena === true) {
+    selfColor = OTHER_COLOR;
+    otherColor = SELF_COLOR;
+    otherBaseClass = 'size-2.5 ring-2 ring-snow';
   }
 
   return (
@@ -104,22 +103,22 @@ export default function Minimap({
       {safeRadius !== null && <DeathCircleOverlay safeRadius={safeRadius} />}
       <Dot at={FIRE} color="var(--color-fire-500)" className={fireDotClass} zoomedToArena={zoomedToArena} />
       {others.map((player) => {
-        let otherClass = 'size-2.5';
+        let otherClass = otherBaseClass;
         if (player.connected === false) {
-          otherClass = 'size-2.5 opacity-40';
+          otherClass = `${otherBaseClass} opacity-40`;
         }
         return (
           <Dot
             key={player.userId}
             at={player}
-            color={OTHER_COLOR}
+            color={otherColor}
             className={otherClass}
             zoomedToArena={zoomedToArena}
           />
         );
       })}
       {self !== undefined && (
-        <Dot at={self} color={SELF_COLOR} className="size-2.5 ring-2 ring-snow" zoomedToArena={zoomedToArena} />
+        <Dot at={self} color={selfColor} className="size-2.5 ring-2 ring-snow" zoomedToArena={zoomedToArena} />
       )}
     </Card>
   );

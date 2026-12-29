@@ -251,12 +251,7 @@ export function HudView({ hud }: { hud: PlayerHudState | null }) {
       )}
       <div className="pointer-events-none fixed right-4 bottom-4 flex w-44 flex-col gap-2 font-sans text-snow select-none">
         {hud !== null && (
-          <Minimap
-            players={hud.players}
-            userId={hud.userId}
-            showOthers={isDuel === false}
-            safeRadius={minimapSafeRadius}
-          />
+          <Minimap players={hud.players} userId={hud.userId} showOthers={true} safeRadius={minimapSafeRadius} />
         )}
       </div>
     </>
