@@ -145,6 +145,17 @@ export function reattachPlayer(roomList: RoomStore, room: Room, player: RoomPlay
   void clientSocket.join(room.code);
   clientSocket.to(room.code).emit('player:rejoined', { userId: player.userId });
 
+  // the opponent timed out while we were gone too, so nobody was there to win yet
+  if (room.mode === 'duel' && room.phase === 'playing' && room.players.size === 1) {
+    endMatch(roomList, room.code, {
+      outcome: 'won',
+      reason: 'forfeit',
+      durationSeconds: Math.round(room.elapsedSeconds),
+      winnerUserId: player.userId,
+    });
+    return;
+  }
+
   if (room.mode === 'duel' && room.phase === 'playing' && areAllPlayersConnected(room) === true) {
     room.pausedUntil = null;
     room.pausedByUserId = null;
