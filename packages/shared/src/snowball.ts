@@ -53,8 +53,12 @@ export interface SnowballState {
 //clients will receive this and play the hit animation.
 export interface SnowballHitEvent {
   id: number;
+  ownerUserId: number;
   x: number;
   y: number;
+  //which way it was flying, a ball thrown from very close hits before any snapshot has it
+  vx: number;
+  vy: number;
   targetKind: 'player' | 'obstacle';
   targetUserId: number | null;
 }

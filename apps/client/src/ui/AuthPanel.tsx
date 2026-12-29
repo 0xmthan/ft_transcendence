@@ -3,7 +3,6 @@ import { loginSchema, signupSchema } from '@ft/shared';
 import { toFormErrors, type FormErrors } from '../auth/apiErrors.ts';
 import { useLogin, useSignup } from '../auth/useAuth.ts';
 import { LegalLinks } from '../legal/LegalModal.tsx';
-import type { LegalPage } from '../legal/useLegalPage.ts';
 import Button from './Button.tsx';
 import Input from './Input.tsx';
 import Tabs, { tabId } from './Tabs.tsx';
@@ -27,13 +26,7 @@ function issuesToFields(issues: { path: PropertyKey[]; message: string }[]): Rec
   return fields;
 }
 
-export default function AuthPanel({
-  onLoggedIn,
-  onOpenLegal,
-}: {
-  onLoggedIn: () => void;
-  onOpenLegal: (page: LegalPage) => void;
-}) {
+export default function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
   const [mode, setMode] = useState<Mode>('login');
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
@@ -113,7 +106,7 @@ export default function AuthPanel({
           </Button>
         </div>
         <div className="mt-2">
-          <LegalLinks onOpen={onOpenLegal} />
+          <LegalLinks />
         </div>
       </form>
     </div>

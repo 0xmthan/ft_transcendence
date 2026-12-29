@@ -63,6 +63,17 @@ export class Perspective {
     };
   }
 
+  // the inverse of project().. height: how far above the ground the thing under this screen point is
+  unproject(screenX: number, screenY: number, height = 0): Position {
+    const up = this.centerY - screenY;
+    // solves up = (forward * sin + height) * scale for forward
+    const forward =
+      (DISTANCE * (up - this.zoom * height)) / (this.zoom * DISTANCE * Math.sin(TILT) - up * Math.cos(TILT));
+    const y = this.focusY - forward;
+    const { scale } = this.project(this.focusX, y);
+    return { x: this.focusX + (screenX - this.centerX) / scale, y };
+  }
+
   // the inverse of project() for the top and bottom edges of the screen
   static visibleGround(zoom: number, width: number, height: number): VisibleGround {
     const half = height / 2;
