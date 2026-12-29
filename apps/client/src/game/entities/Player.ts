@@ -166,6 +166,16 @@ export class Player {
       .setVisible(performance.now() < this.signalUntil);
   }
 
+  // the direction the snowball flies in
+  toss(x: number, y: number) {
+    this.motion.toss(x, y);
+    this.progress = 0;
+  }
+
+  shove() {
+    this.motion.shove();
+  }
+
   showSignal(signal: Signal) {
     this.signalBubble.setText(SIGNAL_LABELS[signal]);
     this.signalUntil = performance.now() + SIGNAL.showMs;

@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import type { RoomState } from '@ft/shared';
 import { useLogout, useMe } from './auth/useAuth.ts';
 import { useCharacter } from './character/useCharacter.ts';
 import { DebugWorld } from './game/debug/DebugWorld.ts';
 import Game from './game/Game.tsx';
 import LegalModal, { LegalFooter } from './legal/LegalModal.tsx';
-import { useLegalPage } from './legal/useLegalPage.ts';
+import FriendsPage from './pages/FriendsPage.tsx';
+import LeaderboardPage from './pages/LeaderboardPage.tsx';
+import NotFoundPage from './pages/NotFoundPage.tsx';
+import ProfilePage from './pages/ProfilePage.tsx';
+import RequireAuth, { RedirectToLogin, readAuthRedirect } from './pages/RequireAuth.tsx';
+import { cameFromApp, isSubPagePath, legalPageFromPath, routeTitle } from './pages/routeMeta.ts';
 import { useConnection } from './realtime/useConnection.ts';
 import { MODE_LABELS, startProblem } from './realtime/startProblem.ts';
 import { forgetRoom, useRoom } from './realtime/useRoom.ts';
@@ -21,6 +27,7 @@ import PingBadge from './ui/PingBadge.tsx';
 import { PlayerHud } from './ui/PlayerHud.tsx';
 import RoomNotices from './ui/RoomNotices.tsx';
 import { JoinPanel, RoomMessage, RoomPanel } from './ui/RoomPanels.tsx';
+import { useMuted } from './ui/useMuted.ts';
 
 type MenuKind = 'main' | 'auth' | 'create' | 'join' | 'room' | 'pause' | 'customise';
 
@@ -49,11 +56,21 @@ export default function App() {
   // development only: a local world that needs no login, server or database
   const [debugWorld, setDebugWorld] = useState<DebugWorld | null>(null);
   const debugging = debugWorld !== null;
-  const menu = visibleMenu(selectedMenu, username !== null, room, debugging);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const legalPage = legalPageFromPath(location.pathname);
+  const isSubPage = isSubPagePath(location.pathname);
+  const authRedirect = readAuthRedirect(location.state);
+  let effectiveSelectedMenu = selectedMenu;
+  if (authRedirect !== null && username === null) {
+    effectiveSelectedMenu = 'auth';
+  }
+  const menu = visibleMenu(effectiveSelectedMenu, username !== null, room, debugging);
   const canStart = room?.phase === 'waiting' && !roomDisabled && startProblem(room, userId) === null;
   const canPlayAgain = room?.phase === 'ended' && !roomDisabled && room.hostUserId === userId;
   const playable = debugging || room?.phase === 'playing';
   const menuOpen = menuWanted || !playable;
+  const overlayOpen = menuOpen || isSubPage;
   const campers = useMemo(
     () => (room === null || playable ? null : room.players.filter((player) => player.userId !== userId)),
     [room, playable, userId],
@@ -63,12 +80,48 @@ export default function App() {
     setWasPlayable(playable);
     setMenuOpen(false);
   }
-  const legal = useLegalPage();
+  const sound = useMuted();
+  const closeLegal = () => {
+    if (cameFromApp(location.state) === true) {
+      navigate(-1);
+    } else {
+      navigate('/', { replace: true });
+    }
+  };
+  const leaveSubPage = () => {
+    if (playable === true) {
+      setMenuOpen(false);
+    }
+    navigate('/');
+  };
   const character = useCharacter(me.data ?? null);
+
+  useEffect(() => {
+    document.title = routeTitle(location.pathname);
+  }, [location.pathname]);
 
   const openMenu = (next: MenuKind) => {
     clearMessage();
     setMenu(next);
+    if (authRedirect !== null && next !== 'auth') {
+      navigate('/', { replace: true, state: null });
+    }
+  };
+
+  const handleLoggedIn = () => {
+    setMenu('main');
+    if (authRedirect !== null) {
+      navigate(authRedirect.returnTo, { replace: true });
+    }
+  };
+
+  const handleLogout = () => {
+    logout.mutate(undefined, {
+      onSuccess: () => {
+        forgetRoom();
+        navigate('/', { replace: true });
+      },
+    });
   };
 
   const openCustomise = () => {
@@ -103,7 +156,13 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
-      if (legal.page !== null || character.saving) return;
+      if (legalPage !== null || character.saving) return;
+      if (isSubPage === true) {
+        if (event.key === 'Escape') {
+          leaveSubPage();
+        }
+        return;
+      }
       if (event.key === 'Enter') {
         const target = event.target as HTMLElement;
         if (!menuOpen || target.closest('button, input')) return;
@@ -126,8 +185,7 @@ export default function App() {
       } else if (playable) {
         setMenuOpen(false);
       } else if (BACK[menu] !== undefined) {
-        clearMessage();
-        setMenu(BACK[menu]);
+        openMenu(BACK[menu]);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -135,8 +193,19 @@ export default function App() {
   });
 
   const back = BACK[menu];
-  const topLeft =
-    back !== undefined ? (
+  let topLeft = undefined;
+  if (isSubPage === true) {
+    let backLabel = 'Back';
+    if (playable === true) {
+      backLabel = 'Back to game';
+    }
+    topLeft = (
+      <Button variant="text" active={false} icon="arrowLeft" hint="Esc" onClick={leaveSubPage}>
+        {backLabel}
+      </Button>
+    );
+  } else if (back !== undefined) {
+    topLeft = (
       <Button
         variant="text"
         active={false}
@@ -147,135 +216,187 @@ export default function App() {
       >
         Back
       </Button>
-    ) : undefined;
-
-  const topRight =
-    menu === 'main' && username !== null ? (
+    );
+  } else if (menu === 'main') {
+    topLeft = (
       <>
-        <span className="flex items-center gap-2 text-body text-snow/60">
+        {username !== null && (
+          <Button variant="text" active={false} icon="users" onClick={() => navigate('/friends')}>
+            Friends
+          </Button>
+        )}
+        <Button variant="text" active={false} icon="crown" onClick={() => navigate('/leaderboard')}>
+          Leaderboard
+        </Button>
+      </>
+    );
+  }
+
+  let topRight = undefined;
+  if ((isSubPage === true || menu === 'main') && username !== null) {
+    topRight = (
+      <>
+        <Link
+          to={`/profile/${encodeURIComponent(username)}`}
+          className="flex items-center gap-2 text-body text-snow/60 hover:text-snow focus-visible:text-snow focus-visible:underline focus-visible:outline-none"
+        >
           <Avatar name={username} tone="self" />
           {username}
-        </span>
-        <Button
-          variant="text"
-          active={false}
-          icon="logOut"
-          onClick={() => logout.mutate(undefined, { onSuccess: forgetRoom })}
-        >
+        </Link>
+        <Button variant="text" active={false} icon="logOut" onClick={handleLogout}>
           Log out
         </Button>
       </>
-    ) : undefined;
+    );
+  }
+
+  const homeMenu = (
+    <>
+      {menu === 'main' && (
+        <>
+          <h1 className="mb-8 flex items-center gap-4 font-display text-display font-semibold tracking-wide">
+            <Icon name="flame" className="size-10 text-fire-500" />
+            Will Freeze Together
+          </h1>
+          {!checking && username === null && (
+            <Button icon="logIn" onClick={() => openMenu('auth')} hint="Enter">
+              Log in
+            </Button>
+          )}
+          {username !== null && (
+            <>
+              <Button icon="tent" onClick={() => openMenu('create')}>
+                Create game
+              </Button>
+              <Button icon="users" onClick={() => openMenu('join')}>
+                Join game
+              </Button>
+            </>
+          )}
+          <Button icon="shirt" onClick={openCustomise}>
+            Customise
+          </Button>
+          {import.meta.env.DEV && (
+            <Button icon="bug" onClick={enterDebugWorld}>
+              Debug world
+            </Button>
+          )}
+          <RoomMessage>{message}</RoomMessage>
+        </>
+      )}
+      {menu === 'customise' && <CustomisePanel character={character} onSave={() => void saveCharacter()} />}
+      {menu === 'auth' && <AuthPanel onLoggedIn={handleLoggedIn} />}
+      {menu === 'create' && (
+        <>
+          <Button onClick={() => void openRoom(() => create('coop'))} disabled={roomDisabled}>
+            {MODE_LABELS.coop}
+          </Button>
+          <Button onClick={() => void openRoom(() => create('duel'))} disabled={roomDisabled}>
+            {MODE_LABELS.duel}
+          </Button>
+          <RoomMessage>{message}</RoomMessage>
+        </>
+      )}
+      {menu === 'join' && (
+        <JoinPanel
+          disabled={roomDisabled}
+          message={message}
+          onChange={clearMessage}
+          onJoin={(code) => void openRoom(() => join(code))}
+        />
+      )}
+      {menu === 'room' && room?.phase === 'ended' && (
+        <EndPanel
+          room={room}
+          userId={userId}
+          disabled={roomDisabled}
+          message={message}
+          onPlayAgain={() => void playAgain()}
+          onLeave={leaveRoom}
+        />
+      )}
+      {menu === 'room' && room !== null && room.phase !== 'ended' && (
+        <RoomPanel
+          room={room}
+          userId={userId}
+          disabled={roomDisabled}
+          message={message}
+          onStart={() => void start()}
+          onResume={() => setMenuOpen(false)}
+          onLeave={leaveRoom}
+        />
+      )}
+      {menu === 'pause' && (
+        <>
+          <Button onClick={() => setMenuOpen(false)} hint="Esc">
+            Resume
+          </Button>
+          <Button onClick={leaveDebugWorld}>Leave debug</Button>
+        </>
+      )}
+    </>
+  );
 
   return (
     <>
       <Game
-        playing={!menuOpen && legal.page === null}
+        playing={!overlayOpen && legalPage === null}
         selfId={playable && !debugging ? userId : null}
         campers={campers}
         debugWorld={debugWorld}
         character={character.saved}
-        customising={menu === 'customise' ? character.customising : null}
+        customising={isSubPage === false && menu === 'customise' ? character.customising : null}
+        muted={sound.muted}
       />
-      <div className="pointer-events-none fixed inset-0" inert={legal.page !== null}>
+      <div className="pointer-events-none fixed inset-0" inert={legalPage !== null}>
         <MenuScreen
-          open={menuOpen}
-          showWorld={menu === 'customise'}
+          open={overlayOpen}
+          showWorld={isSubPage === false && menu === 'customise'}
           topLeft={topLeft}
-          topRight={topRight}
-          footer={<LegalFooter onOpen={legal.open} />}
+          topRight={
+            <>
+              {topRight}
+              <Button variant="text" active={false} icon={sound.muted ? 'volumeOff' : 'volume'} onClick={sound.toggle}>
+                {sound.muted ? 'Sound off' : 'Sound on'}
+              </Button>
+            </>
+          }
+          footer={<LegalFooter />}
         >
-          {menu === 'main' && (
-            <>
-              <h1 className="mb-8 flex items-center gap-4 font-display text-display font-semibold tracking-wide">
-                <Icon name="flame" className="size-10 text-fire-500" />
-                Will Freeze Together
-              </h1>
-              {!checking && username === null && (
-                <Button icon="logIn" onClick={() => openMenu('auth')} hint="Enter">
-                  Log in
-                </Button>
-              )}
-              {username !== null && (
-                <>
-                  <Button icon="tent" onClick={() => openMenu('create')}>
-                    Create game
-                  </Button>
-                  <Button icon="users" onClick={() => openMenu('join')}>
-                    Join game
-                  </Button>
-                </>
-              )}
-              <Button icon="shirt" onClick={openCustomise}>
-                Customise
-              </Button>
-              {import.meta.env.DEV && (
-                <Button icon="bug" onClick={enterDebugWorld}>
-                  Debug world
-                </Button>
-              )}
-              <RoomMessage>{message}</RoomMessage>
-            </>
-          )}
-          {menu === 'customise' && <CustomisePanel character={character} onSave={() => void saveCharacter()} />}
-          {menu === 'auth' && <AuthPanel onLoggedIn={() => setMenu('main')} onOpenLegal={legal.open} />}
-          {menu === 'create' && (
-            <>
-              <Button onClick={() => void openRoom(() => create('coop'))} disabled={roomDisabled}>
-                {MODE_LABELS.coop}
-              </Button>
-              <Button onClick={() => void openRoom(() => create('duel'))} disabled={roomDisabled}>
-                {MODE_LABELS.duel}
-              </Button>
-              <RoomMessage>{message}</RoomMessage>
-            </>
-          )}
-          {menu === 'join' && (
-            <JoinPanel
-              disabled={roomDisabled}
-              message={message}
-              onChange={clearMessage}
-              onJoin={(code) => void openRoom(() => join(code))}
+          <Routes>
+            <Route path="/" element={homeMenu} />
+            <Route path="/login" element={<RedirectToLogin checking={checking} loggedIn={username !== null} />} />
+            <Route path="/privacy" element={homeMenu} />
+            <Route path="/terms" element={homeMenu} />
+            <Route
+              path="/profile"
+              element={
+                <RequireAuth checking={checking} loggedIn={username !== null}>
+                  <Navigate to={`/profile/${encodeURIComponent(username ?? '')}`} replace />
+                </RequireAuth>
+              }
             />
-          )}
-          {menu === 'room' && room?.phase === 'ended' && (
-            <EndPanel
-              room={room}
-              userId={userId}
-              disabled={roomDisabled}
-              message={message}
-              onPlayAgain={() => void playAgain()}
-              onLeave={leaveRoom}
+            <Route path="/profile/:username" element={<ProfilePage currentUsername={username} />} />
+            <Route
+              path="/friends"
+              element={
+                <RequireAuth checking={checking} loggedIn={username !== null}>
+                  <FriendsPage />
+                </RequireAuth>
+              }
             />
-          )}
-          {menu === 'room' && room !== null && room.phase !== 'ended' && (
-            <RoomPanel
-              room={room}
-              userId={userId}
-              disabled={roomDisabled}
-              message={message}
-              onStart={() => void start()}
-              onResume={() => setMenuOpen(false)}
-              onLeave={leaveRoom}
-            />
-          )}
-          {menu === 'pause' && (
-            <>
-              <Button onClick={() => setMenuOpen(false)} hint="Esc">
-                Resume
-              </Button>
-              <Button onClick={leaveDebugWorld}>Leave debug</Button>
-            </>
-          )}
+            <Route path="/leaderboard" element={<LeaderboardPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
         </MenuScreen>
       </div>
-      <RoomNotices notices={notices} belowHud={!menuOpen && room !== null} onDone={dismissNotice} />
+      <RoomNotices notices={notices} belowHud={!overlayOpen && room !== null} onDone={dismissNotice} />
       {username !== null && <PingBadge status={connection} />}
-      {import.meta.env.DEV && debugWorld !== null && !menuOpen && legal.page === null && (
+      {import.meta.env.DEV && debugWorld !== null && !overlayOpen && legalPage === null && (
         <DebugPanel world={debugWorld} />
       )}
-      {username !== null && !debugging && !menuOpen && legal.page === null && <PlayerHud userId={userId} />}
-      {legal.page !== null && <LegalModal page={legal.page} onClose={legal.close} />}
+      {username !== null && !debugging && !overlayOpen && legalPage === null && <PlayerHud userId={userId} />}
+      {legalPage !== null && <LegalModal page={legalPage} onClose={closeLegal} />}
     </>
   );
 }

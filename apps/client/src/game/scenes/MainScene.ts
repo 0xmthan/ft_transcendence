@@ -3,12 +3,17 @@ import {
   MAP,
   FIRE,
   SCENERY,
+  SNOWBALL_MODES,
   getSpeedMultiplier,
+  normalizeSnowballDirection,
   snowRadius,
   type GameSnapshot,
   type HeldKeys,
+  type MatchResult,
   type PlayerState,
+  type RoomMode,
   type Signal,
+  type SnowballHitEvent,
 } from '@ft/shared';
 import { roundTripMs } from '../../realtime/latency.ts';
 import { socket } from '../../realtime/socket.ts';
@@ -25,11 +30,14 @@ import { Night } from '../world/Night.ts';
 import { Campfire } from '../entities/Campfire.ts';
 import { Players } from '../entities/Players.ts';
 import { loadResources, Resources } from '../entities/Resources.ts';
+import { Snowballs, SNOWBALL_HEIGHT } from '../entities/Snowballs.ts';
 import { InputSender } from '../input/InputSender.ts';
 import { MoveInput, NO_KEYS } from '../input/MoveInput.ts';
 import { listenForSignals } from '../input/signals.ts';
+import { listenForThrows } from '../input/ThrowInput.ts';
 import { DebugOverlay } from '../debug/DebugOverlay.ts';
 import type { DebugWorld } from '../debug/DebugWorld.ts';
+import { GameSounds } from '../sound/GameSounds.ts';
 import { FollowCamera } from '../camera/FollowCamera.ts';
 import { Interpolation } from '../net/Interpolation.ts';
 import { Prediction } from '../net/Prediction.ts';
@@ -45,6 +53,7 @@ export const CAMPERS = 'campers';
 export const DEBUG_WORLD = 'debugWorld';
 export const CHARACTER = 'character';
 export const CUSTOMISING = 'customising';
+export const MUTED = 'muted';
 
 export interface Customising {
   config: CharacterConfig;
@@ -82,13 +91,16 @@ export class MainScene extends Phaser.Scene {
   private customising: Customising | null = null;
   private night!: Night;
   private players!: Players;
+  private snowballs!: Snowballs;
   private moveInput!: MoveInput;
   private inputSender!: InputSender;
   private followCamera!: FollowCamera;
+  private sounds!: GameSounds;
   private readonly clock = new ServerClock();
   private readonly prediction = new Prediction();
   private readonly interpolation = new Interpolation();
   private lastSnapshotAt = 0;
+  private mode: RoomMode = 'coop';
   private playing = false;
   // from the server, or from the debug world
   private fireLevel = 1;
@@ -125,14 +137,19 @@ export class MainScene extends Phaser.Scene {
     this.scenery.show(SCENERY);
     this.skins = new CharacterSkins(this);
     this.players = new Players(this, this.skins);
+    this.snowballs = new Snowballs(this);
     this.campers = new Campers(this, this.skins);
     this.menuCharacter = new MenuCharacter(this, this.skins);
     this.night = new Night(this, this.perspective);
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
+    listenForThrows(this, (x, y) => this.throwSnowball(x, y));
     this.followCamera = new FollowCamera(this, FIRE_POINT, this.perspective);
 
+    this.sounds = new GameSounds(this);
+
+    this.watchRegistry(MUTED, (value) => this.sound.setMute(value === true));
     this.watchRegistry(CHARACTER, (value) => this.setCharacter(value as CharacterConfig | undefined));
     this.watchRegistry(CUSTOMISING, (value) => this.setCustomising((value as Customising | null | undefined) ?? null));
     this.watchRegistry(PLAYING, (value) => this.setPlaying(value === true));
@@ -141,12 +158,15 @@ export class MainScene extends Phaser.Scene {
     this.watchRegistry(DEBUG_WORLD, (value) => this.setDebugWorld((value as DebugWorld | null | undefined) ?? null));
 
     const onState = (snapshot: GameSnapshot) => this.applySnapshot(snapshot);
-    const onSignal = ({ userId, signal }: { userId: number; signal: Signal }) =>
-      this.players.get(userId)?.showSignal(signal);
+    const onSignal = ({ userId, signal }: { userId: number; signal: Signal }) => this.showSignal(userId, signal);
+    const onHit = (event: SnowballHitEvent) => this.hitSnowball(event);
+    const onEnded = (result: MatchResult) => this.sounds.end(result.outcome);
     const onHidden = () => this.releaseKeys();
     const stopSignals = listenForSignals((signal) => this.sendSignal(signal));
     socket.on('state', onState);
     socket.on('player:signal', onSignal);
+    socket.on('snowball:hit', onHit);
+    socket.on('room:ended', onEnded);
     this.game.events.on(Phaser.Core.Events.HIDDEN, onHidden);
 
     // destroying the game (React unmount) doesn't emit SHUTDOWN, only DESTROY
@@ -154,6 +174,8 @@ export class MainScene extends Phaser.Scene {
       socket.off('state', onState);
       socket.off('player:signal', onSignal);
       stopSignals();
+      socket.off('snowball:hit', onHit);
+      socket.off('room:ended', onEnded);
       this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden);
       this.skins.close();
     };
@@ -193,6 +215,7 @@ export class MainScene extends Phaser.Scene {
     this.night.setNight(world.round.phase === 'night');
     this.resources.sync(world.resources);
     this.players.sync(world.players, world.selfId, this.character);
+    this.sounds.hear({ players: world.players, fire: world.fire, round: world.round, snowballs: [] }, world.selfId);
     for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
     this.followCamera.follow(this.players.get(world.selfId) ?? FIRE_POINT);
   }
@@ -205,6 +228,7 @@ export class MainScene extends Phaser.Scene {
     this.scenery.place(view);
     this.resources.place(view);
     this.players.place(view, delta);
+    this.snowballs.place(view, performance.now());
     this.placeMenuCharacter(view, delta);
   }
 
@@ -244,8 +268,43 @@ export class MainScene extends Phaser.Scene {
 
   // our own bubble also waits for the server, so we see what the others see
   private sendSignal(signal: Signal) {
-    if (this.debugWorld !== null) this.players.get(this.debugWorld.selfId)?.showSignal(signal);
+    if (this.debugWorld !== null) this.showSignal(this.debugWorld.selfId, signal);
     else if (this.selfId !== null && socket.connected) socket.emit('signal', signal);
+  }
+
+  private showSignal(userId: number, signal: Signal) {
+    const player = this.players.get(userId);
+    if (player === undefined) return;
+    player.showSignal(signal);
+    this.sounds.signal(player);
+  }
+
+  // the server decides if we can throw.. we only say which way
+  private throwSnowball(screenX: number, screenY: number) {
+    if (!this.playing || this.selfId === null || !socket.connected) return;
+    const self = this.players.get(this.selfId);
+    if (self === undefined) return;
+    const aim = this.perspective.unproject(screenX, screenY, SNOWBALL_HEIGHT);
+    const direction = normalizeSnowballDirection(aim.x - self.x, aim.y - self.y);
+    if (direction !== null) socket.emit('snowball:throw', { dirX: direction.x, dirY: direction.y });
+  }
+
+  private hitSnowball(event: SnowballHitEvent) {
+    if (this.selfId === null) return;
+    const { ownerUserId, targetUserId, vx, vy } = event;
+    const target = targetUserId === null ? undefined : this.players.get(targetUserId);
+    target?.shove();
+    if (targetUserId === this.selfId) this.knockBackSelf(vx, vy);
+    // from very close it hits before we ever saw it fly
+    if (!this.snowballs.has(event.id)) this.players.get(ownerUserId)?.toss(vx, vy);
+    this.snowballs.hit(event.id, target ?? event);
+    this.sounds.hit(event);
+  }
+
+  private knockBackSelf(vx: number, vy: number) {
+    const direction = normalizeSnowballDirection(vx, vy);
+    const speed = SNOWBALL_MODES[this.mode].playerKnockbackSpeed;
+    if (direction !== null) this.prediction.knockBack(direction.x * speed, direction.y * speed);
   }
 
   private placePlayers(selfId: number) {
@@ -267,8 +326,9 @@ export class MainScene extends Phaser.Scene {
     // the server had only seen the keys we sent a full round trip before this arrived
     if (self !== undefined) {
       this.prediction.setSpeedMultiplier(getSpeedMultiplier(self.body_temp));
-      this.prediction.correct(self, arrival - roundTripMs());
+      this.prediction.correct(self, arrival - roundTripMs(), arrival);
     }
+    this.mode = snapshot.mode;
     this.fireLevel = snapshot.fire.level;
     this.prediction.setFireLevel(this.fireLevel);
     // duels have no rounds, so no nights
@@ -277,6 +337,9 @@ export class MainScene extends Phaser.Scene {
 
     this.resources.sync(snapshot.resources);
     this.players.sync(snapshot.players, this.selfId, this.character);
+    for (const { ownerUserId, vx, vy } of this.snowballs.sync(snapshot.snowballs, arrival))
+      this.players.get(ownerUserId)?.toss(vx, vy);
+    this.sounds.hear(snapshot, this.selfId);
     this.followCamera.follow(this.players.get(this.selfId) ?? FIRE_POINT);
   }
 
@@ -337,10 +400,12 @@ export class MainScene extends Phaser.Scene {
     this.night.reset();
     this.resources.clear();
     this.players.clear();
+    this.snowballs.clear();
     this.skins.keepOnly(this.character);
     this.prediction.reset();
     this.interpolation.clear();
     this.clock.reset();
+    this.sounds.reset();
     this.followCamera.follow(FIRE_POINT);
   }
 

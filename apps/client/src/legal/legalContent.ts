@@ -1,4 +1,4 @@
-import type { LegalPage } from './useLegalPage.ts';
+export type LegalPage = 'privacy' | 'terms';
 
 export interface LegalSection {
   heading: string;

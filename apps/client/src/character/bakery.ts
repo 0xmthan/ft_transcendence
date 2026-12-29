@@ -3,9 +3,9 @@ import { needsFlip } from '../game/characters/sheet.js';
 import { codeOf, type CharacterConfig } from './config.ts';
 
 // only what the game shows for now..
-// walking, standing, and sitting by the fire
+// walking, standing, throwing, and sitting by the fire
 export const SITTING = 'cook';
-const MOVES = ['idle', 'walk'].flatMap((anim) => [anim, `${anim}Straight`, `${anim}Side`]);
+const MOVES = [...['idle', 'walk'].flatMap((anim) => [anim, `${anim}Straight`, `${anim}Side`]), 'toss', 'tossWalk'];
 
 export type View = 'front' | 'back';
 export type Lantern = 'lit' | 'unlit';
