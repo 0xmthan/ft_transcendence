@@ -1,7 +1,8 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import { loginSchema, signupSchema } from '@ft/shared';
-import { toFormErrors, type FormErrors } from '../auth/apiErrors.ts';
+import { toFormErrors, toValidationMessage, type FormErrors } from '../auth/apiErrors.ts';
 import { useLogin, useSignup } from '../auth/useAuth.ts';
+import { t, type MessageKey } from '../i18n/index.ts';
 import { LegalLinks } from '../legal/LegalModal.tsx';
 import Button from './Button.tsx';
 import Input from './Input.tsx';
@@ -12,19 +13,17 @@ type Values = Record<'email' | 'username' | 'password' | 'passwordRepeat', strin
 
 const EMPTY: Values = { email: '', username: '', password: '', passwordRepeat: '' };
 const NO_ERRORS: FormErrors = { fields: {} };
-const MODES: { id: Mode; label: string }[] = [
-  { id: 'login', label: 'Log in' },
-  { id: 'signup', label: 'Sign up' },
-];
 
-function issuesToFields(issues: { path: PropertyKey[]; message: string }[]): Record<string, string> {
-  const fields: Record<string, string> = {};
+function issuesToFields(issues: { path: PropertyKey[]; message: string }[]): FormErrors['fields'] {
+  const fields: FormErrors['fields'] = {};
   for (const issue of issues) {
     const field = String(issue.path[0] ?? 'form');
-    fields[field] ??= issue.message;
+    fields[field] ??= toValidationMessage(issue.message);
   }
   return fields;
 }
+
+const errorText = (key: MessageKey | undefined) => key && t(key);
 
 export default function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
   const [mode, setMode] = useState<Mode>('login');
@@ -34,6 +33,10 @@ export default function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
   const signup = useSignup();
   const pending = login.isPending || signup.isPending;
   const panelId = useId();
+  const modes: { id: Mode; label: string }[] = [
+    { id: 'login', label: t('auth.logIn') },
+    { id: 'signup', label: t('auth.signUp') },
+  ];
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -42,7 +45,7 @@ export default function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
 
   const update = (field: keyof Values, value: string) => {
     setValues((v) => ({ ...v, [field]: value }));
-    setErrors((e) => ({ fields: { ...e.fields, [field]: '' } }));
+    setErrors((e) => ({ fields: { ...e.fields, [field]: undefined } }));
   };
 
   const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -59,21 +62,22 @@ export default function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
 
     const parsed = signupSchema.safeParse(values);
     const fields = parsed.success ? {} : issuesToFields(parsed.error.issues);
-    if (values.passwordRepeat !== values.password) fields.passwordRepeat = 'Passwords do not match';
+    if (values.passwordRepeat !== values.password) fields.passwordRepeat = 'validation.passwordRepeat';
     if (!parsed.success || fields.passwordRepeat) return setErrors({ fields });
     signup.mutate(parsed.data, callbacks);
   };
 
   const field = (name: keyof Values) => ({
     name,
+    label: t(`auth.${name}`),
     value: values[name],
-    error: errors.fields[name],
+    error: errorText(errors.fields[name]),
     onChange: (event: { target: { value: string } }) => update(name, event.target.value),
   });
 
   return (
     <div className="flex w-full max-w-xs flex-col gap-7">
-      <Tabs label="Account" panelId={panelId} tabs={MODES} value={mode} onChange={switchMode} />
+      <Tabs label={t('auth.tabs')} panelId={panelId} tabs={modes} value={mode} onChange={switchMode} />
       <form
         noValidate
         id={panelId}
@@ -82,27 +86,24 @@ export default function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
         className="flex flex-col gap-3"
         onSubmit={onSubmit}
       >
-        <Input {...field('email')} type="email" label="Email" autoComplete="email" autoFocus />
-        {mode === 'signup' && <Input {...field('username')} type="text" label="Username" autoComplete="username" />}
+        <Input {...field('email')} type="email" autoComplete="email" autoFocus />
+        {mode === 'signup' && <Input {...field('username')} type="text" autoComplete="username" />}
         <Input
           {...field('password')}
           type="password"
-          label="Password"
           autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
         />
-        {mode === 'signup' && (
-          <Input {...field('passwordRepeat')} type="password" label="Repeat password" autoComplete="new-password" />
-        )}
+        {mode === 'signup' && <Input {...field('passwordRepeat')} type="password" autoComplete="new-password" />}
 
         {errors.form && (
           <p role="alert" className="text-body text-ember-400">
-            {errors.form}
+            {t(errors.form)}
           </p>
         )}
 
         <div className="mt-3">
-          <Button type="submit" hint="Enter" disabled={pending}>
-            {mode === 'login' ? 'Log in' : 'Sign up'}
+          <Button type="submit" hint={t('key.enter')} disabled={pending}>
+            {mode === 'login' ? t('auth.logIn') : t('auth.signUp')}
           </Button>
         </div>
         <div className="mt-2">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatSeconds, t } from '../i18n/index.ts';
 import type { RoomNotice } from '../realtime/roomNotices.ts';
 import ProgressBar from './ProgressBar.tsx';
 import Toast from './Toast.tsx';
@@ -26,7 +27,7 @@ export default function RoomNotices({
 }
 
 function Notice({ notice, onDone }: { notice: RoomNotice; onDone: (noticeId: number) => void }) {
-  const { id, text, countdown, showMs } = notice;
+  const { id, text, name, countdown, showMs } = notice;
 
   useEffect(() => {
     const timer = window.setTimeout(() => onDone(id), showMs);
@@ -38,7 +39,7 @@ function Notice({ notice, onDone }: { notice: RoomNotice; onDone: (noticeId: num
       icon={countdown === undefined ? 'users' : 'alert'}
       footer={countdown !== undefined && <Countdown seconds={countdown} />}
     >
-      {text}
+      {t(text, { name })}
     </Toast>
   );
 }
@@ -56,8 +57,8 @@ function Countdown({ seconds }: { seconds: number }) {
 
   return (
     <div className="flex items-center gap-3" aria-hidden>
-      <ProgressBar value={left / (seconds * 1000)} label="Time left to reconnect" tone="frost" />
-      <span className="text-caption text-snow/60 tabular-nums">{Math.ceil(left / 1000)}s</span>
+      <ProgressBar value={left / (seconds * 1000)} label={t('room.reconnectTime')} tone="frost" />
+      <span className="text-caption text-snow/60 tabular-nums">{formatSeconds(Math.ceil(left / 1000))}</span>
     </div>
   );
 }

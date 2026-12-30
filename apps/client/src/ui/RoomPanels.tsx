@@ -1,6 +1,8 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { REALTIME, roomCodeSchema, type RoomState } from '@ft/shared';
-import { MODE_LABELS, startProblem } from '../realtime/startProblem.ts';
+import { toValidationMessage } from '../auth/apiErrors.ts';
+import { t, type MessageKey } from '../i18n/index.ts';
+import { startProblem } from '../realtime/startProblem.ts';
 import Avatar from './Avatar.tsx';
 import Badge from './Badge.tsx';
 import Button from './Button.tsx';
@@ -9,11 +11,11 @@ import Icon from './Icon.tsx';
 import Input from './Input.tsx';
 import Tooltip from './Tooltip.tsx';
 
-export function RoomMessage({ children }: { children: string | null }) {
+export function RoomMessage({ children }: { children: MessageKey | null }) {
   return (
     children !== null && (
       <p role="alert" className="max-w-xs text-body text-ember-400">
-        {children}
+        {t(children)}
       </p>
     )
   );
@@ -26,26 +28,26 @@ export function JoinPanel({
   onJoin,
 }: {
   disabled: boolean;
-  message: string | null;
+  message: MessageKey | null;
   onChange: () => void;
   onJoin: (code: string) => void;
 }) {
   const [code, setCode] = useState('');
-  const [invalid, setInvalid] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState<MessageKey | null>(null);
   const error = invalid ?? message;
 
   const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (disabled) return;
     const parsed = roomCodeSchema.safeParse(code);
-    if (!parsed.success) return setInvalid(parsed.error.issues[0].message);
+    if (!parsed.success) return setInvalid(toValidationMessage(parsed.error.issues[0].message));
     onJoin(parsed.data);
   };
 
   return (
     <form noValidate className="flex w-full max-w-xs flex-col gap-3" onSubmit={onSubmit}>
       <Input
-        label="Game code"
+        label={t('room.code')}
         name="code"
         autoFocus
         autoComplete="off"
@@ -62,8 +64,8 @@ export function JoinPanel({
         className="text-2xl font-semibold tracking-code"
       />
       <RoomMessage>{error}</RoomMessage>
-      <Button type="submit" hint="Enter" disabled={disabled}>
-        Join
+      <Button type="submit" hint={t('key.enter')} disabled={disabled}>
+        {t('room.join')}
       </Button>
     </form>
   );
@@ -81,7 +83,7 @@ export function RoomPanel({
   room: RoomState;
   userId: number | null;
   disabled: boolean;
-  message: string | null;
+  message: MessageKey | null;
   onStart: () => void;
   onResume: () => void;
   onLeave: () => void;
@@ -107,12 +109,12 @@ export function RoomPanel({
 
   return (
     <>
-      <p className="text-caption tracking-wide text-snow/60">Game code</p>
+      <p className="text-caption tracking-wide text-snow/60">{t('room.code')}</p>
       <div className="flex items-center gap-6">
         <span data-testid="room-code" className="text-code font-semibold tracking-label select-text">
           {room.code}
         </span>
-        <Tooltip text="Send this code to your friends so they can join">
+        <Tooltip text={t('room.copyHint')}>
           {(describedBy) => (
             <Button
               variant="text"
@@ -121,14 +123,14 @@ export function RoomPanel({
               describedBy={describedBy}
               onClick={() => void copy()}
             >
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? t('room.copied') : t('room.copy')}
             </Button>
           )}
         </Tooltip>
       </div>
       <Card className="mt-5 mb-5 flex max-w-xs flex-col gap-3 p-4">
         <p className="flex justify-between text-caption tracking-wide text-snow/60">
-          Players · {MODE_LABELS[room.mode]}
+          {t('room.players')} · {t(`mode.${room.mode}`)}
           <span className="tabular-nums">
             {room.players.length}/{room.maxPlayers}
           </span>
@@ -141,18 +143,20 @@ export function RoomPanel({
                 <Avatar name={player.username} tone={!player.connected ? 'away' : self ? 'self' : 'other'} />
                 <span className={`flex-1 ${player.connected ? '' : 'text-snow/60'}`}>{player.username}</span>
                 {player.userId === room.hostUserId && (
-                  <Icon name="crown" label="Host" className="size-4 text-fire-300" />
+                  <Icon name="crown" label={t('room.host')} className="size-4 text-fire-300" />
                 )}
-                {self && <Badge tone="frost">you</Badge>}
-                {!player.connected && <Icon name="plug" label="Disconnected" className="size-4 text-ember-400" />}
+                {self && <Badge tone="frost">{t('room.you')}</Badge>}
+                {!player.connected && (
+                  <Icon name="plug" label={t('room.disconnected')} className="size-4 text-ember-400" />
+                )}
               </li>
             );
           })}
         </ul>
       </Card>
       {playing ? (
-        <Button onClick={onResume} hint="Esc">
-          Resume
+        <Button onClick={onResume} hint={t('key.esc')}>
+          {t('room.resume')}
         </Button>
       ) : (
         <>
@@ -162,16 +166,16 @@ export function RoomPanel({
           {room.hostUserId === userId && (
             <Button
               onClick={onStart}
-              hint={problem === null ? 'Enter' : undefined}
+              hint={problem === null ? t('key.enter') : undefined}
               disabled={disabled || problem !== null}
             >
-              Start game
+              {t('room.start')}
             </Button>
           )}
         </>
       )}
       <RoomMessage>{message}</RoomMessage>
-      <Button onClick={onLeave}>Leave</Button>
+      <Button onClick={onLeave}>{t('room.leave')}</Button>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { t } from '../i18n/index.ts';
 import Button from './Button.tsx';
 import Card from './Card.tsx';
 
@@ -45,8 +46,8 @@ export default function Modal({
           <h2 id={titleId} className="font-display text-title font-semibold tracking-wide">
             {title}
           </h2>
-          <Button ref={closeRef} variant="text" active={false} hint="Esc" onClick={onClose}>
-            Close
+          <Button ref={closeRef} variant="text" active={false} hint={t('key.esc')} onClick={onClose}>
+            {t('app.close')}
           </Button>
         </div>
         {children}

@@ -1,4 +1,5 @@
 import * as zod from 'zod';
+import { validationCode } from './auth.ts';
 import type { DuelState } from './duel.ts';
 import type { BossProgressState, EnemyState } from './enemy.ts';
 import type { PlayerInteractionState } from './interaction.ts';
@@ -22,8 +23,8 @@ export const roomCodeSchema = zod
   .string()
   .trim()
   .toUpperCase()
-  .length(REALTIME.roomCodeLength, `Room code must be ${REALTIME.roomCodeLength} characters`)
-  .regex(/^[A-HJKMNP-Z2-9]+$/, 'Room code contains invalid characters');
+  .length(REALTIME.roomCodeLength, validationCode('ROOM_CODE_LENGTH'))
+  .regex(/^[A-HJKMNP-Z2-9]+$/, validationCode('ROOM_CODE_CHARACTERS'));
 
 export const roomModeSchema = zod.enum(['coop', 'duel']);
 export type RoomMode = zod.infer<typeof roomModeSchema>;

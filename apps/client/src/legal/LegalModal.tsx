@@ -1,11 +1,12 @@
 import { Link } from 'react-router';
+import { formatDate, getLanguage, splitMessage, t } from '../i18n/index.ts';
 import Modal from '../ui/Modal.tsx';
-import { LEGAL_DOCUMENTS, type LegalPage } from './legalContent.ts';
+import { LEGAL_DOCUMENTS, LEGAL_UPDATED, type LegalPage } from './legalContent.ts';
 
 function LegalLink({ page, className }: { page: LegalPage; className: string }) {
   return (
     <Link to={`/${page}`} state={{ fromApp: true }} className={className}>
-      {LEGAL_DOCUMENTS[page].title}
+      {t(`legal.${page}`)}
     </Link>
   );
 }
@@ -27,19 +28,22 @@ export function LegalLinks() {
 
   return (
     <p className="max-w-xs text-caption leading-relaxed text-snow/60">
-      By continuing, you agree to our <LegalLink page="terms" className={className} /> and acknowledge our{' '}
-      <LegalLink page="privacy" className={className} />.
+      {splitMessage('auth.consent').map((part) =>
+        part === 'terms' || part === 'privacy' ? <LegalLink key={part} page={part} className={className} /> : part,
+      )}
     </p>
   );
 }
 
 export default function LegalModal({ page, onClose }: { page: LegalPage; onClose: () => void }) {
-  const doc = LEGAL_DOCUMENTS[page];
+  const doc = LEGAL_DOCUMENTS[getLanguage()][page];
   return (
-    <Modal title={doc.title} onClose={onClose}>
+    <Modal title={t(`legal.${page}`)} onClose={onClose}>
       <div className="space-y-6 text-body leading-relaxed text-snow/75 select-text">
         <div className="space-y-2 border-b border-snow/10 pb-4">
-          <p className="text-caption tracking-wider text-snow/60 uppercase">Last updated: {doc.updatedAt}</p>
+          <p className="text-caption tracking-wider text-snow/60 uppercase">
+            {t('legal.updated', { date: formatDate(LEGAL_UPDATED[page]) })}
+          </p>
           <p>{doc.intro}</p>
         </div>
         {doc.sections.map((section) => (

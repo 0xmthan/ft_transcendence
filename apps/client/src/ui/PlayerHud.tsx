@@ -1,4 +1,5 @@
 import { DUEL, FIRE, HEALTH, ROUND, TORCH, getCarryLimit, snowRadius, type HotbarSlot } from '@ft/shared';
+import { formatSeconds, t } from '../i18n/index.ts';
 import { socket } from '../realtime/socket.ts';
 import { usePlayerHud, type PlayerHudState } from '../realtime/usePlayerHud.ts';
 import Card from './Card.tsx';
@@ -54,12 +55,12 @@ function SprintCard({
     percent = Math.max(0, Math.min(100, remainingRatio * 100));
     barClass = 'bg-fire-400';
   } else if (sprintCooldownMs > 0) {
-    statusText = `${(sprintCooldownMs / 1000).toFixed(1)}s`;
+    statusText = formatSeconds(sprintCooldownMs / 1000, 1);
     const ratio = (DUEL.sprintCooldownMs - sprintCooldownMs) / DUEL.sprintCooldownMs;
     percent = Math.max(0, Math.min(100, ratio * 100));
     barClass = 'bg-moss-400';
   } else if (exhausted === true) {
-    statusText = 'Frozen';
+    statusText = t('hud.frozen');
     statusClass = 'text-frost-400';
     percent = 0;
     barClass = 'bg-frost-400';
@@ -71,12 +72,12 @@ function SprintCard({
       className="pointer-events-none fixed bottom-4 left-4 flex w-44 flex-col gap-1.5 px-3 py-2 font-sans text-caption text-snow backdrop-blur-sm select-none"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-snow/70">Sprint</span>
+        <span className="text-snow/70">{t('hud.sprint')}</span>
         {statusText !== '' && <span className={statusClass}>{statusText}</span>}
       </div>
       <div
         role="progressbar"
-        aria-label="Sprint readiness"
+        aria-label={t('hud.sprintReady')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(percent)}
@@ -182,9 +183,9 @@ export function HudView({
     if (hud.health <= HEALTH.min) {
       const totalDays = ROUND.phaseCount / 2;
       if (hud.round !== null && hud.round.dayNumber < totalDays) {
-        frozenNotice = 'Frozen — you will thaw at dawn';
+        frozenNotice = t('hud.frozenUntilDawn');
       } else {
-        frozenNotice = 'Frozen — waiting for your team';
+        frozenNotice = t('hud.frozenForTeam');
       }
     }
   }
@@ -240,7 +241,7 @@ export function HudView({
               >
                 +
               </span>
-              HP
+              {t('hud.health')}
             </span>
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-snow/10">
               <div
@@ -257,7 +258,7 @@ export function HudView({
           <div className="flex items-center gap-2">
             <span className="flex w-14 items-center gap-1.5 text-caption text-snow/70">
               <Icon name={tempIcon} className={`size-3.5 ${tempIconClass}`} />
-              Temp
+              {t('hud.temperature')}
             </span>
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-snow/10">
               <div

@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { t } from '../i18n/index.ts';
 import Button from './Button.tsx';
 import Card from './Card.tsx';
 import Icon from './Icon.tsx';
@@ -39,26 +40,24 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
           <div className="flex items-center gap-3">
             <Icon name="alert" className="size-6 text-fire-500" />
             <h1 className="font-display text-title font-semibold tracking-label text-snow uppercase">
-              Something went wrong
+              {t('page.crash.title')}
             </h1>
           </div>
-          <p className="text-body text-snow/60">
-            An unexpected error interrupted this screen. You can return to the main menu to continue.
-          </p>
+          <p className="text-body text-snow/60">{t('page.crash.text')}</p>
           <div>
             <Button icon="arrowLeft" onClick={this.handleReturnHome}>
-              Back to menu
+              {t('app.backToMenu')}
             </Button>
           </div>
         </Card>
         <footer className="pt-6">
           <p className="flex gap-2 text-caption text-snow/60">
             <a href="/privacy" className="hover:text-snow focus-visible:text-snow focus-visible:underline">
-              Privacy Policy
+              {t('legal.privacy')}
             </a>
             <span aria-hidden>·</span>
             <a href="/terms" className="hover:text-snow focus-visible:text-snow focus-visible:underline">
-              Terms of Service
+              {t('legal.terms')}
             </a>
           </p>
         </footer>

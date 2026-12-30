@@ -1,10 +1,9 @@
 import { HOTBAR_SLOTS, TORCH } from '@ft/shared';
+import { t } from '../i18n/index.ts';
 import lanternLit from '../assets/items/lantern-lit.png';
 import lanternOut from '../assets/items/lantern-out.png';
 import stone from '../assets/items/stone.png';
 import wood from '../assets/items/wood.png';
-
-const SLOT_HINTS = ['Q', 'E·R', 'RMB'] as const;
 
 // durability goes from 0 to 1
 export type HotbarItem =
@@ -52,7 +51,7 @@ function Slot({ item, hint, refuelProgress = 0 }: { item: HotbarItem | null; hin
       {item !== null && (
         <img
           src={imageOf(item)}
-          alt={item.kind}
+          alt={t(`item.${item.kind}`)}
           draggable={false}
           className="absolute inset-1 z-10 size-11 object-contain"
         />
@@ -68,7 +67,7 @@ function Slot({ item, hint, refuelProgress = 0 }: { item: HotbarItem | null; hin
       {item !== null && item.kind === 'lantern' && (
         <span
           role="progressbar"
-          aria-label="Lantern durability"
+          aria-label={t('hud.lanternDurability')}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(item.durability * 100)}
@@ -98,16 +97,17 @@ export default function Hotbar({
   items: (HotbarItem | null)[];
   refuelProgress?: number;
 }) {
+  const slotHints = ['Q', 'E·R', t('hud.rightClick')];
   return (
     <ol
-      aria-label="Inventory"
+      aria-label={t('hud.inventory')}
       className="pointer-events-none fixed bottom-4 left-1/2 flex -translate-x-1/2 gap-1 rounded-md border border-snow/10 bg-night-950/85 p-1.5 font-sans select-none"
     >
       {Array.from({ length: HOTBAR_SLOTS }, (_, i) => (
         <Slot
           key={i}
           item={items[i] ?? null}
-          hint={SLOT_HINTS[i] ?? `${i + 1}`}
+          hint={slotHints[i] ?? `${i + 1}`}
           refuelProgress={i === 0 ? refuelProgress : 0}
         />
       ))}

@@ -5,15 +5,15 @@ import { useLogout, useMe } from './auth/useAuth.ts';
 import { useCharacter } from './character/useCharacter.ts';
 import { DebugWorld } from './game/debug/DebugWorld.ts';
 import Game from './game/Game.tsx';
+import { t, useLanguage } from './i18n/index.ts';
 import LegalModal, { LegalFooter } from './legal/LegalModal.tsx';
 import FriendsPage from './pages/FriendsPage.tsx';
-import LeaderboardPage from './pages/LeaderboardPage.tsx';
 import NotFoundPage from './pages/NotFoundPage.tsx';
 import ProfilePage from './pages/ProfilePage.tsx';
 import RequireAuth, { RedirectToLogin, readAuthRedirect } from './pages/RequireAuth.tsx';
 import { cameFromApp, isSubPagePath, legalPageFromPath, routeTitle } from './pages/routeMeta.ts';
 import { useConnection } from './realtime/useConnection.ts';
-import { MODE_LABELS, startProblem } from './realtime/startProblem.ts';
+import { startProblem } from './realtime/startProblem.ts';
 import { forgetRoom, useRoom } from './realtime/useRoom.ts';
 import AuthPanel from './ui/AuthPanel.tsx';
 import Avatar from './ui/Avatar.tsx';
@@ -22,6 +22,7 @@ import CustomisePanel from './ui/CustomisePanel.tsx';
 import DebugPanel from './ui/DebugPanel.tsx';
 import EndPanel from './ui/EndPanel.tsx';
 import Icon from './ui/Icon.tsx';
+import LanguageSelect from './ui/LanguageSelect.tsx';
 import { MenuScreen } from './ui/Menu.tsx';
 import PingBadge from './ui/PingBadge.tsx';
 import { PlayerHud } from './ui/PlayerHud.tsx';
@@ -44,6 +45,7 @@ function visibleMenu(menu: MenuKind, loggedIn: boolean, room: RoomState | null, 
 export default function App() {
   const [menuWanted, setMenuOpen] = useState(false);
   const [selectedMenu, setMenu] = useState<MenuKind>('main');
+  const language = useLanguage();
   const me = useMe();
   const logout = useLogout();
   const checking = me.isPending;
@@ -99,7 +101,7 @@ export default function App() {
 
   useEffect(() => {
     document.title = routeTitle(location.pathname);
-  }, [location.pathname]);
+  }, [location.pathname, language]);
 
   const openMenu = (next: MenuKind) => {
     clearMessage();
@@ -166,7 +168,7 @@ export default function App() {
       }
       if (event.key === 'Enter') {
         const target = event.target as HTMLElement;
-        if (!menuOpen || target.closest('button, input')) return;
+        if (!menuOpen || target.closest('button, input, select')) return;
         if (menu === 'main' && !checking && username === null) {
           event.preventDefault();
           setMenu('auth');
@@ -196,12 +198,12 @@ export default function App() {
   const back = BACK[menu];
   let topLeft = undefined;
   if (isSubPage === true) {
-    let backLabel = 'Back';
+    let backLabel = t('app.back');
     if (playable === true) {
-      backLabel = 'Back to game';
+      backLabel = t('app.backToGame');
     }
     topLeft = (
-      <Button variant="text" active={false} icon="arrowLeft" hint="Esc" onClick={leaveSubPage}>
+      <Button variant="text" active={false} icon="arrowLeft" hint={t('key.esc')} onClick={leaveSubPage}>
         {backLabel}
       </Button>
     );
@@ -212,10 +214,10 @@ export default function App() {
         active={false}
         disabled={character.saving}
         icon="arrowLeft"
-        hint="Esc"
+        hint={t('key.esc')}
         onClick={() => openMenu(back)}
       >
-        Back
+        {t('app.back')}
       </Button>
     );
   } else if (menu === 'main') {
@@ -223,12 +225,9 @@ export default function App() {
       <>
         {username !== null && (
           <Button variant="text" active={false} icon="users" onClick={() => navigate('/friends')}>
-            Friends
+            {t('menu.friends')}
           </Button>
         )}
-        <Button variant="text" active={false} icon="crown" onClick={() => navigate('/leaderboard')}>
-          Leaderboard
-        </Button>
       </>
     );
   }
@@ -245,7 +244,7 @@ export default function App() {
           {username}
         </Link>
         <Button variant="text" active={false} icon="logOut" onClick={handleLogout}>
-          Log out
+          {t('menu.logOut')}
         </Button>
       </>
     );
@@ -255,27 +254,27 @@ export default function App() {
     <>
       {menu === 'main' && (
         <>
-          <h1 className="mb-8 flex items-center gap-4 font-display text-display font-semibold tracking-wide">
+          <h1 lang="en" className="mb-8 flex items-center gap-4 font-display text-display font-semibold tracking-wide">
             <Icon name="flame" className="size-10 text-fire-500" />
             Will Freeze Together
           </h1>
           {!checking && username === null && (
-            <Button icon="logIn" onClick={() => openMenu('auth')} hint="Enter">
-              Log in
+            <Button icon="logIn" onClick={() => openMenu('auth')} hint={t('key.enter')}>
+              {t('menu.logIn')}
             </Button>
           )}
           {username !== null && (
             <>
               <Button icon="tent" onClick={() => openMenu('create')}>
-                Create game
+                {t('menu.createGame')}
               </Button>
               <Button icon="users" onClick={() => openMenu('join')}>
-                Join game
+                {t('menu.joinGame')}
               </Button>
             </>
           )}
           <Button icon="shirt" onClick={openCustomise}>
-            Customise
+            {t('menu.customise')}
           </Button>
           {import.meta.env.DEV && (
             <Button icon="bug" onClick={enterDebugWorld}>
@@ -290,10 +289,10 @@ export default function App() {
       {menu === 'create' && (
         <>
           <Button onClick={() => void openRoom(() => create('coop'))} disabled={roomDisabled}>
-            {MODE_LABELS.coop}
+            {t('mode.coop')}
           </Button>
           <Button onClick={() => void openRoom(() => create('duel'))} disabled={roomDisabled}>
-            {MODE_LABELS.duel}
+            {t('mode.duel')}
           </Button>
           <RoomMessage>{message}</RoomMessage>
         </>
@@ -329,8 +328,8 @@ export default function App() {
       )}
       {menu === 'pause' && (
         <>
-          <Button onClick={() => setMenuOpen(false)} hint="Esc">
-            Resume
+          <Button onClick={() => setMenuOpen(false)} hint={t('key.esc')}>
+            {t('room.resume')}
           </Button>
           <Button onClick={leaveDebugWorld}>Leave debug</Button>
         </>
@@ -362,8 +361,9 @@ export default function App() {
           topRight={
             <>
               {topRight}
+              <LanguageSelect />
               <Button variant="text" active={false} icon={sound.muted ? 'volumeOff' : 'volume'} onClick={sound.toggle}>
-                {sound.muted ? 'Sound off' : 'Sound on'}
+                {sound.muted ? t('app.soundOff') : t('app.soundOn')}
               </Button>
             </>
           }
@@ -391,7 +391,6 @@ export default function App() {
                 </RequireAuth>
               }
             />
-            <Route path="/leaderboard" element={<LeaderboardPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </MenuScreen>

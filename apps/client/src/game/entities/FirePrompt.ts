@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { FIRE, getFireProgress, type PlayerState } from '@ft/shared';
+import { t } from '../../i18n/index.ts';
 import { color } from '../utils/color.ts';
 import type { Perspective } from '../view/Perspective.ts';
 import { fireHalfWidth } from '../world/FireArt.ts';
@@ -46,15 +47,15 @@ export class FirePrompt {
     this.hasWood = self.inventory.wood > 0;
 
     const { woodInPool, requiredWood } = getFireProgress(fireWoodPool);
-    let labelText = 'Fire max';
+    let labelText = t('fire.max');
     if (requiredWood !== null) {
       if (this.hasWood === true) {
-        labelText = `Add wood (${woodInPool}/${requiredWood})`;
+        labelText = t('fire.addWood', { wood: woodInPool, needed: requiredWood });
       } else {
-        labelText = `Need wood (${woodInPool}/${requiredWood})`;
+        labelText = t('fire.needWood', { wood: woodInPool, needed: requiredWood });
       }
     } else if (this.hasWood === true) {
-      labelText = 'Hold to refuel';
+      labelText = t('fire.refuel');
     }
     this.label.setText(labelText);
   }
