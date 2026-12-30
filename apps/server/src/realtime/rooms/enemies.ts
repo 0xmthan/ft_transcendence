@@ -7,6 +7,7 @@ import {
   ROUND,
   SNOWBALL,
   fireObstacles,
+  getBossMaxHealth,
   getEnemyMaxHealth,
   getEnemySpawnIntervalMs,
   getEnemySpeed,
@@ -205,7 +206,10 @@ function spawnEnemy(
   now: number,
 ): void {
   const config = ENEMIES[kind];
-  const maxHealth = getEnemyMaxHealth(kind, dayNumber);
+  let maxHealth = getEnemyMaxHealth(kind, dayNumber);
+  if (kind === 'boss') {
+    maxHealth = getBossMaxHealth(playerList.length);
+  }
   const spawn = pickSpawnPosition(kind, room.fire.level, playerList, obstacles);
   const wanderBounds = getMiteRingBounds(room.fire.level);
   const wanderTarget = pickPointInRing(wanderBounds.minRadius, wanderBounds.maxRadius);
@@ -438,6 +442,30 @@ function stepStalker(
   moveEnemyToward(enemy, FIRE.x, FIRE.y, getEnemySpeed('stalker', dayNumber), deltaSeconds, obstacles);
 }
 
+function tryBossAttackAndThrow(room: Room, enemy: RoomEnemy, playerList: RoomPlayer[], now: number): void {
+  const config = ENEMIES.boss;
+  const closest = findClosestLivingPlayer(enemy, playerList, config.attackRange);
+  if (closest !== null) {
+    tryAttackPlayer(enemy, closest.player, now);
+  }
+
+  if (now - enemy.lastThrowAt >= BOSS_THROW.cooldownMs) {
+    const rangedTargets = findClosestLivingPlayers(enemy, playerList, BOSS_THROW.range);
+    if (rangedTargets.length >= 2) {
+      enemy.lastThrowAt = now;
+      spawnBossFrostbolt(room, enemy.x, enemy.y, rangedTargets[0].player.x, rangedTargets[0].player.y);
+      spawnBossFrostbolt(room, enemy.x, enemy.y, rangedTargets[1].player.x, rangedTargets[1].player.y);
+    } else if (rangedTargets.length === 1) {
+      enemy.lastThrowAt = now;
+      const target = rangedTargets[0].player;
+      const baseAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+      const spread = BOSS_THROW.singleTargetSpreadRad;
+      spawnBossFrostboltDirection(room, enemy.x, enemy.y, Math.cos(baseAngle - spread), Math.sin(baseAngle - spread));
+      spawnBossFrostboltDirection(room, enemy.x, enemy.y, Math.cos(baseAngle + spread), Math.sin(baseAngle + spread));
+    }
+  }
+}
+
 // Frost Titans hunt players directly (never the campfire) and hurl 2 frostbolts at different targets when in range
 function stepBoss(
   room: Room,
@@ -456,27 +484,11 @@ function stepBoss(
   }
 
   const primary = livingPlayers[0];
-  if (primary.distance <= config.attackRange) {
-    tryAttackPlayer(enemy, primary.player, now);
-  } else {
+  if (primary.distance > config.attackRange) {
     moveEnemyToward(enemy, primary.player.x, primary.player.y, config.speed, deltaSeconds, obstacles);
   }
 
-  if (now - enemy.lastThrowAt >= BOSS_THROW.cooldownMs) {
-    const rangedTargets = findClosestLivingPlayers(enemy, playerList, BOSS_THROW.range);
-    if (rangedTargets.length >= 2) {
-      enemy.lastThrowAt = now;
-      spawnBossFrostbolt(room, enemy.x, enemy.y, rangedTargets[0].player.x, rangedTargets[0].player.y);
-      spawnBossFrostbolt(room, enemy.x, enemy.y, rangedTargets[1].player.x, rangedTargets[1].player.y);
-    } else if (rangedTargets.length === 1) {
-      enemy.lastThrowAt = now;
-      const target = rangedTargets[0].player;
-      const baseAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
-      const spread = BOSS_THROW.singleTargetSpreadRad;
-      spawnBossFrostboltDirection(room, enemy.x, enemy.y, Math.cos(baseAngle - spread), Math.sin(baseAngle - spread));
-      spawnBossFrostboltDirection(room, enemy.x, enemy.y, Math.cos(baseAngle + spread), Math.sin(baseAngle + spread));
-    }
-  }
+  tryBossAttackAndThrow(room, enemy, playerList, now);
 }
 
 // gently separates overlapping enemies so multiple monsters spread out instead of stacking
@@ -625,6 +637,10 @@ export function stepEnemies(room: Room, deltaSeconds: number, round: RoundState,
     if (enemy.knockbackRemainingMs > 0) {
       enemy.attackingFire = false;
       applyEnemyKnockback(enemy, deltaSeconds, obstacles);
+      // Frost Titans can still retaliate while pushed back so rapid group fire cannot stunlock them
+      if (enemy.kind === 'boss') {
+        tryBossAttackAndThrow(room, enemy, playerList, now);
+      }
       continue;
     }
 

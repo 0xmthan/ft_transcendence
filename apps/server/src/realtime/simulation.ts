@@ -9,8 +9,8 @@ import {
   SNOW,
   SNOWBALL,
   fireFeedBox,
+  getBossMaxHealth,
   getDuelState,
-  getEnemyMaxHealth,
   getFireRadius,
   getRoundState,
   getSpeedMultiplier,
@@ -272,7 +272,7 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>, mode: Roo
   }
 }
 
-// thaws frozen (0 HP) connected players beside the campfire when a new day dawns
+// thaws frozen (0 HP) players beside the campfire when a new day dawns (including briefly disconnected players in grace)
 export function thawFrozenPlayersAtDawn(players: Map<number, RoomPlayer>, fireLevel: number = 1): void {
   const playerList = Array.from(players.values());
   const obstacles = worldObstacles(fireLevel);
@@ -283,7 +283,7 @@ export function thawFrozenPlayersAtDawn(players: Map<number, RoomPlayer>, fireLe
     const player = playerList[index];
     index++;
 
-    if (player.connected === false || player.health > HEALTH.min) {
+    if (player.health > HEALTH.min) {
       continue;
     }
 
@@ -685,14 +685,16 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     const total = ENEMY_SPAWN.bossCount;
     const spawned = room.bossesSpawned ?? 0;
     const defeated = room.bossesDefeated ?? 0;
-    const singleMaxHealth = getEnemyMaxHealth('boss', round.dayNumber);
+    const singleMaxHealth = getBossMaxHealth(playerList.length);
     const unspawned = Math.max(total - spawned, 0);
     const remaining = Math.max(total - defeated, 0);
+    const totalHealth = Math.round((aliveBossHealth + unspawned * singleMaxHealth) * 100) / 100;
+    const totalMaxHealth = Math.max(total * singleMaxHealth, Math.ceil(totalHealth));
     bossProgress = {
       remaining,
       total,
-      health: Math.round((aliveBossHealth + unspawned * singleMaxHealth) * 100) / 100,
-      maxHealth: total * singleMaxHealth,
+      health: totalHealth,
+      maxHealth: totalMaxHealth,
     };
   }
 

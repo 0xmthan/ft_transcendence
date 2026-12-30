@@ -37,6 +37,7 @@ export const ENEMY_SPAWN = {
   bossOuterMargin: 340,
   bossCount: 3,
   bossStaggerMs: 7000,
+  bossHealthPerExtraPlayer: 100,
   fireContactMargin: 18,
 } as const;
 
@@ -93,7 +94,7 @@ export const ENEMIES: Record<EnemyKind, EnemyConfig> = {
     maxCountDay3: 2,
   },
   boss: {
-    maxHealth: 240,
+    maxHealth: 260,
     radius: 32,
     hitRadius: 48,
     speed: 38,
@@ -161,4 +162,9 @@ export function getEnemyMaxHealth(kind: EnemyKind, dayNumber: number): number {
     return config.day2MaxHealth;
   }
   return config.maxHealth;
+}
+
+export function getBossMaxHealth(playerCount: number): number {
+  const safeCount = Math.max(1, Math.round(playerCount));
+  return ENEMIES.boss.maxHealth + (safeCount - 1) * ENEMY_SPAWN.bossHealthPerExtraPlayer;
 }
