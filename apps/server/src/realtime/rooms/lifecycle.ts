@@ -13,7 +13,7 @@ import {
   type RoomState,
   type RoundState,
 } from '@ft/shared';
-import type { ClientSocket } from '../auth.ts';
+import type { ClientSocket, UserChanges } from '../auth.ts';
 import { updateRoomResources } from '../resources.ts';
 import {
   INITIAL_BODY_TEMP,
@@ -171,6 +171,7 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
   return {
     userId: clientSocket.data.userId,
     username: clientSocket.data.username,
+    avatar: clientSocket.data.avatar,
     characterHash: clientSocket.data.characterHash,
     socketId: clientSocket.id,
     x,
@@ -264,8 +265,8 @@ export function reassignHostIfNeeded(roomList: RoomStore, room: Room, removedUse
   });
 }
 
-//updates a player's characterHash in their active room (if any) and broadcasts the change immediately
-export function updatePlayerCharacter(roomList: RoomStore, userId: number, characterHash: string | null): void {
+//updates a player's username, avatar or characterHash in their active room (if any) and broadcasts the change immediately
+export function updatePlayer(roomList: RoomStore, userId: number, changes: UserChanges): void {
   const roomCode = roomList.userIdToRoomCode.get(userId);
   if (roomCode === undefined) {
     return;
@@ -281,7 +282,7 @@ export function updatePlayerCharacter(roomList: RoomStore, userId: number, chara
     return;
   }
 
-  player.characterHash = characterHash;
+  Object.assign(player, changes);
   broadcastRoomUpdate(roomList, room);
 }
 

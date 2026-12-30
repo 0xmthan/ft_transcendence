@@ -222,6 +222,10 @@ export class Player {
     this.look = look;
   }
 
+  setName(name: string) {
+    this.nameTag.setText(name);
+  }
+
   setConnected(connected: boolean) {
     const alpha = connected ? 1 : DISCONNECTED_ALPHA;
     this.body.setAlpha(alpha);

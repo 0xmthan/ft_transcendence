@@ -8,8 +8,12 @@ import { users } from '../db/schema.ts';
 export interface SocketData {
   userId: number;
   username: string;
+  avatar: string | null;
   characterHash: string | null;
 }
+
+//what a user can change while their sockets are open
+export type UserChanges = Partial<Pick<SocketData, 'username' | 'avatar' | 'characterHash'>>;
 
 export type GameSocketServer = Server<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
 export type ClientSocket = Socket<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
@@ -51,6 +55,7 @@ async function findUserById(userId: number): Promise<SocketData | null> {
     .select({
       id: users.id,
       username: users.username,
+      avatar: users.avatarPath,
       characterHash: users.characterHash,
     })
     .from(users)
@@ -65,6 +70,7 @@ async function findUserById(userId: number): Promise<SocketData | null> {
   return {
     userId: user.id,
     username: user.username,
+    avatar: user.avatar,
     characterHash: user.characterHash,
   };
 }
@@ -101,6 +107,7 @@ export function authenticateSocket(socket: ClientSocket, next: (err?: Error) => 
 
       socket.data.userId = user.userId;
       socket.data.username = user.username;
+      socket.data.avatar = user.avatar;
       socket.data.characterHash = user.characterHash;
       next();
     })

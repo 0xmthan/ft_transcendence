@@ -15,7 +15,8 @@ export const codeOf = (config: CharacterConfig) => toCode(config) as string | nu
 // and when their character can't be shown
 export const DEFAULT_CHARACTER = clean(PRESETS.find(({ id }) => id === 'base-m')!);
 
-function decode(code: string | null): CharacterConfig | null {
+// null when it isn't a character code
+export function decode(code: string | null): CharacterConfig | null {
   try {
     return code === null ? null : (fromCode(code) as CharacterConfig | null);
   } catch {
@@ -51,6 +52,14 @@ export function loadCharacter(): CharacterConfig | null {
 export function storeCharacter(config: CharacterConfig) {
   try {
     localStorage.setItem(STORAGE_KEY, codeOf(config) ?? '');
+  } catch {
+    // same as above
+  }
+}
+
+export function forgetCharacter() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
   } catch {
     // same as above
   }

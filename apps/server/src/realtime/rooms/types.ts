@@ -9,7 +9,7 @@ import type {
   WorldInstance,
   WorldResource,
 } from '@ft/shared';
-import type { ClientSocket, GameSocketServer } from '../auth.ts';
+import type { ClientSocket, GameSocketServer, UserChanges } from '../auth.ts';
 import type { RoomPlayer } from '../simulation.ts';
 import type { RoomEnemy } from './enemies.ts';
 import type { RoomSnowball } from './snowball.ts';
@@ -70,7 +70,8 @@ export interface RoomManager {
   joinRoom: (clientSocket: ClientSocket, rawCode: unknown) => RoomResult;
   leaveRoom: (clientSocket: ClientSocket) => void;
   removeUserFromRoom: (userId: number) => void;
-  updatePlayerCharacter: (userId: number, characterHash: string | null) => void;
+  getUserRoom: (userId: number) => Room | null;
+  updatePlayer: (userId: number, changes: UserChanges) => void;
   startMatch: (clientSocket: ClientSocket) => RoomResult;
   endMatch: (roomCode: string) => boolean;
   playAgain: (clientSocket: ClientSocket) => RoomResult;

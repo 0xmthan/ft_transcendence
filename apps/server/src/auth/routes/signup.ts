@@ -4,7 +4,14 @@ import { signupSchema, type AuthResponse } from '@ft/shared';
 import { db } from '../../db/index.ts';
 import { users } from '../../db/schema.ts';
 import { setSessionCookie, signSessionToken } from '../jwt.ts';
-import { extractPgError, sendUniqueConflict, sendValidationError, toAuthUser, type PublicUserRow } from './helpers.ts';
+import {
+  authUserColumns,
+  extractPgError,
+  sendUniqueConflict,
+  sendValidationError,
+  toAuthUser,
+  type PublicUserRow,
+} from './helpers.ts';
 
 //this handles the signup route
 //it validates the request body with signupSchema (400 if invalid)
@@ -23,13 +30,7 @@ export async function handleSignup(req: Request, res: Response): Promise<void> {
 
   let created: PublicUserRow;
   try {
-    const rows = await db.insert(users).values({ email, username, passwordHash }).returning({
-      id: users.id,
-      email: users.email,
-      username: users.username,
-      characterHash: users.characterHash,
-      createdAt: users.createdAt,
-    });
+    const rows = await db.insert(users).values({ email, username, passwordHash }).returning(authUserColumns);
 
     const row = rows[0];
     if (row === undefined) {

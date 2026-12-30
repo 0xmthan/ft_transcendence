@@ -5,7 +5,7 @@ import { endMatch } from './endMatch.ts';
 import { handleInput } from './input.ts';
 import { joinRoom } from './joinRoom.ts';
 import { leaveRoom, removeUserFromRoom } from './leaveRoom.ts';
-import { disposeAllRooms, updatePlayerCharacter } from './lifecycle.ts';
+import { disposeAllRooms, updatePlayer } from './lifecycle.ts';
 import { playAgain } from './playAgain.ts';
 import { handleDisconnect, isPlayerDisconnected, reconnectPlayer } from './reconnect.ts';
 import { handleSignal } from './signal.ts';
@@ -35,7 +35,8 @@ export function createRoomManager(socketServer: GameSocketServer): RoomManager {
     joinRoom: (clientSocket, rawCode) => joinRoom(roomList, clientSocket, rawCode),
     leaveRoom: (clientSocket) => leaveRoom(roomList, clientSocket),
     removeUserFromRoom: (userId) => removeUserFromRoom(roomList, userId),
-    updatePlayerCharacter: (userId, characterHash) => updatePlayerCharacter(roomList, userId, characterHash),
+    getUserRoom: (userId) => roomList.roomCodeToRoom.get(roomList.userIdToRoomCode.get(userId) ?? '') ?? null,
+    updatePlayer: (userId, changes) => updatePlayer(roomList, userId, changes),
     startMatch: (clientSocket) => startMatch(roomList, clientSocket),
     endMatch: (roomCode) => endMatch(roomList, roomCode),
     playAgain: (clientSocket) => playAgain(roomList, clientSocket),
