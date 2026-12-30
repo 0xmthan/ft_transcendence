@@ -9,6 +9,7 @@ import { SHOTS, surprise, type Choice } from './choices.ts';
 import {
   codeOf,
   DEFAULT_CHARACTER,
+  forgetCharacter,
   fromCharacterHash,
   loadCharacter,
   storeCharacter,
@@ -36,8 +37,15 @@ export function useCharacter(user: AuthUser | null) {
 
   const customising = useMemo<Customising>(() => ({ config: draft, facing, ...shot }), [draft, facing, shot]);
 
+  // a character made before logging in moves to the account..
+  // forgotten here after that, or the next account would get it too
   useEffect(() => {
-    if (userId !== null && hash === null && guest !== null) upload({ characterHash: codeOf(guest) });
+    if (userId === null || hash !== null || guest === null) return;
+    const onSuccess = () => {
+      forgetCharacter();
+      setGuest(null);
+    };
+    upload({ characterHash: codeOf(guest) }, { onSuccess });
   }, [userId, hash, guest, upload]);
 
   const open = () => {

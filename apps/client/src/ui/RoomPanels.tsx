@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { REALTIME, roomCodeSchema, type RoomState } from '@ft/shared';
 import { MODE_LABELS, startProblem } from '../realtime/startProblem.ts';
 import Avatar from './Avatar.tsx';
@@ -8,6 +8,7 @@ import Card from './Card.tsx';
 import Icon from './Icon.tsx';
 import Input from './Input.tsx';
 import Tooltip from './Tooltip.tsx';
+import { useCopy } from './useCopy.ts';
 
 export function RoomMessage({ children }: { children: string | null }) {
   return (
@@ -86,24 +87,9 @@ export function RoomPanel({
   onResume: () => void;
   onLeave: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopy(room.code);
   const playing = room.phase === 'playing';
   const problem = startProblem(room, userId);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(room.code);
-      setCopied(true);
-    } catch {
-      setCopied(false); // not allowed by the browser.. the code can still be selected by hand
-    }
-  };
 
   return (
     <>

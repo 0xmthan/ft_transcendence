@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { choose, TABS, valueOf, type Choice, type TabId } from '../character/choices.ts';
+import { codeOf, decode } from '../character/config.ts';
 import type { Character } from '../character/useCharacter.ts';
 import Button from './Button.tsx';
 import Icon, { type IconName } from './Icon.tsx';
+import Input from './Input.tsx';
 import { RoomMessage } from './RoomPanels.tsx';
 import Tabs, { tabId } from './Tabs.tsx';
+import { useCopy } from './useCopy.ts';
 
 const PANEL_ID = 'customise';
 const TAB_LIST = Object.entries(TABS).map(([id, { label }]) => ({ id: id as TabId, label }));
@@ -75,6 +78,57 @@ function ChoiceRow({ choice, character }: { choice: Choice; character: Character
   );
 }
 
+// shows the code of the character.. a code typed or pasted here changes the character
+function CodeField({ character }: { character: Character }) {
+  const { draft, change, lookAt } = character;
+  const code = codeOf(draft) ?? '';
+  const { copied, copy } = useCopy(code);
+  const [typed, setTyped] = useState({ text: '', draft, checked: false });
+  // what was typed is gone once the character changes
+  const typing = typed.text !== '' && typed.draft === draft;
+
+  const type = (text: string) => {
+    const config = decode(text);
+    if (config === null) return setTyped({ text, draft, checked: false });
+    setTyped({ text: '', draft, checked: false });
+    change(config);
+    lookAt(TABS.body.choices[0]);
+  };
+
+  return (
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">
+        <Input
+          label="Character code"
+          name="character-code"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          value={typing ? typed.text : code}
+          error={typing && typed.checked && 'This is not a character code'}
+          className="w-full text-caption tabular-nums"
+          onFocus={(event) => event.target.select()}
+          onChange={(event) => type(event.target.value)}
+          onBlur={() => setTyped((t) => ({ ...t, checked: true }))}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') setTyped((t) => ({ ...t, checked: true }));
+            if (event.key !== 'Escape' || !typing) return;
+            event.stopPropagation();
+            setTyped({ text: '', draft, checked: false });
+          }}
+        />
+      </div>
+      <div className="pt-6">
+        <IconButton
+          icon={copied ? 'check' : 'copy'}
+          label={copied ? 'Copied' : 'Copy character code'}
+          onClick={() => void copy()}
+        />
+      </div>
+    </div>
+  );
+}
+
 // the character itself is drawn by the game, behind the menu
 export default function CustomisePanel({ character, onSave }: { character: Character; onSave: () => void }) {
   const [tab, setTab] = useState<TabId>('body');
@@ -113,6 +167,7 @@ export default function CustomisePanel({ character, onSave }: { character: Chara
             Surprise me
           </Button>
         </div>
+        <CodeField character={character} />
       </div>
       <div className="shrink-0">
         <Button onClick={onSave} disabled={saving}>
