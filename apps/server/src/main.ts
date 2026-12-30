@@ -7,6 +7,7 @@ import { GREETING, type HealthResponse } from '@ft/shared';
 import { createAuthRouter } from './auth/routes/index.ts';
 import { db } from './db/index.ts';
 import { runMigrations } from './db/migrate.ts';
+import { createFriendsRouter } from './friends/routes.ts';
 import { handleApiNotFound, handleServerError } from './middleware/errorHandler.ts';
 import { attachRealtime } from './realtime/index.ts';
 import { AVATAR_DIR } from './users/avatarFiles.ts';
@@ -53,6 +54,7 @@ app.use(
     (userId, avatar) => realtime.updateUser(userId, { avatar }),
   ),
 );
+app.use('/api/friends', createFriendsRouter(realtime));
 //a file never changes (a new upload gets a new name), so browsers may keep it
 app.use(
   '/api/avatars',

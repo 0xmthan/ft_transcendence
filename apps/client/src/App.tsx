@@ -3,6 +3,9 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-r
 import type { RoomState } from '@ft/shared';
 import { useLogout, useMe } from './auth/useAuth.ts';
 import { useCharacter } from './character/useCharacter.ts';
+import JoinRequestToasts from './friends/JoinRequestToasts.tsx';
+import { useFriends } from './friends/useFriends.ts';
+import { useJoinRequests } from './friends/useJoinRequests.ts';
 import { DebugWorld } from './game/debug/DebugWorld.ts';
 import Game from './game/Game.tsx';
 import LegalModal, { LegalFooter } from './legal/LegalModal.tsx';
@@ -52,6 +55,8 @@ export default function App() {
   const connection = useConnection(userId);
   const { room, pending, message, clearMessage, notices, dismissNotice, create, join, start, playAgain, leave } =
     useRoom(userId);
+  const friends = useFriends(userId);
+  const requestCount = friends.data?.incoming.length ?? 0;
   const roomDisabled = pending || connection !== 'connected';
   // development only: a local world that needs no login, server or database
   const [debugWorld, setDebugWorld] = useState<DebugWorld | null>(null);
@@ -138,6 +143,11 @@ export default function App() {
     if (await enter()) setMenu('room');
   };
 
+  const joining = useJoinRequests(userId, room !== null, (code) => {
+    navigate('/');
+    void openRoom(() => join(code));
+  });
+
   const leaveRoom = () => {
     leave();
     setMenu('main');
@@ -223,7 +233,7 @@ export default function App() {
       <>
         {username !== null && (
           <Button variant="text" active={false} icon="users" onClick={() => navigate('/friends')}>
-            Friends
+            {requestCount > 0 ? `Friends (${requestCount})` : 'Friends'}
           </Button>
         )}
         <Button variant="text" active={false} icon="crown" onClick={() => navigate('/leaderboard')}>
@@ -387,7 +397,7 @@ export default function App() {
               path="/friends"
               element={
                 <RequireAuth checking={checking} loggedIn={username !== null}>
-                  <FriendsPage />
+                  <FriendsPage query={friends} joining={joining} inRoom={room !== null} />
                 </RequireAuth>
               }
             />
@@ -397,6 +407,7 @@ export default function App() {
         </MenuScreen>
       </div>
       <RoomNotices notices={notices} belowHud={!overlayOpen && room !== null} onDone={dismissNotice} />
+      {username !== null && <JoinRequestToasts joining={joining} />}
       {username !== null && <PingBadge status={connection} position={pingPosition} />}
       {import.meta.env.DEV && debugWorld !== null && !overlayOpen && legalPage === null && (
         <DebugPanel world={debugWorld} />

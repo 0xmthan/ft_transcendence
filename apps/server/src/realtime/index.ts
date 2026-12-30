@@ -2,6 +2,7 @@ import type { Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
 import { REALTIME, type RoomResult } from '@ft/shared';
 import { authenticateSocket, type GameSocketServer, type UserChanges } from './auth.ts';
+import { createPresence, userChannel, type PresenceTracker } from './presence.ts';
 import { createRoomManager, type RoomManager } from './rooms/index.ts';
 
 const MAX_SOCKET_PAYLOAD_BYTES = 16 * 1024;
@@ -10,6 +11,9 @@ export interface RealtimeHandle {
   close: () => void;
   disconnectUser: (userId: number) => void;
   updateUser: (userId: number, changes: UserChanges) => void;
+  presence: PresenceTracker;
+  //code of the lobby this user is in, or null when nobody can join it
+  getJoinCode: (userId: number) => string | null;
   endMatch: (roomCode: string) => boolean;
 }
 
@@ -62,6 +66,7 @@ function updateUserSockets(
 //for every connected socket (new or reconnected), we listen to room actions, player inputs, and disconnect events
 function registerSocketHandlers(socketServer: GameSocketServer, roomManager: RoomManager): void {
   socketServer.on('connection', (clientSocket) => {
+    void clientSocket.join(userChannel(clientSocket.data.userId));
     try {
       if (roomManager.isPlayerDisconnected(clientSocket.data.userId) === true) {
         roomManager.reconnectPlayer(clientSocket);
@@ -208,12 +213,15 @@ export function attachRealtime(httpServer: HttpServer): RealtimeHandle {
 
   const roomManager = createRoomManager(socketServer);
   registerSocketHandlers(socketServer, roomManager);
+  const presence = createPresence(socketServer, roomManager);
   httpServer.on('close', () => {
+    presence.dispose();
     roomManager.dispose();
   });
 
   return {
     close: () => {
+      presence.dispose();
       roomManager.dispose();
       socketServer.disconnectSockets(true);
     },
@@ -222,7 +230,10 @@ export function attachRealtime(httpServer: HttpServer): RealtimeHandle {
     },
     updateUser: (userId, changes) => {
       updateUserSockets(socketServer, roomManager, userId, changes);
+      void presence.tellFriendsOf([userId]);
     },
+    presence,
+    getJoinCode: (userId) => (presence.get(userId).canJoin ? (roomManager.getUserRoom(userId)?.code ?? null) : null),
     endMatch: (roomCode) => roomManager.endMatch(roomCode),
   };
 }

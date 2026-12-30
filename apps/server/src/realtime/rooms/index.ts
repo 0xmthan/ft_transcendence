@@ -35,6 +35,7 @@ export function createRoomManager(socketServer: GameSocketServer): RoomManager {
     joinRoom: (clientSocket, rawCode) => joinRoom(roomList, clientSocket, rawCode),
     leaveRoom: (clientSocket) => leaveRoom(roomList, clientSocket),
     removeUserFromRoom: (userId) => removeUserFromRoom(roomList, userId),
+    getUserRoom: (userId) => roomList.roomCodeToRoom.get(roomList.userIdToRoomCode.get(userId) ?? '') ?? null,
     updatePlayer: (userId, changes) => updatePlayer(roomList, userId, changes),
     startMatch: (clientSocket) => startMatch(roomList, clientSocket),
     endMatch: (roomCode) => endMatch(roomList, roomCode),

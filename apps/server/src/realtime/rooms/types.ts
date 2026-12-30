@@ -70,6 +70,7 @@ export interface RoomManager {
   joinRoom: (clientSocket: ClientSocket, rawCode: unknown) => RoomResult;
   leaveRoom: (clientSocket: ClientSocket) => void;
   removeUserFromRoom: (userId: number) => void;
+  getUserRoom: (userId: number) => Room | null;
   updatePlayer: (userId: number, changes: UserChanges) => void;
   startMatch: (clientSocket: ClientSocket) => RoomResult;
   endMatch: (roomCode: string) => boolean;
