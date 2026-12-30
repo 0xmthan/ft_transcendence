@@ -76,6 +76,7 @@ export function clearRoomEnemies(room: Room): void {
   room.lastEnemyPhase = null;
   room.bossesSpawned = 0;
   room.bossesDefeated = 0;
+  room.bossPlayerCount = 0;
   room.lastBossSpawnAt = 0;
 }
 
@@ -208,7 +209,11 @@ function spawnEnemy(
   const config = ENEMIES[kind];
   let maxHealth = getEnemyMaxHealth(kind, dayNumber);
   if (kind === 'boss') {
-    maxHealth = getBossMaxHealth(playerList.length);
+    let bossPlayerCount = playerList.length;
+    if (room.bossPlayerCount > 0) {
+      bossPlayerCount = room.bossPlayerCount;
+    }
+    maxHealth = getBossMaxHealth(bossPlayerCount);
   }
   const spawn = pickSpawnPosition(kind, room.fire.level, playerList, obstacles);
   const wanderBounds = getMiteRingBounds(room.fire.level);
@@ -598,8 +603,11 @@ export function stepEnemies(room: Room, deltaSeconds: number, round: RoundState,
   const obstacles = worldObstacles(room.fire.level);
   const playerList = Array.from(room.players.values());
 
-  // final night spawns 3 Frost Titans staggered from around the firelight
+  // final night locks boss HP scaling to the starting player count and spawns 3 Frost Titans staggered around firelight
   const isFinalNight = round.phase === 'night' && round.dayNumber >= FINAL_DAY_NUMBER;
+  if (isFinalNight === true && room.bossPlayerCount <= 0) {
+    room.bossPlayerCount = Math.max(playerList.length, 1);
+  }
   if (
     isFinalNight === true &&
     room.bossesSpawned < ENEMY_SPAWN.bossCount &&

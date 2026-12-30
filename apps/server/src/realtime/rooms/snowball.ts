@@ -71,6 +71,13 @@ function applyPlayerHit(target: RoomPlayer, snowball: RoomSnowball): void {
     }
   }
 
+  if (target.health <= HEALTH.min) {
+    target.knockbackVx = 0;
+    target.knockbackVy = 0;
+    target.knockbackRemainingMs = 0;
+    return;
+  }
+
   if (snowball.playerKnockbackSpeed > 0) {
     target.knockbackVx = snowball.dirX * snowball.playerKnockbackSpeed;
     target.knockbackVy = snowball.dirY * snowball.playerKnockbackSpeed;

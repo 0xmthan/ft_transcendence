@@ -42,6 +42,7 @@ export interface Room {
   lastEnemyPhase: RoundPhase | null;
   bossesSpawned: number;
   bossesDefeated: number;
+  bossPlayerCount: number;
   lastBossSpawnAt: number;
   tick: number;
   lastTickAt: number;

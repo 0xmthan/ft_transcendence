@@ -1,4 +1,5 @@
 import {
+  ENEMY_SPAWN,
   HEALTH,
   PLAYER,
   REALTIME,
@@ -90,6 +91,14 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   while (hitIndex < snowballHits.length) {
     roomList.socketServer.to(room.code).emit('snowball:hit', snowballHits[hitIndex]);
     hitIndex++;
+  }
+  if (room.mode === 'coop' && room.bossesDefeated >= ENEMY_SPAWN.bossCount) {
+    const victoryResult = evaluateCoopMatchResult(room);
+    if (victoryResult !== null) {
+      room.tick++;
+      endMatch(roomList, room.code, victoryResult);
+      return;
+    }
   }
   if (room.mode === 'coop' && round !== null) {
     if (room.lastEnemyPhase === 'night' && round.phase === 'day') {

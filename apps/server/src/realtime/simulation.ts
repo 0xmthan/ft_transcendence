@@ -159,6 +159,7 @@ export interface SnapshotRoomContext {
   enemies?: RoomEnemy[];
   bossesSpawned?: number;
   bossesDefeated?: number;
+  bossPlayerCount?: number;
   fire: FireState;
 }
 
@@ -528,8 +529,9 @@ export function updateTemperature(
       const nearLitTeammate = hasNearbyLitLantern(player, playerList);
       if (nearLitFire === true || nearLitTeammate === true) {
         player.torch.needsSpark = false;
-        player.torch.lit = true;
-        player.lanternOn = true;
+        if (player.lanternOn === true) {
+          player.torch.lit = true;
+        }
       }
     }
   }
@@ -685,7 +687,11 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     const total = ENEMY_SPAWN.bossCount;
     const spawned = room.bossesSpawned ?? 0;
     const defeated = room.bossesDefeated ?? 0;
-    const singleMaxHealth = getBossMaxHealth(playerList.length);
+    let bossPlayerCount = playerList.length;
+    if (room.bossPlayerCount !== undefined && room.bossPlayerCount > 0) {
+      bossPlayerCount = room.bossPlayerCount;
+    }
+    const singleMaxHealth = getBossMaxHealth(bossPlayerCount);
     const unspawned = Math.max(total - spawned, 0);
     const remaining = Math.max(total - defeated, 0);
     const totalHealth = Math.round((aliveBossHealth + unspawned * singleMaxHealth) * 100) / 100;

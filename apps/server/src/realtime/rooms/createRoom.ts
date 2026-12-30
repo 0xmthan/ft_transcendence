@@ -135,6 +135,7 @@ export function createRoom(
     lastEnemyPhase: null,
     bossesSpawned: 0,
     bossesDefeated: 0,
+    bossPlayerCount: 0,
     lastBossSpawnAt: 0,
     tick: 0,
     lastTickAt: Date.now(),

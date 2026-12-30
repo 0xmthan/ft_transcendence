@@ -174,7 +174,7 @@ export class Snowballs {
   }
 
   // at: when the server sent these, on our clock.. returns the ones that were just thrown
-  sync(states: readonly SnowballState[], at: number): SnowballState[] {
+  sync(states: readonly SnowballState[], at: number, burstMissing: boolean = true): SnowballState[] {
     const thrown = states.filter(({ id }) => !this.flights.has(id));
     for (const state of states) {
       const flight = this.flights.get(state.id);
@@ -194,10 +194,12 @@ export class Snowballs {
         shadow: createCharacterShadow(this.scene).setVisible(false),
       });
     }
-    // hits are gone already, so these reached the end of their range or the map
+    // hits are gone already, so these reached the end of their range or the map (skip burst when match ended)
     for (const [id, { state, kind, start }] of this.flights) {
       if (states.some((other) => other.id === id)) continue;
-      this.burst(state, heightAfter(Math.hypot(state.x - start.x, state.y - start.y), kind), kind);
+      if (burstMissing === true) {
+        this.burst(state, heightAfter(Math.hypot(state.x - start.x, state.y - start.y), kind), kind);
+      }
       this.remove(id);
     }
     return thrown;

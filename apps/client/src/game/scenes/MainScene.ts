@@ -386,7 +386,9 @@ export class MainScene extends Phaser.Scene {
     const { ownerUserId, targetUserId, targetEnemyId, vx, vy } = event;
     const target = targetUserId === null ? undefined : this.players.get(targetUserId);
     target?.shove();
-    if (this.selfId !== null && targetUserId === this.selfId) this.knockBackSelf(vx, vy, event.kind);
+    if (this.selfId !== null && targetUserId === this.selfId && this.selfFrozenOut === false) {
+      this.knockBackSelf(vx, vy, event.kind);
+    }
     let enemyPosition: { x: number; y: number } | undefined = undefined;
     if (event.targetKind === 'enemy' && targetEnemyId !== null && targetEnemyId !== undefined) {
       enemyPosition = this.enemies.get(targetEnemyId);
@@ -458,9 +460,12 @@ export class MainScene extends Phaser.Scene {
     } else {
       this.firePrompt.hide();
     }
-    for (const { ownerUserId, vx, vy } of this.snowballs.sync(snapshot.snowballs, arrival))
+    const isPlaying = snapshot.phase === 'playing';
+    for (const { ownerUserId, vx, vy } of this.snowballs.sync(snapshot.snowballs, arrival, isPlaying))
       this.players.get(ownerUserId)?.toss(vx, vy);
-    this.sounds.hear(snapshot, this.selfId);
+    if (isPlaying === true) {
+      this.sounds.hear(snapshot, this.selfId);
+    }
     this.followCamera.follow(this.players.get(this.selfId) ?? FIRE_POINT);
   }
 
