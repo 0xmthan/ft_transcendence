@@ -38,7 +38,11 @@ export interface Room {
   enemies: RoomEnemy[];
   nextEnemyId: number;
   lastEnemySpawnAt: number;
+  lastNightMiteSpawnAt: number;
   lastEnemyPhase: RoundPhase | null;
+  bossesSpawned: number;
+  bossesDefeated: number;
+  lastBossSpawnAt: number;
   tick: number;
   lastTickAt: number;
   tickInterval: ReturnType<typeof setInterval> | null;
@@ -73,6 +77,7 @@ export interface RoomManager {
   handleSignal: (clientSocket: ClientSocket, rawSignal: unknown) => void;
   handleSelectSlot: (clientSocket: ClientSocket, rawSlot: unknown) => void;
   handleSetLantern: (clientSocket: ClientSocket, rawOn: unknown) => void;
+  handleRefuelLantern: (clientSocket: ClientSocket) => void;
   handleSnowballThrow: (clientSocket: ClientSocket, rawPayload: unknown) => void;
   handleDisconnect: (clientSocket: ClientSocket) => void;
   dispose: () => void;

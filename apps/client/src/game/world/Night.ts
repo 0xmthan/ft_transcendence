@@ -32,7 +32,7 @@ export class Night {
     this.shader = scene.add
       .shader({
         name: 'Night',
-        fragmentSource: groundShader(shaderSource, { NIGHT_ALPHA: 0.72, MAX_LANTERNS }),
+        fragmentSource: groundShader(shaderSource, { NIGHT_ALPHA: 0.86, MAX_LANTERNS }),
         setupUniforms: (setUniform: (name: string, value: unknown) => void) => {
           setGroundUniforms(view, setUniform);
           setUniform('uAmount', this.amount);

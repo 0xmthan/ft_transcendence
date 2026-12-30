@@ -1,10 +1,15 @@
 import {
+  BOSS_THROW,
   ENEMIES,
   ENEMY_SPAWN,
   FIRE,
   HEALTH,
+  ROUND,
   SNOWBALL,
-  fireSolidRadius,
+  fireObstacles,
+  getEnemyMaxHealth,
+  getEnemySpawnIntervalMs,
+  getEnemySpeed,
   getFireRadius,
   getMaxEnemyCount,
   hitsObstacle,
@@ -19,6 +24,7 @@ import {
 } from '@ft/shared';
 import type { RoomPlayer } from '../simulation.ts';
 import { drainCampfireFuel, isFireLit } from './campfire.ts';
+import { spawnBossFrostbolt, spawnBossFrostboltDirection } from './snowball.ts';
 import type { Room } from './types.ts';
 
 const MAX_SPAWN_ATTEMPTS = 40;
@@ -27,6 +33,7 @@ const WANDER_MAX_MS = 5200;
 const WANDER_ARRIVAL_RADIUS = 24;
 const MITE_PATROL_SPEED_MULTIPLIER = 0.65;
 const BLOCKED_STEP_THRESHOLD = 0.25;
+const FINAL_DAY_NUMBER = ROUND.phaseCount / 2;
 
 export interface RoomEnemy {
   id: number;
@@ -34,10 +41,12 @@ export interface RoomEnemy {
   x: number;
   y: number;
   radius: number;
+  hitRadius: number;
   health: number;
   maxHealth: number;
   attackingFire: boolean;
   lastAttackAt: number;
+  lastThrowAt: number;
   knockbackVx: number;
   knockbackVy: number;
   knockbackRemainingMs: number;
@@ -62,7 +71,11 @@ export function clearRoomEnemies(room: Room): void {
   room.enemies = [];
   room.nextEnemyId = 1;
   room.lastEnemySpawnAt = 0;
+  room.lastNightMiteSpawnAt = 0;
   room.lastEnemyPhase = null;
+  room.bossesSpawned = 0;
+  room.bossesDefeated = 0;
+  room.lastBossSpawnAt = 0;
 }
 
 function pickPointInRing(minRadius: number, maxRadius: number): Position {
@@ -108,10 +121,18 @@ function getMiteRingBounds(fireLevel: number): { minRadius: number; maxRadius: n
   return { minRadius, maxRadius };
 }
 
+// night monsters emerge just beyond the visible firelight ring even when fire level 3-4 pushes snow far back
 function getStalkerRingBounds(fireLevel: number): { minRadius: number; maxRadius: number } {
-  const outerEdge = Math.max(getFireRadius(fireLevel) + 80, snowRadius(fireLevel));
-  const minRadius = outerEdge + ENEMY_SPAWN.stalkerInnerMargin;
-  const maxRadius = outerEdge + ENEMY_SPAWN.stalkerOuterMargin;
+  const fireEdge = getFireRadius(fireLevel);
+  const minRadius = fireEdge + ENEMY_SPAWN.stalkerInnerMargin;
+  const maxRadius = fireEdge + ENEMY_SPAWN.stalkerOuterMargin;
+  return { minRadius, maxRadius };
+}
+
+function getBossRingBounds(fireLevel: number): { minRadius: number; maxRadius: number } {
+  const fireEdge = getFireRadius(fireLevel);
+  const minRadius = fireEdge + ENEMY_SPAWN.bossInnerMargin;
+  const maxRadius = fireEdge + ENEMY_SPAWN.bossOuterMargin;
   return { minRadius, maxRadius };
 }
 
@@ -124,6 +145,8 @@ function pickSpawnPosition(
   let bounds = getMiteRingBounds(fireLevel);
   if (kind === 'stalker') {
     bounds = getStalkerRingBounds(fireLevel);
+  } else if (kind === 'boss') {
+    bounds = getBossRingBounds(fireLevel);
   }
 
   const radius = ENEMIES[kind].radius;
@@ -176,11 +199,13 @@ function pickNextWanderDurationMs(): number {
 function spawnEnemy(
   room: Room,
   kind: EnemyKind,
+  dayNumber: number,
   playerList: RoomPlayer[],
   obstacles: readonly Obstacle[],
   now: number,
 ): void {
   const config = ENEMIES[kind];
+  const maxHealth = getEnemyMaxHealth(kind, dayNumber);
   const spawn = pickSpawnPosition(kind, room.fire.level, playerList, obstacles);
   const wanderBounds = getMiteRingBounds(room.fire.level);
   const wanderTarget = pickPointInRing(wanderBounds.minRadius, wanderBounds.maxRadius);
@@ -191,10 +216,12 @@ function spawnEnemy(
     x: spawn.x,
     y: spawn.y,
     radius: config.radius,
-    health: config.maxHealth,
-    maxHealth: config.maxHealth,
+    hitRadius: config.hitRadius,
+    health: maxHealth,
+    maxHealth,
     attackingFire: false,
     lastAttackAt: 0,
+    lastThrowAt: now - BOSS_THROW.cooldownMs * 0.5,
     knockbackVx: 0,
     knockbackVy: 0,
     knockbackRemainingMs: 0,
@@ -288,13 +315,12 @@ function moveEnemyToward(
   enemy.y = sidestep.y;
 }
 
-function findClosestLivingPlayer(
+function findClosestLivingPlayers(
   enemy: RoomEnemy,
   playerList: RoomPlayer[],
   maxDistance: number,
-): { player: RoomPlayer; distance: number } | null {
-  let closestPlayer: RoomPlayer | null = null;
-  let closestDistance = maxDistance;
+): Array<{ player: RoomPlayer; distance: number }> {
+  const candidates: Array<{ player: RoomPlayer; distance: number }> = [];
   let index = 0;
 
   while (index < playerList.length) {
@@ -306,16 +332,25 @@ function findClosestLivingPlayer(
     }
 
     const distance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
-    if (distance <= closestDistance) {
-      closestDistance = distance;
-      closestPlayer = player;
+    if (distance <= maxDistance) {
+      candidates.push({ player, distance });
     }
   }
 
-  if (closestPlayer === null) {
+  candidates.sort((first, second) => first.distance - second.distance);
+  return candidates;
+}
+
+function findClosestLivingPlayer(
+  enemy: RoomEnemy,
+  playerList: RoomPlayer[],
+  maxDistance: number,
+): { player: RoomPlayer; distance: number } | null {
+  const candidates = findClosestLivingPlayers(enemy, playerList, maxDistance);
+  if (candidates.length === 0) {
     return null;
   }
-  return { player: closestPlayer, distance: closestDistance };
+  return candidates[0];
 }
 
 function tryAttackPlayer(enemy: RoomEnemy, target: RoomPlayer, now: number): void {
@@ -376,6 +411,7 @@ function stepMite(
 function stepStalker(
   room: Room,
   enemy: RoomEnemy,
+  dayNumber: number,
   playerList: RoomPlayer[],
   obstacles: readonly Obstacle[],
   deltaSeconds: number,
@@ -388,20 +424,62 @@ function stepStalker(
     tryAttackPlayer(enemy, nearbyPlayer.player, now);
   }
 
-  const distanceToFire = Math.hypot(FIRE.x - enemy.x, FIRE.y - enemy.y);
-  const fireContactDistance = fireSolidRadius(room.fire.level) + enemy.radius + ENEMY_SPAWN.fireContactMargin;
+  const touchingFire =
+    isFireLit(room.fire) === true &&
+    hitsObstacle(enemy, enemy.radius + ENEMY_SPAWN.fireContactMargin, fireObstacles(room.fire.level)) === true;
 
-  if (isFireLit(room.fire) === true && distanceToFire <= fireContactDistance) {
+  if (touchingFire === true) {
     enemy.attackingFire = true;
     drainCampfireFuel(room.fire, config.fireFuelDrainPerSecond * deltaSeconds);
     return;
   }
 
   enemy.attackingFire = false;
-  moveEnemyToward(enemy, FIRE.x, FIRE.y, config.speed, deltaSeconds, obstacles);
+  moveEnemyToward(enemy, FIRE.x, FIRE.y, getEnemySpeed('stalker', dayNumber), deltaSeconds, obstacles);
 }
 
-// gently separates overlapping enemies so multiple monsters spread around the campfire instead of stacking
+// Frost Titans hunt players directly (never the campfire) and hurl 2 frostbolts at different targets when in range
+function stepBoss(
+  room: Room,
+  enemy: RoomEnemy,
+  playerList: RoomPlayer[],
+  obstacles: readonly Obstacle[],
+  deltaSeconds: number,
+  now: number,
+): void {
+  enemy.attackingFire = false;
+  const config = ENEMIES.boss;
+
+  const livingPlayers = findClosestLivingPlayers(enemy, playerList, Number.POSITIVE_INFINITY);
+  if (livingPlayers.length === 0) {
+    return;
+  }
+
+  const primary = livingPlayers[0];
+  if (primary.distance <= config.attackRange) {
+    tryAttackPlayer(enemy, primary.player, now);
+  } else {
+    moveEnemyToward(enemy, primary.player.x, primary.player.y, config.speed, deltaSeconds, obstacles);
+  }
+
+  if (now - enemy.lastThrowAt >= BOSS_THROW.cooldownMs) {
+    const rangedTargets = findClosestLivingPlayers(enemy, playerList, BOSS_THROW.range);
+    if (rangedTargets.length >= 2) {
+      enemy.lastThrowAt = now;
+      spawnBossFrostbolt(room, enemy.x, enemy.y, rangedTargets[0].player.x, rangedTargets[0].player.y);
+      spawnBossFrostbolt(room, enemy.x, enemy.y, rangedTargets[1].player.x, rangedTargets[1].player.y);
+    } else if (rangedTargets.length === 1) {
+      enemy.lastThrowAt = now;
+      const target = rangedTargets[0].player;
+      const baseAngle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+      const spread = BOSS_THROW.singleTargetSpreadRad;
+      spawnBossFrostboltDirection(room, enemy.x, enemy.y, Math.cos(baseAngle - spread), Math.sin(baseAngle - spread));
+      spawnBossFrostboltDirection(room, enemy.x, enemy.y, Math.cos(baseAngle + spread), Math.sin(baseAngle + spread));
+    }
+  }
+}
+
+// gently separates overlapping enemies so multiple monsters spread out instead of stacking
 function separateEnemies(enemies: RoomEnemy[], obstacles: readonly Obstacle[]): void {
   let firstIndex = 0;
   while (firstIndex < enemies.length) {
@@ -455,6 +533,9 @@ export function damageEnemy(
 ): boolean {
   enemy.health = Math.max(enemy.health - damage, 0);
   if (enemy.health <= 0) {
+    if (enemy.kind === 'boss') {
+      room.bossesDefeated = room.bossesDefeated + 1;
+    }
     const remaining: RoomEnemy[] = [];
     let index = 0;
     while (index < room.enemies.length) {
@@ -479,7 +560,7 @@ export function damageEnemy(
   return false;
 }
 
-// runs once per co-op tick: handles day/night enemy spawns, movement, player bites, and campfire draining
+// runs once per co-op tick: handles day/night enemy spawns, final night Frost Titans, movement, attacks, and fire draining
 export function stepEnemies(room: Room, deltaSeconds: number, round: RoundState, now: number): void {
   if (room.mode !== 'coop' || deltaSeconds <= 0) {
     return;
@@ -490,23 +571,50 @@ export function stepEnemies(room: Room, deltaSeconds: number, round: RoundState,
     activeKind = 'stalker';
   }
 
+  const activeIntervalMs = getEnemySpawnIntervalMs(activeKind, round.dayNumber);
   if (room.lastEnemyPhase !== round.phase) {
     if (round.phase === 'day') {
       removeEnemiesByKind(room, 'stalker');
+      removeEnemiesByKind(room, 'boss');
     }
     room.lastEnemyPhase = round.phase;
-    const activeIntervalMs = ENEMIES[activeKind].spawnIntervalMs;
     room.lastEnemySpawnAt = now - activeIntervalMs + ENEMY_SPAWN.initialGraceMs;
+    room.lastNightMiteSpawnAt = now;
+    room.lastBossSpawnAt = now - ENEMY_SPAWN.bossStaggerMs + ENEMY_SPAWN.initialGraceMs;
   }
 
   const obstacles = worldObstacles(room.fire.level);
   const playerList = Array.from(room.players.values());
 
+  // final night spawns 3 Frost Titans staggered from around the firelight
+  const isFinalNight = round.phase === 'night' && round.dayNumber >= FINAL_DAY_NUMBER;
+  if (
+    isFinalNight === true &&
+    room.bossesSpawned < ENEMY_SPAWN.bossCount &&
+    now - room.lastBossSpawnAt >= ENEMY_SPAWN.bossStaggerMs
+  ) {
+    spawnEnemy(room, 'boss', round.dayNumber, playerList, obstacles, now);
+    room.bossesSpawned = room.bossesSpawned + 1;
+    room.lastBossSpawnAt = now;
+  }
+
   const activeCount = countEnemiesByKind(room.enemies, activeKind);
   const maxActive = getMaxEnemyCount(activeKind, round.dayNumber);
-  if (activeCount < maxActive && now - room.lastEnemySpawnAt >= ENEMIES[activeKind].spawnIntervalMs) {
-    spawnEnemy(room, activeKind, playerList, obstacles, now);
+  if (activeCount < maxActive && now - room.lastEnemySpawnAt >= activeIntervalMs) {
+    spawnEnemy(room, activeKind, round.dayNumber, playerList, obstacles, now);
     room.lastEnemySpawnAt = now;
+  }
+
+  // keep a sparse mite patrol active in the outer snow ring during nights
+  if (round.phase === 'night') {
+    const nightMiteCount = countEnemiesByKind(room.enemies, 'mite');
+    if (
+      nightMiteCount < ENEMY_SPAWN.nightMiteMaxCount &&
+      now - room.lastNightMiteSpawnAt >= ENEMY_SPAWN.nightMiteSpawnIntervalMs
+    ) {
+      spawnEnemy(room, 'mite', round.dayNumber, playerList, obstacles, now);
+      room.lastNightMiteSpawnAt = now;
+    }
   }
 
   let index = 0;
@@ -522,8 +630,10 @@ export function stepEnemies(room: Room, deltaSeconds: number, round: RoundState,
 
     if (enemy.kind === 'mite') {
       stepMite(enemy, room.fire.level, playerList, obstacles, deltaSeconds, now);
+    } else if (enemy.kind === 'stalker') {
+      stepStalker(room, enemy, round.dayNumber, playerList, obstacles, deltaSeconds, now);
     } else {
-      stepStalker(room, enemy, playerList, obstacles, deltaSeconds, now);
+      stepBoss(room, enemy, playerList, obstacles, deltaSeconds, now);
     }
   }
 

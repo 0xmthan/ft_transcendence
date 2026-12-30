@@ -1,6 +1,6 @@
 import * as zod from 'zod';
 import type { DuelState } from './duel.ts';
-import type { EnemyState } from './enemy.ts';
+import type { BossProgressState, EnemyState } from './enemy.ts';
 import type { PlayerInteractionState } from './interaction.ts';
 import type { MatchResult, RoundState } from './round.ts';
 import type { SnowballHitEvent, SnowballState, ThrowSnowballPayload } from './snowball.ts';
@@ -66,7 +66,7 @@ export const SIGNAL = {
 export const signalSchema = zod.enum(['come', 'danger', 'help', 'wave']);
 export type Signal = zod.infer<typeof signalSchema>;
 
-export const HOTBAR_SLOTS = 5;
+export const HOTBAR_SLOTS = 3;
 
 // the hotbar slot in the player's hand, null for empty hands
 export const slotSchema = zod
@@ -142,6 +142,7 @@ export interface GameSnapshot {
   resources: WorldResource[];
   snowballs: SnowballState[];
   enemies: EnemyState[];
+  bossProgress?: BossProgressState | null;
   fire: FireState;
   round: RoundState | null;
   duel: DuelState | null;
@@ -174,6 +175,7 @@ export interface ClientToServerEvents {
   signal: (signal: Signal) => void;
   'slot:select': (slot: HotbarSlot) => void;
   'lantern:set': (on: boolean) => void;
+  'lantern:refuel': () => void;
   'snowball:throw': (payload: ThrowSnowballPayload) => void;
   // answered right away
   ping: (ack: () => void) => void;

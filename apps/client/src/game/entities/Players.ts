@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TORCH, type PlayerState } from '@ft/shared';
+import { HEALTH, TORCH, type PlayerState } from '@ft/shared';
 import { fromCharacterHash, type CharacterConfig } from '../../character/config.ts';
 import type { LanternLight } from '../world/Night.ts';
 import type { Perspective } from '../view/Perspective.ts';
@@ -47,16 +47,20 @@ export class Players {
         player = new Player(this.scene, state.x, state.y, state.username, isSelf, this.skins, look);
         this.byId.set(state.userId, player);
       }
+      const frozenOut = state.health <= HEALTH.min;
       player.setLook(look);
-      player.setConnected(state.connected);
-      if (state.connected) {
+      player.setConnected(state.connected && frozenOut === false);
+      if (state.connected && frozenOut === false) {
         player.setTemperature(state.exhausted);
         if (state.torch !== null) this.skins.prepareLantern(look);
         const held = state.torch !== null && state.lanternOn;
         const lantern = !held ? null : state.torch?.lit ? 'lit' : 'unlit';
         player.setLantern(lantern, isTorchBoosted(state, states));
+      } else if (frozenOut === true) {
+        player.setTemperature(true);
+        player.setLantern(null, false);
       }
-      player.setHuddling(state.connected === true && state.huddling === true);
+      player.setHuddling(state.connected === true && frozenOut === false && state.huddling === true);
       player.setHealthBar(showOpponentHealth === true && isSelf === false, state.health);
     }
 

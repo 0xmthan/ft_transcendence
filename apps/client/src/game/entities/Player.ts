@@ -12,6 +12,9 @@ import type { Lantern } from '../../character/bakery.ts';
 export const SELF_COLOR = '#f7684f';
 export const OTHER_COLOR = '#81c784';
 const FROZEN_COLOR = '#83aeff';
+const DAMAGE_FLASH_COLOR = 0xc82020;
+const DAMAGE_FLASH_MS = 240;
+const DAMAGE_FLASH_THRESHOLD = 4;
 const DISCONNECTED_ALPHA = 0.4;
 const NAME_FONT_SIZE = '16px';
 const NAME_FONT_FAMILY = '"Inter Variable", sans-serif';
@@ -27,8 +30,8 @@ const SIGNAL_GAP = 4; // px between the name and the signal bubble
 const HUDDLE_GLOW_KEY = 'player-huddle-glow';
 const HUDDLE_GLOW_RADIUS = 56;
 const HUDDLE_GLOW_ALPHA = 0.42;
-const LANTERN_RADIUS = 90;
-const BOOSTED_LANTERN_RADIUS = 140;
+const LANTERN_RADIUS = 140;
+const BOOSTED_LANTERN_RADIUS = 210;
 
 function createHuddleGlow(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Image {
   if (scene.textures.exists(HUDDLE_GLOW_KEY) === false) {
@@ -67,6 +70,9 @@ export class Player {
   private readonly healthBarFill: Phaser.GameObjects.Rectangle;
   private showHealthBar = false;
   private healthRatio = 1;
+  private lastFlashHealth: number | null = null;
+  private damageFlashUntil = 0;
+  private exhausted = false;
   private readonly signalBubble: Phaser.GameObjects.Text;
   private signalUntil = 0;
   private readonly baseColor: number;
@@ -177,6 +183,7 @@ export class Player {
     }
     this.character.setVisible(skin !== null);
     this.body.setVisible(skin === null);
+    this.applyBodyTint(performance.now());
     const height = skin === null ? PLAYER.height : CHARACTER_HEIGHT;
     let nameY = at.y - height * at.scale - NAME_GAP;
     if (this.showHealthBar === true) {
@@ -230,6 +237,13 @@ export class Player {
   }
 
   setHealthBar(visible: boolean, health: number) {
+    if (this.lastFlashHealth === null || health > this.lastFlashHealth) {
+      this.lastFlashHealth = health;
+    } else if (this.lastFlashHealth - health >= DAMAGE_FLASH_THRESHOLD) {
+      this.damageFlashUntil = performance.now() + DAMAGE_FLASH_MS;
+      this.lastFlashHealth = health;
+    }
+
     this.showHealthBar = visible;
     this.healthRatio = Math.max(0, Math.min(1, health / HEALTH.max));
     this.healthBarBg.setVisible(visible);
@@ -251,19 +265,34 @@ export class Player {
   }
 
   setTemperature(is_exhausted: boolean) {
-    const thisColor = Phaser.Display.Color.ValueToColor(this.baseColor);
-    const iceBlue = Phaser.Display.Color.ValueToColor(color(FROZEN_COLOR));
-    if (!is_exhausted) {
-      this.body.setFillStyle(this.baseColor);
-      this.character.clearTint();
+    this.exhausted = is_exhausted;
+    if (is_exhausted === true) {
+      this.nameTag.setColor(FROZEN_COLOR);
+    } else {
       this.nameTag.setColor('#ffffff');
+    }
+    this.applyBodyTint(performance.now());
+  }
+
+  private applyBodyTint(now: number) {
+    if (now < this.damageFlashUntil) {
+      this.body.setFillStyle(DAMAGE_FLASH_COLOR);
+      this.character.setTint(DAMAGE_FLASH_COLOR).setTintMode(Phaser.TintModes.ADD);
       return;
     }
+
+    if (this.exhausted === false) {
+      this.body.setFillStyle(this.baseColor);
+      this.character.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+      return;
+    }
+
+    const thisColor = Phaser.Display.Color.ValueToColor(this.baseColor);
+    const iceBlue = Phaser.Display.Color.ValueToColor(color(FROZEN_COLOR));
     const mixed = Phaser.Display.Color.Interpolate.ColorWithColor(thisColor, iceBlue, 2, 1);
     const finalColor = Phaser.Display.Color.GetColor(mixed.r, mixed.g, mixed.b);
     this.body.setFillStyle(finalColor);
-    this.character.setTint(color(FROZEN_COLOR));
-    this.nameTag.setColor(FROZEN_COLOR);
+    this.character.clearTint().setTintMode(Phaser.TintModes.MULTIPLY).setTint(color(FROZEN_COLOR));
   }
 
   destroy() {

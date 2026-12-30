@@ -50,6 +50,8 @@ export const FIRE = {
   fuelByLevel: [60, 75, 90, 105],
   fuelDrainPerSecond: 1,
   woodFuelAmount: 25,
+  // fuel threshold on level 1 where dying-fire HUD, vignette, and audio alerts trigger together
+  criticalFuel: 20,
 } as const;
 
 export function getMaxFireLevel(): number {
@@ -121,12 +123,12 @@ export function getFireProgress(
 
 // everything farther than radius from the fire is snow.. a bigger fire melts it back (snowRadius)
 export const SNOW = {
-  radius: 500,
+  radius: 440,
   // replaces FIRE.coolPerSecond while the player stands in the snow
   coolPerSecond: 20,
 } as const;
 
-const SNOW_RADIUS_BY_LEVEL = [SNOW.radius, 900, 1300, 1700];
+const SNOW_RADIUS_BY_LEVEL = [SNOW.radius, 680, 920, 1180];
 
 export const MAX_SNOW_RADIUS = SNOW_RADIUS_BY_LEVEL[SNOW_RADIUS_BY_LEVEL.length - 1];
 
@@ -149,8 +151,8 @@ export type ResourceKind = 'wood' | 'stone';
 // wood and stone pieces lying on the ground; server owns spawning, pickup and inventory
 export const RESOURCES = {
   maxOnMap: {
-    wood: 12,
-    stone: 6,
+    wood: 16,
+    stone: 11,
   },
   // how many pieces a player can carry at fire level 1
   carryLimit: {
@@ -162,7 +164,7 @@ export const RESOURCES = {
     wood: 1,
     stone: 0,
   },
-  respawnSeconds: 8,
+  respawnSeconds: 7,
   // distance (px) from player center to resource center for automatic pickup
   pickupRadius: 36,
   // minimum distance (px) between two spawned pieces
@@ -170,7 +172,7 @@ export const RESOURCES = {
   // how far (px) past the snow edge pieces can spawn.. you freeze after about 500 px of walking in the snow
   snowReach: 400,
   // probability (0..1) of placing a new piece in the snow zone instead of between fire and snow
-  snowSpawnChance: 0.7,
+  snowSpawnChance: 0.9,
 } as const satisfies {
   maxOnMap: Record<ResourceKind, number>;
   carryLimit: Record<ResourceKind, number>;
@@ -187,13 +189,19 @@ export function getCarryLimit(kind: ResourceKind, fireLevel: number): number {
   return RESOURCES.carryLimit[kind] + Math.max(fireLevel - 1, 0) * RESOURCES.carryLimitPerLevel[kind];
 }
 
-// personal torch: burns for fuelSeconds while on, never refills, and slows cooling while lit
+// personal torch: holds up to 4 wood (15s each = 60s), stops cooling while lit, and needs a spark to relight once empty
 export const TORCH = {
-  fuelSeconds: 40,
+  maxWood: 4,
+  woodFuelSeconds: 15,
+  fuelSeconds: 60,
+  // minimum missing fuel (seconds) before R consumes a piece of wood, avoiding accidental waste
+  minRefuelMissingSeconds: 5,
   // while lit, the outside cooling rate is multiplied by this value
-  warmthMultiplier: 0.125,
-  // two lit torches within this distance strengthen both lights
-  boostRadius: 80,
+  warmthMultiplier: 0,
+  // warmth gained per second when two lit lanterns merge within boostRadius
+  boostedHeatPerSecond: 8,
+  // two lit torches within this distance strengthen both lights, warm both players, and pass flame
+  boostRadius: 100,
 } as const;
 
 export const LANTERN_SLOT = 0;
@@ -201,13 +209,48 @@ export const LANTERN_SLOT = 0;
 export interface PlayerTorch {
   fuel: number;
   lit: boolean;
+  needsSpark?: boolean;
 }
 
-// torch: null when the match has just started, so it is full
+// torch: null when the match has just started, so it is full (4 wood) and ready to light
 export function updateTorch(torch: PlayerTorch | null, on: boolean, deltaSeconds: number): PlayerTorch {
-  let fuel = torch?.fuel ?? TORCH.fuelSeconds;
-  if (on) {
+  if (torch === null) {
+    let initialFuel: number = TORCH.fuelSeconds;
+    if (on === true) {
+      initialFuel = Math.max(initialFuel - deltaSeconds, 0);
+    }
+    const burntOut = initialFuel <= 0;
+    return {
+      fuel: initialFuel,
+      lit: on === true && burntOut === false,
+      needsSpark: burntOut,
+    };
+  }
+
+  if (torch.needsSpark === true) {
+    return {
+      fuel: torch.fuel,
+      lit: false,
+      needsSpark: true,
+    };
+  }
+
+  let fuel = torch.fuel;
+  if (on === true && fuel > 0) {
     fuel = Math.max(fuel - deltaSeconds, 0);
   }
-  return { fuel, lit: on && fuel > 0 };
+
+  if (fuel <= 0) {
+    return {
+      fuel: 0,
+      lit: false,
+      needsSpark: true,
+    };
+  }
+
+  return {
+    fuel,
+    lit: on === true,
+    needsSpark: false,
+  };
 }

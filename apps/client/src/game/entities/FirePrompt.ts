@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FIRE, type PlayerState } from '@ft/shared';
+import { FIRE, getFireProgress, type PlayerState } from '@ft/shared';
 import { color } from '../utils/color.ts';
 import type { Perspective } from '../view/Perspective.ts';
 import { fireHalfWidth } from '../world/FireArt.ts';
@@ -35,7 +35,7 @@ export class FirePrompt {
   }
 
   // self: our own player.. the server says when the fire is in reach and how far the hold is
-  sync(self: PlayerState | undefined, fireLevel: number) {
+  sync(self: PlayerState | undefined, fireLevel: number, fireWoodPool: number) {
     const target = self?.interactionTarget;
     if (self === undefined || target?.kind !== 'campfire' || fireLevel <= 0) return this.hide();
     this.visible = true;
@@ -44,7 +44,19 @@ export class FirePrompt {
     const offset = self.x - FIRE.x;
     if (Math.abs(offset) > 12) this.side = -Math.sign(offset);
     this.hasWood = self.inventory.wood > 0;
-    this.label.setText(this.hasWood ? 'Hold to add wood' : 'You need wood');
+
+    const { woodInPool, requiredWood } = getFireProgress(fireWoodPool);
+    let labelText = 'Fire max';
+    if (requiredWood !== null) {
+      if (this.hasWood === true) {
+        labelText = `Add wood (${woodInPool}/${requiredWood})`;
+      } else {
+        labelText = `Need wood (${woodInPool}/${requiredWood})`;
+      }
+    } else if (this.hasWood === true) {
+      labelText = 'Hold to refuel';
+    }
+    this.label.setText(labelText);
   }
 
   hide() {

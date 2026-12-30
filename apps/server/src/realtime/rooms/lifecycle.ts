@@ -20,6 +20,7 @@ import {
   createEmptyInput,
   createPlayerState,
   stepPlayers,
+  thawFrozenPlayersAtDawn,
   updateTemperature,
   type RoomPlayer,
 } from '../simulation.ts';
@@ -91,6 +92,9 @@ function tickRoom(roomList: RoomStore, room: Room): void {
     hitIndex++;
   }
   if (room.mode === 'coop' && round !== null) {
+    if (room.lastEnemyPhase === 'night' && round.phase === 'day') {
+      thawFrozenPlayersAtDawn(room.players, room.fire.level);
+    }
     stepEnemies(room, deltaSeconds, round, now);
   }
   updateTemperature(room.players, deltaSeconds, room.fire.level, room.mode, isNight);
@@ -342,6 +346,7 @@ export function disposeAllRooms(roomList: RoomStore): void {
 
     room.players.clear();
     clearRoomSnowballs(room);
+    clearRoomEnemies(room);
     clearRoomResources(room);
     roomIndex = roomIndex + 1;
   }

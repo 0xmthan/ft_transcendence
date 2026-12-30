@@ -158,6 +158,14 @@ function registerSocketHandlers(socketServer: GameSocketServer, roomManager: Roo
       }
     });
 
+    clientSocket.on('lantern:refuel', () => {
+      try {
+        roomManager.handleRefuelLantern(clientSocket);
+      } catch (err) {
+        console.error('lantern:refuel error:', err);
+      }
+    });
+
     clientSocket.on('snowball:throw', (payload) => {
       try {
         roomManager.handleSnowballThrow(clientSocket, payload);

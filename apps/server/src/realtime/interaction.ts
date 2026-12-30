@@ -1,4 +1,4 @@
-import type { Box, Interaction, InteractionKey, WorldInstance } from '@ft/shared';
+import { HEALTH, type Box, type Interaction, type InteractionKey, type WorldInstance } from '@ft/shared';
 import type { Room } from './rooms/types.ts';
 import type { RoomPlayer } from './simulation.ts';
 
@@ -38,7 +38,7 @@ function resetPlayerStroke(player: RoomPlayer): void {
 //Making the collision system scalable has been deferred to future updates. If a more flexible collision system is to be designed later, this function should be modified, it needs to be capable of scanning multiple objects.
 export function checkCollision(room: Room, targets: readonly RoomInstance[]): void {
   for (const player of room.players.values()) {
-    if (!player.connected) {
+    if (!player.connected || player.health <= HEALTH.min) {
       player.interactionTarget = null;
       resetPlayerStroke(player);
       continue;
@@ -87,7 +87,7 @@ function findHeldInteraction(
 export function checkInteractions(room: Room, deltaMs: number): void {
   for (const player of room.players.values()) {
     const target = player.interactionTarget;
-    if (!player.connected || target === null) {
+    if (!player.connected || player.health <= HEALTH.min || target === null) {
       player.interactionTarget = null;
       resetPlayerStroke(player);
       continue;

@@ -12,6 +12,19 @@ export const SNOWBALL = {
   knockbackDurationMs: 180, // duration of the decaying knockback slide (ms)
 } as const;
 
+export const STONE = {
+  speed: 780, // faster heavy throw than a snowball (px per second)
+  radius: 10, // slightly wider collision radius (px)
+  maxRange: 760, // max travel distance before dropping (px)
+  cooldownMs: 650, // minimum delay between stone throws per player (ms)
+  enemyDamage: 65, // heavy damage: one-shots a mite, 3-shots a stalker
+  enemyKnockbackSpeed: 480, // stronger shove against enemies
+} as const;
+
+export const projectileKindSchema = zod.enum(['snowball', 'stone']);
+export type PlayerProjectileKind = zod.infer<typeof projectileKindSchema>;
+export type ProjectileKind = PlayerProjectileKind | 'frostbolt';
+
 export const SNOWBALL_MODES: Record<RoomMode, SnowballModeConfig> = {
   coop: {
     hitsPlayers: false,
@@ -29,20 +42,22 @@ export const SNOWBALL_MODES: Record<RoomMode, SnowballModeConfig> = {
   },
 };
 
-//client sends server this to throw a snowball. server side will compute the validity of the throw.
-//the only thing that client sends is the direction of the throw. every other metrics computed on server side.
-export type ThrowSnowballPayload = zod.infer<typeof throwSnowballSchema>;
-
+//client sends server this to throw a snowball or stone. server side will compute the validity of the throw.
+//the only thing that client sends is the direction (and optional kind). every other metric is computed on server side.
 export const throwSnowballSchema = zod.object({
   dirX: zod.number(),
   dirY: zod.number(),
+  kind: projectileKindSchema.default('snowball'),
 });
+
+export type ThrowSnowballPayload = zod.input<typeof throwSnowballSchema>;
 
 //this is server side state of the snowball, server will emit this in gamesnapsot
 //clients will receive this and render the snowball at the correct position.
 export interface SnowballState {
   id: number;
   ownerUserId: number;
+  kind?: ProjectileKind;
   x: number;
   y: number;
   vx: number;
@@ -54,6 +69,7 @@ export interface SnowballState {
 export interface SnowballHitEvent {
   id: number;
   ownerUserId: number;
+  kind?: ProjectileKind;
   x: number;
   y: number;
   //which way it was flying, a ball thrown from very close hits before any snapshot has it

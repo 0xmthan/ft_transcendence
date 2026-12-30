@@ -1,79 +1,145 @@
-import { getFireProgress, ROUND, type FireState, type RoundState } from '@ft/shared';
+import { FIRE, ROUND, isFinalBossNight, type FireState, type RoundState } from '@ft/shared';
+import type { BossHudState } from '../realtime/usePlayerHud.ts';
 import Card from './Card.tsx';
 import Icon from './Icon.tsx';
 import ProgressBar from './ProgressBar.tsx';
 import { clock } from './clock.ts';
 
-// day or night, the time left and the fire.. round is null in a duel
-// everything comes from the server
-export default function RoundHud({ round, fire }: { round: RoundState | null; fire: FireState }) {
-  const { woodInPool, requiredWood } = getFireProgress(fire.woodPool);
+// current phase bar + fire fuel bar.. round is null in a duel
+export default function RoundHud({
+  round,
+  fire,
+  fireUnderAttack = false,
+  boss = null,
+}: {
+  round: RoundState | null;
+  fire: FireState;
+  fireUnderAttack?: boolean;
+  boss?: BossHudState | null;
+}) {
   const fuel = fire.maxFuel > 0 ? fire.fuel / fire.maxFuel : 0;
   const low = fuel <= 0.25;
+  const fireDying = fire.level === 1 && fire.fuel > 0 && fire.fuel <= FIRE.criticalFuel;
+  const urgent = fireUnderAttack === true || fireDying === true;
+
+  let alertLabel: string | null = null;
+  if (fireUnderAttack === true && fireDying === true) {
+    alertLabel = 'Fire under attack — dying!';
+  } else if (fireUnderAttack === true) {
+    alertLabel = 'Fire under attack!';
+  } else if (fireDying === true) {
+    alertLabel = 'Fire dying — feed now!';
+  }
+
+  let cardAlertClass = '';
+  if (urgent === true) {
+    cardAlertClass = 'border-ember-400/80 shadow-[0_0_24px_rgba(247,104,79,0.45)]';
+  }
 
   return (
-    <Card className="pointer-events-none fixed top-4 left-1/2 flex w-64 -translate-x-1/2 flex-col gap-2 px-3 py-2.5 font-sans text-caption text-snow backdrop-blur-sm select-none">
-      {round !== null && <RoundRows round={round} />}
+    <Card
+      className={`pointer-events-none fixed top-4 left-1/2 flex w-64 -translate-x-1/2 flex-col gap-2 px-3 py-2.5 font-sans text-caption text-snow backdrop-blur-sm select-none ${cardAlertClass}`}
+    >
+      {round !== null && <RoundRow round={round} />}
       <div className="flex items-center gap-2">
-        <Icon name="flame" className={`size-3.5 ${low ? 'text-ember-400' : 'text-fire-400'}`} />
+        <Icon name="flame" className={`size-3.5 ${low || urgent ? 'text-ember-400' : 'text-fire-400'}`} />
         <span data-testid="fire-level" className="text-snow/70">
           Fire {fire.level}
         </span>
-        <ProgressBar value={fuel} label="Fire fuel" tone={low ? 'danger' : 'fire'} className="flex-1" />
+        <ProgressBar value={fuel} label="Fire fuel" tone={low || urgent ? 'danger' : 'fire'} className="flex-1" />
         <span
           data-testid="fire-fuel"
-          className={`w-7 text-right font-semibold tabular-nums ${low ? 'text-ember-400' : ''}`}
+          className={`w-7 text-right font-semibold tabular-nums ${low || urgent ? 'text-ember-400' : ''}`}
         >
           {Math.ceil(fire.fuel)}
         </span>
       </div>
-      <div className="flex items-center gap-2">
-        <span className="text-snow/70">{requiredWood === null ? 'Wood' : 'Wood to next level'}</span>
-        <span data-testid="fire-wood-pool" className="ml-auto font-semibold text-fire-300 tabular-nums">
-          {requiredWood === null ? 'max' : `${woodInPool}/${requiredWood}`}
-        </span>
-      </div>
+      {boss !== null && boss.maxHealth > 0 && (
+        <div data-testid="boss-health" className="flex flex-col gap-1 border-t border-snow/10 pt-1.5">
+          <div className="flex items-center gap-1.5">
+            <Icon name="snowflake" className="size-3.5 text-purple-300" />
+            <span className="font-semibold tracking-wide text-purple-200 uppercase">
+              Frost Titans {boss.remaining}/{boss.total}
+            </span>
+            <span className="ml-auto font-semibold text-purple-200 tabular-nums">
+              {Math.ceil(boss.health)}/{boss.maxHealth}
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-snow/10" aria-hidden>
+            <div
+              className="h-full rounded-full bg-purple-400 transition-[width] duration-150"
+              style={{ width: `${Math.min(Math.max(boss.health / boss.maxHealth, 0), 1) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+      {alertLabel !== null && (
+        <div
+          data-testid="fire-alert"
+          className="flex animate-pulse items-center justify-center gap-1.5 rounded bg-ember-400/20 px-2 py-1 text-[11px] font-bold tracking-wide text-ember-400 uppercase"
+        >
+          <Icon name="alert" className="size-3.5" />
+          <span>{alertLabel}</span>
+        </div>
+      )}
     </Card>
   );
 }
 
-function PhaseSteps({ round }: { round: RoundState }) {
-  const phaseSeconds = round.totalSeconds / ROUND.phaseCount;
-  const elapsed = round.totalSeconds - round.remainingSeconds;
-  return (
-    <div className="flex gap-1" aria-hidden>
-      {Array.from({ length: ROUND.phaseCount }, (_, i) => {
-        const done = Math.min(1, Math.max(0, elapsed / phaseSeconds - i));
-        return (
-          <div key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-snow/10">
-            <div
-              className={`h-full ${i % 2 === 1 ? 'bg-frost-400' : 'bg-fire-300'}`}
-              style={{ width: `${done * 100}%` }}
-            />
-          </div>
-        );
-      })}
-    </div>
-  );
-}
+function RoundRow({ round }: { round: RoundState }) {
+  const finalNight = isFinalBossNight(round);
+  if (finalNight === true) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2">
+          <Icon name="moon" className="size-4 text-purple-300" />
+          <span data-testid="round-phase" className="text-body font-semibold text-purple-200">
+            Final Night
+          </span>
+          <span data-testid="round-phase-left" className="ml-auto text-caption font-semibold text-purple-300 uppercase">
+            Slay Titans
+          </span>
+        </div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-snow/10" aria-hidden>
+          <div className="h-full w-full animate-pulse rounded-full bg-purple-400" />
+        </div>
+      </div>
+    );
+  }
 
-function RoundRows({ round }: { round: RoundState }) {
   const night = round.phase === 'night';
+  const totalDays = ROUND.phaseCount / 2;
+  const phaseDuration = round.totalSeconds / ROUND.phaseCount;
+  let remainingRatio = 0;
+  if (phaseDuration > 0) {
+    remainingRatio = Math.min(1, Math.max(0, round.phaseRemainingSeconds / phaseDuration));
+  }
+
+  let phaseIcon: 'moon' | 'sun' = 'sun';
+  let phaseIconClass = 'text-fire-300';
+  let phaseLabel = `Day ${round.dayNumber}/${totalDays}`;
+  let barClass = 'bg-fire-300';
+  if (night === true) {
+    phaseIcon = 'moon';
+    phaseIconClass = 'text-frost-200';
+    phaseLabel = `Night ${round.dayNumber}/${totalDays}`;
+    barClass = 'bg-frost-400';
+  }
+
   return (
-    <>
+    <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
-        <Icon name={night ? 'moon' : 'sun'} className={`size-5 ${night ? 'text-frost-200' : 'text-fire-300'}`} />
+        <Icon name={phaseIcon} className={`size-4 ${phaseIconClass}`} />
         <span data-testid="round-phase" className="text-body font-semibold">
-          {night ? 'Night' : 'Day'} {round.dayNumber}
+          {phaseLabel}
         </span>
-        <span data-testid="round-phase-left" className="text-body font-semibold tabular-nums">
+        <span data-testid="round-phase-left" className="ml-auto text-body font-semibold tabular-nums">
           {clock(round.phaseRemainingSeconds)}
         </span>
-        <span data-testid="round-left" className="ml-auto text-snow/70 tabular-nums">
-          {clock(round.remainingSeconds)} left
-        </span>
       </div>
-      <PhaseSteps round={round} />
-    </>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-snow/10" aria-hidden>
+        <div className={`h-full rounded-full ${barClass}`} style={{ width: `${remainingRatio * 100}%` }} />
+      </div>
+    </div>
   );
 }

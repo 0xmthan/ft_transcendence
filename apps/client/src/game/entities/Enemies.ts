@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { FIRE, type EnemyKind, type EnemyState, type Position } from '@ft/shared';
+import { FIRE, type EnemyKind, type EnemyState, type Position, type RoundPhase } from '@ft/shared';
 import type { Perspective } from '../view/Perspective.ts';
 import { createCharacterShadow } from './CharacterShadow.ts';
 
 const MITE_KEY = 'enemy-mite';
 const STALKER_KEY = 'enemy-stalker';
+const BOSS_KEY = 'enemy-boss';
 const FROST_AURA_KEY = 'enemy-frost-aura';
 
 const MITE_ART_SIZE = 128;
@@ -12,18 +13,23 @@ const MITE_WORLD_HEIGHT = 46;
 const STALKER_ART_WIDTH = 160;
 const STALKER_ART_HEIGHT = 192;
 const STALKER_WORLD_HEIGHT = 88;
+const BOSS_ART_WIDTH = 240;
+const BOSS_ART_HEIGHT = 240;
+const BOSS_WORLD_HEIGHT = 132;
 const FROST_AURA_RADIUS = 56;
 
 const HEALTH_BAR_BG = 0x0d1117;
 const HEALTH_BAR_BORDER = 0xf3f6fa;
 const MITE_BAR_COLOR = 0xff7a6b;
 const STALKER_BAR_COLOR = 0x66e3ff;
+const BOSS_BAR_COLOR = 0xc084fc;
 const HEALTH_BAR_HEIGHT = 5;
 const HEALTH_BAR_GAP = 8;
 
 const SMOOTH_MS = 65;
 const HIT_FLASH_MS = 140;
 const BURST_MS = 420;
+const DAWN_VANISH_MS = 950;
 
 interface EnemyVisual {
   id: number;
@@ -60,6 +66,18 @@ interface EnemyBurst {
   rimColor: number;
   shards: Shard[];
   graphics: Phaser.GameObjects.Graphics;
+}
+
+interface VanishingEnemy {
+  x: number;
+  y: number;
+  facingLeft: boolean;
+  startedAt: number;
+  shadow: Phaser.GameObjects.Image;
+  aura: Phaser.GameObjects.Image;
+  sprite: Phaser.GameObjects.Image;
+  wisps: Shard[];
+  wispGraphics: Phaser.GameObjects.Graphics;
 }
 
 function ensureFrostAuraTexture(scene: Phaser.Scene): void {
@@ -362,6 +380,297 @@ function ensureStalkerTexture(scene: Phaser.Scene): void {
   texture.refresh();
 }
 
+function drawBossShoulderSpikes(context: CanvasRenderingContext2D): void {
+  const spikes = [
+    [
+      [48, 76],
+      [22, 24],
+      [74, 58],
+    ],
+    [
+      [72, 58],
+      [58, 12],
+      [96, 48],
+    ],
+    [
+      [168, 58],
+      [182, 12],
+      [144, 48],
+    ],
+    [
+      [192, 76],
+      [218, 24],
+      [166, 58],
+    ],
+  ];
+
+  context.lineWidth = 5;
+  context.lineJoin = 'round';
+  context.strokeStyle = '#0a1322';
+
+  let index = 0;
+  while (index < spikes.length) {
+    const spike = spikes[index];
+    const gradient = context.createLinearGradient(spike[1][0], spike[1][1], spike[0][0], spike[0][1]);
+    gradient.addColorStop(0, '#ffffff');
+    gradient.addColorStop(0.5, '#b6ebff');
+    gradient.addColorStop(1, '#5897cb');
+    context.fillStyle = gradient;
+
+    context.beginPath();
+    context.moveTo(spike[0][0], spike[0][1]);
+    context.lineTo(spike[1][0], spike[1][1]);
+    context.lineTo(spike[2][0], spike[2][1]);
+    context.closePath();
+    context.fill();
+    context.stroke();
+    index++;
+  }
+}
+
+function drawBossFist(context: CanvasRenderingContext2D, isRight: boolean): void {
+  context.save();
+  if (isRight === true) {
+    context.translate(BOSS_ART_WIDTH, 0);
+    context.scale(-1, 1);
+  }
+
+  const armGradient = context.createLinearGradient(20, 82, 66, 198);
+  armGradient.addColorStop(0, '#e8f9ff');
+  armGradient.addColorStop(0.5, '#9ed4f2');
+  armGradient.addColorStop(1, '#4c80b4');
+
+  context.fillStyle = armGradient;
+  context.strokeStyle = '#0a1322';
+  context.lineWidth = 6;
+  context.lineJoin = 'round';
+
+  // massive hulking upper arm & chunky crystal fist
+  context.beginPath();
+  context.moveTo(64, 82);
+  context.lineTo(30, 96);
+  context.lineTo(14, 146);
+  context.lineTo(18, 192);
+  context.lineTo(44, 204);
+  context.lineTo(66, 190);
+  context.lineTo(60, 146);
+  context.lineTo(74, 114);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  // angular ice knuckle ridge on the fist
+  context.strokeStyle = '#eefaff';
+  context.lineWidth = 3.5;
+  context.beginPath();
+  context.moveTo(26, 152);
+  context.lineTo(42, 162);
+  context.lineTo(54, 154);
+  context.stroke();
+
+  context.restore();
+}
+
+function ensureBossTexture(scene: Phaser.Scene): void {
+  if (scene.textures.exists(BOSS_KEY) === true) {
+    return;
+  }
+
+  const texture = scene.textures.createCanvas(BOSS_KEY, BOSS_ART_WIDTH, BOSS_ART_HEIGHT);
+  if (texture === null) {
+    return;
+  }
+
+  const context = texture.getContext();
+  drawBossShoulderSpikes(context);
+
+  // heavy planted pillar legs (grounded brute silhouette, completely distinct from floating Stalker)
+  const legGradient = context.createLinearGradient(120, 168, 120, 228);
+  legGradient.addColorStop(0, '#7ab5dc');
+  legGradient.addColorStop(1, '#396494');
+  context.fillStyle = legGradient;
+  context.strokeStyle = '#0a1322';
+  context.lineWidth = 6;
+  context.lineJoin = 'round';
+
+  const legs = [
+    [
+      [74, 168],
+      [108, 168],
+      [104, 226],
+      [66, 226],
+    ],
+    [
+      [132, 168],
+      [166, 168],
+      [174, 226],
+      [136, 226],
+    ],
+  ];
+  let legIndex = 0;
+  while (legIndex < legs.length) {
+    const leg = legs[legIndex];
+    context.beginPath();
+    context.moveTo(leg[0][0], leg[0][1]);
+    context.lineTo(leg[1][0], leg[1][1]);
+    context.lineTo(leg[2][0], leg[2][1]);
+    context.lineTo(leg[3][0], leg[3][1]);
+    context.closePath();
+    context.fill();
+    context.stroke();
+    legIndex++;
+  }
+
+  // huge wide crystalline arms & blocky fists
+  drawBossFist(context, false);
+  drawBossFist(context, true);
+
+  // massive broad-shouldered glacier-white armored torso
+  const torsoGradient = context.createLinearGradient(120, 56, 120, 186);
+  torsoGradient.addColorStop(0, '#f4fcff');
+  torsoGradient.addColorStop(0.45, '#b4e4fa');
+  torsoGradient.addColorStop(1, '#558ec0');
+
+  context.fillStyle = torsoGradient;
+  context.strokeStyle = '#0a1322';
+  context.lineWidth = 6.5;
+  context.lineJoin = 'round';
+  context.beginPath();
+  context.moveTo(80, 58);
+  context.lineTo(160, 58);
+  context.lineTo(192, 84);
+  context.lineTo(182, 140);
+  context.lineTo(164, 182);
+  context.lineTo(120, 190);
+  context.lineTo(76, 182);
+  context.lineTo(58, 140);
+  context.lineTo(48, 84);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  // glacier facet lines across chest plates
+  context.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(58, 92);
+  context.lineTo(96, 114);
+  context.lineTo(82, 174);
+  context.moveTo(182, 92);
+  context.lineTo(144, 114);
+  context.lineTo(158, 174);
+  context.stroke();
+
+  // radiant magenta-violet crystal core set into the broad ice chest
+  const coreGlow = context.createRadialGradient(120, 142, 4, 120, 142, 34);
+  coreGlow.addColorStop(0, 'rgba(255, 232, 255, 1)');
+  coreGlow.addColorStop(0.42, 'rgba(216, 92, 255, 0.78)');
+  coreGlow.addColorStop(1, 'rgba(130, 58, 224, 0)');
+  context.fillStyle = coreGlow;
+  context.beginPath();
+  context.arc(120, 142, 34, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = '#f8d0ff';
+  context.strokeStyle = '#0a1322';
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(120, 118);
+  context.lineTo(138, 142);
+  context.lineTo(120, 166);
+  context.lineTo(102, 142);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  // hunched angular yeti/golem head tucked between the ice shoulders
+  const headGradient = context.createLinearGradient(120, 40, 120, 108);
+  headGradient.addColorStop(0, '#eefaff');
+  headGradient.addColorStop(1, '#7bb8de');
+  context.fillStyle = headGradient;
+  context.strokeStyle = '#0a1322';
+  context.lineWidth = 5.5;
+  context.beginPath();
+  context.moveTo(94, 48);
+  context.lineTo(146, 48);
+  context.lineTo(158, 76);
+  context.lineTo(144, 106);
+  context.lineTo(96, 106);
+  context.lineTo(82, 76);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  // heavy shadowed brow & glowing magenta-pink eyes
+  context.fillStyle = '#132038';
+  context.beginPath();
+  context.moveTo(88, 70);
+  context.lineTo(120, 78);
+  context.lineTo(152, 70);
+  context.lineTo(148, 88);
+  context.lineTo(92, 88);
+  context.closePath();
+  context.fill();
+
+  const eyes = [
+    { x: 104, tilt: 0.22 },
+    { x: 136, tilt: -0.22 },
+  ];
+  let eyeIndex = 0;
+  while (eyeIndex < eyes.length) {
+    const eye = eyes[eyeIndex];
+    const glow = context.createRadialGradient(eye.x, 79, 1, eye.x, 79, 16);
+    glow.addColorStop(0, 'rgba(255, 240, 255, 1)');
+    glow.addColorStop(0.5, 'rgba(232, 84, 255, 0.72)');
+    glow.addColorStop(1, 'rgba(180, 56, 232, 0)');
+    context.fillStyle = glow;
+    context.beginPath();
+    context.arc(eye.x, 79, 16, 0, Math.PI * 2);
+    context.fill();
+
+    context.save();
+    context.translate(eye.x, 79);
+    context.rotate(eye.tilt);
+    context.fillStyle = '#fff2ff';
+    context.beginPath();
+    context.ellipse(0, 0, 9.5, 4.2, 0, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+    eyeIndex++;
+  }
+
+  // jagged frost jaw / tusks
+  context.fillStyle = '#ffffff';
+  context.strokeStyle = '#0a1322';
+  context.lineWidth = 3;
+  const tusks = [
+    [
+      [100, 102],
+      [106, 92],
+      [112, 102],
+    ],
+    [
+      [128, 102],
+      [134, 92],
+      [140, 102],
+    ],
+  ];
+  let tuskIndex = 0;
+  while (tuskIndex < tusks.length) {
+    const tusk = tusks[tuskIndex];
+    context.beginPath();
+    context.moveTo(tusk[0][0], tusk[0][1]);
+    context.lineTo(tusk[1][0], tusk[1][1]);
+    context.lineTo(tusk[2][0], tusk[2][1]);
+    context.closePath();
+    context.fill();
+    context.stroke();
+    tuskIndex++;
+  }
+
+  texture.refresh();
+}
+
 function createShard(maxReach: number): Shard {
   const angle = Math.random() * Math.PI * 2;
   const reach = Phaser.Math.FloatBetween(12, maxReach);
@@ -377,6 +686,7 @@ export class Enemies {
   private readonly scene: Phaser.Scene;
   private readonly byId = new Map<number, EnemyVisual>();
   private bursts: EnemyBurst[] = [];
+  private vanishing: VanishingEnemy[] = [];
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -398,7 +708,7 @@ export class Enemies {
     visual.hitFlashUntil = performance.now() + HIT_FLASH_MS;
   }
 
-  sync(states: readonly EnemyState[]): void {
+  sync(states: readonly EnemyState[], roundPhase: RoundPhase | null = null): void {
     const now = performance.now();
     const seen = new Set<number>();
 
@@ -433,8 +743,12 @@ export class Enemies {
     while (removeIndex < entries.length) {
       const [id, visual] = entries[removeIndex];
       if (seen.has(id) === false) {
-        this.spawnDeathBurst(visual);
-        this.destroyVisual(visual);
+        if (visual.kind === 'stalker' && roundPhase === 'day') {
+          this.startDawnVanish(visual, now);
+        } else {
+          this.spawnDeathBurst(visual);
+          this.destroyVisual(visual);
+        }
         this.byId.delete(id);
       }
       removeIndex++;
@@ -462,6 +776,17 @@ export class Enemies {
       burstIndex++;
     }
     this.bursts = remainingBursts;
+
+    const remainingVanishing: VanishingEnemy[] = [];
+    let vanishIndex = 0;
+    while (vanishIndex < this.vanishing.length) {
+      const item = this.vanishing[vanishIndex];
+      if (this.placeVanishing(item, view, realNow) === true) {
+        remainingVanishing.push(item);
+      }
+      vanishIndex++;
+    }
+    this.vanishing = remainingVanishing;
   }
 
   clear(): void {
@@ -479,6 +804,13 @@ export class Enemies {
       burstIndex++;
     }
     this.bursts = [];
+
+    let vanishIndex = 0;
+    while (vanishIndex < this.vanishing.length) {
+      this.destroyVanishing(this.vanishing[vanishIndex]);
+      vanishIndex++;
+    }
+    this.vanishing = [];
   }
 
   private createVisual(state: EnemyState): EnemyVisual {
@@ -486,7 +818,12 @@ export class Enemies {
     let textureKey = MITE_KEY;
     let barWidth = 38;
     let barColor = MITE_BAR_COLOR;
-    if (state.kind === 'stalker') {
+    if (state.kind === 'boss') {
+      ensureBossTexture(this.scene);
+      textureKey = BOSS_KEY;
+      barWidth = 84;
+      barColor = BOSS_BAR_COLOR;
+    } else if (state.kind === 'stalker') {
       ensureStalkerTexture(this.scene);
       textureKey = STALKER_KEY;
       barWidth = 56;
@@ -552,7 +889,16 @@ export class Enemies {
     let auraScale = 0.7;
     let auraAlpha = 0.45;
 
-    if (visual.kind === 'stalker') {
+    if (visual.kind === 'boss') {
+      baseScale = (BOSS_WORLD_HEIGHT / BOSS_ART_HEIGHT) * at.scale;
+      hoverPx = Math.abs(Math.sin(timeSec * 4.4)) * 4;
+      tilt = Math.sin(timeSec * 4.4) * 0.055;
+      shadowScale = 1.85;
+      worldHeight = BOSS_WORLD_HEIGHT;
+      showAura = true;
+      auraScale = 1.55 + Math.sin(timeSec * 2.6) * 0.14;
+      auraAlpha = 0.52;
+    } else if (visual.kind === 'stalker') {
       baseScale = (STALKER_WORLD_HEIGHT / STALKER_ART_HEIGHT) * at.scale;
       hoverPx = 6 + Math.sin(timeSec * 3.2) * 4.5;
       tilt = Math.sin(timeSec * 2.4) * 0.045;
@@ -598,7 +944,7 @@ export class Enemies {
       .setRotation(tilt)
       .setDepth(at.y);
 
-    const showBar = visual.kind === 'stalker' || visual.health < visual.maxHealth;
+    const showBar = visual.kind === 'boss' || visual.kind === 'stalker' || visual.health < visual.maxHealth;
     if (showBar === true && visual.maxHealth > 0) {
       const ratio = Phaser.Math.Clamp(visual.health / visual.maxHealth, 0, 1);
       const barWidth = visual.healthBarBg.width;
@@ -631,7 +977,13 @@ export class Enemies {
     let primaryColor = 0xbcecff;
     let rimColor = 0x3d74ad;
 
-    if (visual.kind === 'stalker') {
+    if (visual.kind === 'boss') {
+      shardCount = 32;
+      maxReach = 96;
+      height = BOSS_WORLD_HEIGHT * 0.45;
+      primaryColor = 0xc8a4ff;
+      rimColor = 0x261a5c;
+    } else if (visual.kind === 'stalker') {
       shardCount = 20;
       maxReach = 64;
       height = STALKER_WORLD_HEIGHT * 0.45;
@@ -686,6 +1038,105 @@ export class Enemies {
     }
 
     return true;
+  }
+
+  private startDawnVanish(visual: EnemyVisual, startedAt: number): void {
+    visual.healthBarBg.destroy();
+    visual.healthBarFill.destroy();
+
+    if (document.hidden === true) {
+      visual.shadow.destroy();
+      visual.aura.destroy();
+      visual.sprite.destroy();
+      return;
+    }
+
+    const wisps: Shard[] = [];
+    let index = 0;
+    while (index < 14) {
+      wisps.push({
+        x: Phaser.Math.FloatBetween(-28, 28),
+        y: Phaser.Math.FloatBetween(-10, 32),
+        radius: Phaser.Math.FloatBetween(2.2, 5.2),
+      });
+      index++;
+    }
+
+    visual.sprite.setTint(0xdcf4ff).setTintMode(Phaser.TintModes.ADD);
+    this.vanishing.push({
+      x: visual.displayX,
+      y: visual.displayY,
+      facingLeft: visual.facingLeft,
+      startedAt,
+      shadow: visual.shadow,
+      aura: visual.aura,
+      sprite: visual.sprite,
+      wisps,
+      wispGraphics: this.scene.add.graphics(),
+    });
+  }
+
+  private placeVanishing(item: VanishingEnemy, view: Perspective, realNow: number): boolean {
+    const progress = (realNow - item.startedAt) / DAWN_VANISH_MS;
+    if (progress >= 1) {
+      this.destroyVanishing(item);
+      return false;
+    }
+
+    const at = view.project(item.x, item.y);
+    const eased = 1 - (1 - progress) ** 2;
+    const fade = Math.max(0, 1 - progress ** 1.5);
+    const baseScale = (STALKER_WORLD_HEIGHT / STALKER_ART_HEIGHT) * at.scale;
+    const liftPx = 6 + eased * 62;
+    const sway = Math.sin(progress * Math.PI * 3) * 0.08;
+
+    item.shadow
+      .setPosition(at.x, at.y)
+      .setScale(at.scale * (1.05 * fade), at.groundScaleY * (1.05 * fade))
+      .setAlpha(fade * 0.85)
+      .setDepth(at.y - 0.5);
+
+    item.aura
+      .setVisible(true)
+      .setPosition(at.x, at.y - (STALKER_WORLD_HEIGHT * 0.35 + liftPx * 0.6) * at.scale)
+      .setScale(at.scale * (0.95 + eased * 0.9))
+      .setAlpha(fade * 0.55)
+      .setDepth(at.y - 0.2);
+
+    item.sprite
+      .setPosition(at.x, at.y - liftPx * at.scale)
+      .setScale(baseScale * (1 - progress * 0.42), baseScale * (1 + progress * 0.28))
+      .setFlipX(item.facingLeft)
+      .setRotation(sway)
+      .setAlpha(fade)
+      .setDepth(at.y);
+
+    item.wispGraphics
+      .clear()
+      .setPosition(at.x, at.y - STALKER_WORLD_HEIGHT * 0.4 * at.scale)
+      .setScale(at.scale)
+      .setAlpha(fade)
+      .setDepth(at.y + 0.6);
+
+    let index = 0;
+    while (index < item.wisps.length) {
+      const wisp = item.wisps[index];
+      const wispX = wisp.x * (1 + eased * 0.65) + Math.sin(progress * 6 + index) * 4;
+      const wispY = wisp.y - eased * 78;
+      const radius = wisp.radius * (1 - progress * 0.55);
+      item.wispGraphics.fillStyle(0xbceeff, 0.7).fillCircle(wispX, wispY, radius + 1.2);
+      item.wispGraphics.fillStyle(0xfff4d6, 0.9).fillCircle(wispX, wispY, radius);
+      index++;
+    }
+
+    return true;
+  }
+
+  private destroyVanishing(item: VanishingEnemy): void {
+    item.shadow.destroy();
+    item.aura.destroy();
+    item.sprite.destroy();
+    item.wispGraphics.destroy();
   }
 
   private destroyVisual(visual: EnemyVisual): void {

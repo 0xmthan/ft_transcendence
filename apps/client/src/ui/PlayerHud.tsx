@@ -1,4 +1,4 @@
-import { DUEL, FIRE, HEALTH, TORCH, getCarryLimit, type HotbarSlot } from '@ft/shared';
+import { DUEL, FIRE, HEALTH, ROUND, TORCH, getCarryLimit, snowRadius, type HotbarSlot } from '@ft/shared';
 import { socket } from '../realtime/socket.ts';
 import { usePlayerHud, type PlayerHudState } from '../realtime/usePlayerHud.ts';
 import Card from './Card.tsx';
@@ -10,8 +10,8 @@ import RoundHud from './RoundHud.tsx';
 import SignalWheel from './SignalWheel.tsx';
 import { useActionKeys } from './useActionKeys.ts';
 
-const selectSlot = (slot: HotbarSlot) => socket.emit('slot:select', slot);
 const setLantern = (on: boolean) => socket.emit('lantern:set', on);
+const refuelLantern = () => socket.emit('lantern:refuel');
 
 // every item keeps its own slot, so nothing moves when one runs out
 function hotbarItems({ torch, inventory, fire }: PlayerHudState): (HotbarItem | null)[] {
@@ -20,7 +20,14 @@ function hotbarItems({ torch, inventory, fire }: PlayerHudState): (HotbarItem | 
     return count > 0 ? { kind, count, full: count >= getCarryLimit(kind, fire.level) } : null;
   };
   return [
-    torch === null ? null : { kind: 'lantern', durability: torch.fuel / TORCH.fuelSeconds, lit: torch.lit },
+    torch === null
+      ? null
+      : {
+          kind: 'lantern',
+          durability: torch.fuel / TORCH.fuelSeconds,
+          lit: torch.lit,
+          needsSpark: torch.needsSpark === true,
+        },
     resource('wood'),
     resource('stone'),
   ];
@@ -86,12 +93,13 @@ function SprintCard({
 //read-only display driven completely by server state snapshots (or by the debug world)
 export function HudView({
   hud,
-  onSelectSlot,
   onSetLantern,
+  onRefuelLantern,
 }: {
   hud: PlayerHudState | null;
-  onSelectSlot: (slot: HotbarSlot) => void;
+  onSelectSlot?: (slot: HotbarSlot) => void;
   onSetLantern: (on: boolean) => void;
+  onRefuelLantern?: () => void;
 }) {
   let isDuel = false;
   let temp = 0;
@@ -100,8 +108,8 @@ export function HudView({
   let sprinting = false;
   let sprintRemainingMs = 0;
   let sprintCooldownMs = 0;
-  let selected: HotbarSlot = null;
   let minimapSafeRadius: number | null = null;
+  let minimapFireRadius: number | null = null;
   if (hud !== null) {
     isDuel = hud.mode === 'duel';
     temp = Math.round(hud.body_temp);
@@ -110,23 +118,40 @@ export function HudView({
     sprinting = hud.sprinting;
     sprintRemainingMs = hud.sprintRemainingMs;
     sprintCooldownMs = hud.sprintCooldownMs;
-    selected = hud.selectedSlot;
     if (isDuel === true && hud.duel !== null) {
       minimapSafeRadius = hud.duel.fireRadius;
+    } else if (isDuel === false) {
+      if (hud.fire.level > 0) {
+        minimapFireRadius = snowRadius(hud.fire.level);
+      } else {
+        minimapFireRadius = 0;
+      }
     }
   }
 
-  const handleSelectSlot = (slot: HotbarSlot) => {
-    if (isDuel === false) {
-      onSelectSlot(slot);
-    }
-  };
+  let canRefuelLantern = false;
+  if (
+    isDuel === false &&
+    hud !== null &&
+    hud.health > HEALTH.min &&
+    hud.inventory.wood > 0 &&
+    hud.torch !== null &&
+    TORCH.fuelSeconds - hud.torch.fuel >= TORCH.minRefuelMissingSeconds
+  ) {
+    canRefuelLantern = true;
+  }
+
   const handleToggleLantern = () => {
     if (isDuel === false) {
       onSetLantern(hud?.lanternOn !== true);
     }
   };
-  const wheel = useActionKeys(selected, handleSelectSlot, handleToggleLantern);
+  const handleRefuelLantern = () => {
+    if (isDuel === false && onRefuelLantern !== undefined) {
+      onRefuelLantern();
+    }
+  };
+  const { wheel, refuelProgress } = useActionKeys(handleToggleLantern, handleRefuelLantern, canRefuelLantern);
 
   const percentage = (temp / FIRE.maxTemp) * 100;
   const healthPercentage = (health / HEALTH.max) * 100;
@@ -149,6 +174,21 @@ export function HudView({
     healthTextClass = 'text-ember-400';
   }
 
+  let fireAlarmVignette = false;
+  let frozenNotice: string | null = null;
+  if (isDuel === false && hud !== null) {
+    const dyingFire = hud.fire.level === 1 && hud.fire.fuel > 0 && hud.fire.fuel <= FIRE.criticalFuel;
+    fireAlarmVignette = hud.fireUnderAttack === true || dyingFire === true;
+    if (hud.health <= HEALTH.min) {
+      const totalDays = ROUND.phaseCount / 2;
+      if (hud.round !== null && hud.round.dayNumber < totalDays) {
+        frozenNotice = 'Frozen — you will thaw at dawn';
+      } else {
+        frozenNotice = 'Frozen — waiting for your team';
+      }
+    }
+  }
+
   return (
     <>
       {hud !== null && hud.duel !== null && (
@@ -161,11 +201,29 @@ export function HudView({
       )}
       {hud !== null && hud.duel === null && (
         <>
-          <RoundHud round={hud.round} fire={hud.fire} />
-          <Hotbar items={hotbarItems(hud)} selected={selected} />
+          <RoundHud round={hud.round} fire={hud.fire} fireUnderAttack={hud.fireUnderAttack} boss={hud.boss} />
+          {frozenNotice !== null && (
+            <Card
+              data-testid="frozen-notice"
+              className="pointer-events-none fixed bottom-24 left-1/2 flex -translate-x-1/2 items-center gap-2 border-frost-400/50 px-3.5 py-2 font-sans text-caption font-semibold text-frost-200 backdrop-blur-sm select-none"
+            >
+              <Icon name="snowflake" className="size-4 text-frost-400" />
+              <span>{frozenNotice}</span>
+            </Card>
+          )}
+          <Hotbar items={hotbarItems(hud)} refuelProgress={refuelProgress} />
         </>
       )}
       {wheel !== null && <SignalWheel wheel={wheel} />}
+      {fireAlarmVignette === true && (
+        <div
+          data-testid="fire-alarm-vignette"
+          className="pointer-events-none fixed inset-0 animate-pulse"
+          style={{
+            boxShadow: 'inset 0 0 120px 24px rgba(247,74,52,0.48), inset 0 0 36px 0 rgba(255,140,50,0.32)',
+          }}
+        />
+      )}
       <div
         className={`pointer-events-none fixed inset-0 transition-opacity duration-500 ${vignetteOpacity}`}
         style={{
@@ -213,9 +271,8 @@ export function HudView({
             <span className="w-7 text-right text-caption font-semibold text-snow/85 tabular-nums">{temp}</span>
           </div>
         </Card>
-        {hud !== null && isDuel === false && <Minimap players={hud.players} userId={hud.userId} showOthers={true} />}
       </div>
-      {isDuel === true && (
+      {hud !== null && (
         <>
           <SprintCard
             sprinting={sprinting}
@@ -223,11 +280,15 @@ export function HudView({
             sprintCooldownMs={sprintCooldownMs}
             exhausted={exhausted}
           />
-          {hud !== null && (
-            <div className="pointer-events-none fixed right-4 bottom-4 flex w-44 flex-col gap-2 font-sans text-snow select-none">
-              <Minimap players={hud.players} userId={hud.userId} showOthers={true} safeRadius={minimapSafeRadius} />
-            </div>
-          )}
+          <div className="pointer-events-none fixed right-4 bottom-4 flex flex-col gap-2 font-sans text-snow select-none">
+            <Minimap
+              players={hud.players}
+              userId={hud.userId}
+              showOthers={true}
+              safeRadius={minimapSafeRadius}
+              fireRadius={minimapFireRadius}
+            />
+          </div>
         </>
       )}
     </>
@@ -235,5 +296,5 @@ export function HudView({
 }
 
 export function PlayerHud({ userId }: { userId: number | null }) {
-  return <HudView hud={usePlayerHud(userId)} onSelectSlot={selectSlot} onSetLantern={setLantern} />;
+  return <HudView hud={usePlayerHud(userId)} onSetLantern={setLantern} onRefuelLantern={refuelLantern} />;
 }

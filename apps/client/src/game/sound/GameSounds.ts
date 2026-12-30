@@ -4,6 +4,7 @@ import {
   HEALTH,
   getFireRadius,
   isInSnow,
+  type EnemyState,
   type GameSnapshot,
   type MatchOutcome,
   type PlayerState,
@@ -17,6 +18,7 @@ import { LOOPS, SOUNDS, loadSounds, type LoopName, type SoundName } from './soun
 const STRIDE = 45; // px between two footsteps
 const HEARING = 900; // px, farther sounds are silent
 const SHIVER_MS = 8000;
+const FIRE_ALARM_MS = 3500;
 // there is no sound for bare ground, the snow step plays softer there
 const BARE_GROUND_STEP = 0.45;
 // the clearing shelters you from the blizzard
@@ -26,6 +28,7 @@ const LOOP_FADE_MS = 300;
 // the part of a snapshot that makes sound
 export type HeardWorld = Pick<GameSnapshot, 'players' | 'fire' | 'round' | 'snowballs'> & {
   mode?: RoomMode;
+  enemies?: EnemyState[];
 };
 
 function isInSnowZone(x: number, y: number, fireLevel: number, mode: RoomMode): boolean {
@@ -40,6 +43,10 @@ interface Heard {
   stone: number;
   fuel: number;
   level: number;
+  hasTorch: boolean;
+  torchFuel: number;
+  torchLit: boolean;
+  torchNeedsSpark: boolean;
   phase: RoundPhase | undefined;
   snowballs: Set<number>;
 }
@@ -60,6 +67,7 @@ export class GameSounds {
   private heard: Heard | null = null;
   private ear: Position = FIRE;
   private lastShiverAt = -Infinity;
+  private lastFireAlarmAt = -Infinity;
   private lastLoopsAt = 0;
 
   constructor(scene: Phaser.Scene) {
@@ -67,7 +75,7 @@ export class GameSounds {
     loadSounds(scene);
   }
 
-  hear({ players, fire, round, snowballs, mode = 'coop' }: HeardWorld, selfId: number) {
+  hear({ players, fire, round, snowballs, enemies = [], mode = 'coop' }: HeardWorld, selfId: number) {
     const self = players.find((player) => player.userId === selfId);
     if (self === undefined) return;
     this.ear = { x: self.x, y: self.y };
@@ -77,6 +85,10 @@ export class GameSounds {
       stone: self.inventory.stone,
       fuel: fire.fuel,
       level: fire.level,
+      hasTorch: self.torch !== null,
+      torchFuel: self.torch?.fuel ?? 0,
+      torchLit: self.torch?.lit === true,
+      torchNeedsSpark: self.torch?.needsSpark === true,
       phase: round?.phase,
       snowballs: new Set(snowballs.map(({ id }) => id)),
     };
@@ -86,6 +98,8 @@ export class GameSounds {
     if (last !== null) {
       if (next.wood > last.wood) this.play('wood');
       if (next.stone > last.stone) this.play('stone');
+      if (last.hasTorch === true && next.torchFuel > last.torchFuel) this.play('wood');
+      if (last.torchNeedsSpark === true && next.torchLit === true) this.play('feed');
       // fuel only rises when someone feeds the fire, or refills when it drops a level
       if (next.level >= last.level && next.fuel > last.fuel) this.play('feed', FIRE);
       if (next.level > last.level) this.play('fire-grow', FIRE);
@@ -99,11 +113,25 @@ export class GameSounds {
       this.lastShiverAt = now;
       this.play('shiver');
     }
+    if (mode === 'coop') {
+      const fireUnderAttack = enemies.some((enemy) => enemy.attackingFire === true);
+      const fireCritical = fire.level === 1 && fire.fuel > 0 && fire.fuel <= FIRE.criticalFuel;
+      if ((fireUnderAttack === true || fireCritical === true) && now - this.lastFireAlarmAt > FIRE_ALARM_MS) {
+        this.lastFireAlarmAt = now;
+        this.play('signal', undefined, 0.65);
+      }
+    }
     this.walk(players, fire.level, mode);
     this.playLoops(self, next, mode, now);
   }
 
-  hit({ x, y, targetKind }: SnowballHitEvent) {
+  hit({ x, y, targetKind, kind }: SnowballHitEvent) {
+    if (kind === 'stone' && targetKind === 'enemy') {
+      this.play('hit-player', { x, y });
+      this.play('stone', { x, y });
+      return;
+    }
+
     let soundName: SoundName = 'hit-obstacle';
     if (targetKind === 'player' || targetKind === 'enemy') {
       soundName = 'hit-player';
@@ -131,6 +159,7 @@ export class GameSounds {
   reset() {
     this.heard = null;
     this.lastShiverAt = -Infinity;
+    this.lastFireAlarmAt = -Infinity;
     this.walks.clear();
     this.stopLoops();
   }

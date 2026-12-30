@@ -11,13 +11,19 @@ function tone(status: ConnectionStatus, ping: number | null): BadgeTone {
   return 'danger';
 }
 
-export default function PingBadge({ status, centered = false }: { status: ConnectionStatus; centered?: boolean }) {
+export default function PingBadge({
+  status,
+  position = 'bottom-right',
+}: {
+  status: ConnectionStatus;
+  position?: 'bottom-right' | 'top-left';
+}) {
   const ping = usePing(status === 'connected');
   const text = status !== 'connected' ? status : ping === null ? '… ms' : `${ping} ms`;
 
   let positionClass = 'right-4 bottom-4';
-  if (centered === true) {
-    positionClass = 'bottom-4 left-1/2 -translate-x-1/2';
+  if (position === 'top-left') {
+    positionClass = 'top-4 left-4 rounded-full border border-snow/10 bg-night-950/75 px-2.5 py-0.5 backdrop-blur-sm';
   }
 
   return (
