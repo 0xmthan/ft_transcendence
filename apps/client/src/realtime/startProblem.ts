@@ -1,15 +1,16 @@
-import type { RoomMode, RoomState } from '@ft/shared';
-
-export const MODE_LABELS: Record<RoomMode, string> = { coop: 'Co-op', duel: '1v1' };
+import type { RoomState } from '@ft/shared';
+import { t } from '../i18n/index.ts';
 
 // null when the player can start.. the server checks the same rules
 export function startProblem(room: RoomState, userId: number | null): string | null {
   if (room.hostUserId !== userId) {
     const host = room.players.find((player) => player.userId === room.hostUserId);
-    if (host === undefined) return 'Waiting for the host…';
-    return host.connected ? `Waiting for ${host.username} to start…` : `Waiting for ${host.username} to come back…`;
+    if (host === undefined) return t('room.waitingHost');
+    return host.connected
+      ? t('room.waitingStart', { name: host.username })
+      : t('room.waitingReturn', { name: host.username });
   }
   const connected = room.players.filter((player) => player.connected).length;
-  if (connected < room.minPlayers) return `At least ${room.minPlayers} players are needed to start`;
+  if (connected < room.minPlayers) return t('room.needPlayers', { count: room.minPlayers });
   return null;
 }

@@ -1,4 +1,5 @@
 import { FIRE, ROUND, isFinalBossNight, type FireState, type RoundState } from '@ft/shared';
+import { t } from '../i18n/index.ts';
 import type { BossHudState } from '../realtime/usePlayerHud.ts';
 import Card from './Card.tsx';
 import Icon from './Icon.tsx';
@@ -24,11 +25,11 @@ export default function RoundHud({
 
   let alertLabel: string | null = null;
   if (fireUnderAttack === true && fireDying === true) {
-    alertLabel = 'Fire under attack — dying!';
+    alertLabel = t('hud.fireAttackedDying');
   } else if (fireUnderAttack === true) {
-    alertLabel = 'Fire under attack!';
+    alertLabel = t('hud.fireAttacked');
   } else if (fireDying === true) {
-    alertLabel = 'Fire dying — feed now!';
+    alertLabel = t('hud.fireDying');
   }
 
   let cardAlertClass = '';
@@ -44,9 +45,14 @@ export default function RoundHud({
       <div className="flex items-center gap-2">
         <Icon name="flame" className={`size-3.5 ${low || urgent ? 'text-ember-400' : 'text-fire-400'}`} />
         <span data-testid="fire-level" className="text-snow/70">
-          Fire {fire.level}
+          {t('hud.fire', { level: fire.level })}
         </span>
-        <ProgressBar value={fuel} label="Fire fuel" tone={low || urgent ? 'danger' : 'fire'} className="flex-1" />
+        <ProgressBar
+          value={fuel}
+          label={t('hud.fireFuel')}
+          tone={low || urgent ? 'danger' : 'fire'}
+          className="flex-1"
+        />
         <span
           data-testid="fire-fuel"
           className={`w-7 text-right font-semibold tabular-nums ${low || urgent ? 'text-ember-400' : ''}`}
@@ -59,7 +65,7 @@ export default function RoundHud({
           <div className="flex items-center gap-1.5">
             <Icon name="snowflake" className="size-3.5 text-purple-300" />
             <span className="font-semibold tracking-wide text-purple-200 uppercase">
-              Frost Titans {boss.remaining}/{boss.total}
+              {t('hud.titans')} {boss.remaining}/{boss.total}
             </span>
             <span className="ml-auto font-semibold text-purple-200 tabular-nums">
               {Math.ceil(boss.health)}/{boss.maxHealth}
@@ -94,10 +100,10 @@ function RoundRow({ round }: { round: RoundState }) {
         <div className="flex items-center gap-2">
           <Icon name="moon" className="size-4 text-purple-300" />
           <span data-testid="round-phase" className="text-body font-semibold text-purple-200">
-            Final Night
+            {t('hud.finalNight')}
           </span>
           <span data-testid="round-phase-left" className="ml-auto text-caption font-semibold text-purple-300 uppercase">
-            Slay Titans
+            {t('hud.slayTitans')}
           </span>
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-snow/10" aria-hidden>
@@ -117,12 +123,12 @@ function RoundRow({ round }: { round: RoundState }) {
 
   let phaseIcon: 'moon' | 'sun' = 'sun';
   let phaseIconClass = 'text-fire-300';
-  let phaseLabel = `Day ${round.dayNumber}/${totalDays}`;
+  let phaseLabel = t('hud.day', { day: round.dayNumber, total: totalDays });
   let barClass = 'bg-fire-300';
   if (night === true) {
     phaseIcon = 'moon';
     phaseIconClass = 'text-frost-200';
-    phaseLabel = `Night ${round.dayNumber}/${totalDays}`;
+    phaseLabel = t('hud.night', { day: round.dayNumber, total: totalDays });
     barClass = 'bg-frost-400';
   }
 

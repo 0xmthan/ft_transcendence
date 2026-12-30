@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.ts';
 import type { LegalPage } from '../legal/legalContent.ts';
 
 const APP_TITLE = 'Will Freeze Together';
@@ -50,22 +51,19 @@ export function routeTitle(pathname: string): string {
     return APP_TITLE;
   }
   if (normalized === '/privacy') {
-    return `Privacy Policy — ${APP_TITLE}`;
+    return `${t('legal.privacy')} — ${APP_TITLE}`;
   }
   if (normalized === '/terms') {
-    return `Terms of Service — ${APP_TITLE}`;
+    return `${t('legal.terms')} — ${APP_TITLE}`;
   }
   if (normalized === '/friends') {
-    return `Friends — ${APP_TITLE}`;
-  }
-  if (normalized === '/leaderboard') {
-    return `Leaderboard — ${APP_TITLE}`;
+    return `${t('menu.friends')} — ${APP_TITLE}`;
   }
   if (normalized === '/profile') {
-    return `Profile — ${APP_TITLE}`;
+    return `${t('page.profile.title')} — ${APP_TITLE}`;
   }
   if (normalized === '/login') {
-    return `Log in — ${APP_TITLE}`;
+    return `${t('menu.logIn')} — ${APP_TITLE}`;
   }
   if (normalized.startsWith('/profile/') === true) {
     const rest = normalized.slice('/profile/'.length);
@@ -73,5 +71,5 @@ export function routeTitle(pathname: string): string {
       return `${decodeSegment(rest)} — ${APP_TITLE}`;
     }
   }
-  return `Page Not Found — ${APP_TITLE}`;
+  return `${t('page.notFound.title')} — ${APP_TITLE}`;
 }

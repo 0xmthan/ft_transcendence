@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.ts';
 import type { ConnectionStatus } from '../realtime/useConnection.ts';
 import { usePing } from '../realtime/usePing.ts';
 import Badge, { type BadgeTone } from './Badge.tsx';
@@ -19,7 +20,7 @@ export default function PingBadge({
   position?: 'bottom-right' | 'top-left';
 }) {
   const ping = usePing(status === 'connected');
-  const text = status !== 'connected' ? status : ping === null ? '… ms' : `${ping} ms`;
+  const text = status !== 'connected' ? t(`connection.${status}`) : ping === null ? '… ms' : `${ping} ms`;
 
   let positionClass = 'right-4 bottom-4';
   if (position === 'top-left') {

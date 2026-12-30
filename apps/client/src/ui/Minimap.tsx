@@ -1,4 +1,5 @@
 import { FIRE, type PlayerState, type Position } from '@ft/shared';
+import { t } from '../i18n/index.ts';
 import { OTHER_COLOR, SELF_COLOR } from '../game/entities/Player.ts';
 import Card from './Card.tsx';
 
@@ -102,7 +103,7 @@ export default function Minimap({
     <Card
       data-testid="minimap"
       role="img"
-      aria-label="Minimap"
+      aria-label={t('hud.minimap')}
       className={`relative overflow-hidden backdrop-blur-sm ${sizeClass}`}
     >
       <ArenaRings viewSize={viewSize} warmRadius={warmRadius} isDuel={isDuel} />

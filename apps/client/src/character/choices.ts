@@ -1,6 +1,7 @@
 import { EYE_COLORS, HAIR_COLORS, LIPS, PRESETS, SKINS } from '../game/characters/catalog.js';
 import { FEATURES, PIECES } from '../game/characters/options.js';
 import { HAIR } from '../game/characters/pieces/index.js';
+import { characterText, type MessageKey } from '../i18n/index.ts';
 import { clean, type CharacterConfig } from './config.ts';
 
 // size: how close the camera is
@@ -15,11 +16,11 @@ export const SHOTS = {
 export type Shot = keyof typeof SHOTS;
 
 export interface Choice {
-  label: string;
+  label: MessageKey;
   key: string;
   shot: Shot;
   back?: boolean;
-  options: [value: string | number, label: string][];
+  options: [value: string | number, english: string][]; // shown with characterText()
   colorKey?: string;
   colors?: (config: CharacterConfig) => string[][];
 }
@@ -27,17 +28,17 @@ export interface Choice {
 type Piece = { label: string; colors?: string[][] };
 type Feature = keyof typeof FEATURES;
 
-const feature = (label: string, key: Feature, shot: Shot, more?: Partial<Choice>): Choice => ({
-  label,
+const feature = (key: Feature, shot: Shot, more?: Partial<Choice>): Choice => ({
+  label: `character.part.${key}`,
   key,
   shot,
   options: FEATURES[key] as [string, string][],
   ...more,
 });
-const piece = (label: string, key: keyof typeof PIECES, shot: Shot, more?: Partial<Choice>): Choice => {
+const piece = (key: keyof typeof PIECES, shot: Shot, more?: Partial<Choice>): Choice => {
   const table = PIECES[key] as Record<string, Piece>;
   return {
-    label,
+    label: `character.part.${key}`,
     key,
     shot,
     options: Object.entries(table).map(([id, { label: name }]) => [id, name]),
@@ -52,17 +53,17 @@ export const READY_MADE = 'id';
 
 export const TABS = {
   body: {
-    label: 'Body',
+    label: 'character.tab.body',
     choices: [
       {
-        label: 'Ready-made',
+        label: 'character.part.id',
         key: READY_MADE,
         shot: 'full',
-        options: PRESETS.map(({ id, name, role }) => [id, id.startsWith('base') ? role : `${name}, ${role}`]),
+        options: PRESETS.map(({ id, role }) => [id, role]),
       },
-      feature('Body', 'sex', 'full'),
+      feature('sex', 'full'),
       {
-        label: 'Skin',
+        label: 'character.part.skin',
         key: 'skin',
         shot: 'upper',
         options: SKINS.map(({ label }, i) => [i, label]),
@@ -72,49 +73,49 @@ export const TABS = {
     ],
   },
   face: {
-    label: 'Face',
+    label: 'character.tab.face',
     choices: [
-      feature('Shape', 'face', 'face'),
-      feature('Eyes', 'eyes', 'face', { colorKey: 'eyeColor', colors: () => single(EYE_COLORS) }),
-      feature('Eyebrows', 'brows', 'face'),
-      feature('Makeup', 'makeup', 'face', {
+      feature('face', 'face'),
+      feature('eyes', 'face', { colorKey: 'eyeColor', colors: () => single(EYE_COLORS) }),
+      feature('brows', 'face'),
+      feature('makeup', 'face', {
         colorKey: 'makeupColor',
         colors: ({ makeup, sex }) => (makeup === 'none' || sex === 'male' ? [] : LIPS),
       }),
-      feature('Marks', 'mark', 'face'),
-      feature('Beard', 'beard', 'face'),
-      feature('Expression', 'expression', 'face'),
+      feature('mark', 'face'),
+      feature('beard', 'face'),
+      feature('expression', 'face'),
     ],
   },
   head: {
-    label: 'Head',
+    label: 'character.tab.head',
     choices: [
       {
-        label: 'Hair',
+        label: 'character.part.hair',
         key: 'hair',
         shot: 'upper',
         options: Object.entries(HAIR as Record<string, Piece>).map(([id, { label }]) => [id, label]),
         colorKey: 'hairColor',
         colors: () => single(HAIR_COLORS),
       },
-      piece('Hat', 'hat', 'face'),
-      feature('Earrings', 'earrings', 'face'),
+      piece('hat', 'face'),
+      feature('earrings', 'face'),
     ],
   },
   outfit: {
-    label: 'Outfit',
+    label: 'character.tab.outfit',
     choices: [
-      piece('Top', 'top', 'upper'),
-      piece('Bottom', 'bottom', 'legs'),
-      piece('Boots', 'boots', 'feet'),
-      piece('Cloak', 'cape', 'full', { back: true }),
+      piece('top', 'upper'),
+      piece('bottom', 'legs'),
+      piece('boots', 'feet'),
+      piece('cape', 'full', { back: true }),
     ],
   },
   extras: {
-    label: 'Extras',
-    choices: [piece('Neck', 'neck', 'upper'), piece('Gloves', 'gloves', 'upper'), piece('Belt', 'belt', 'upper')],
+    label: 'character.tab.extras',
+    choices: [piece('neck', 'upper'), piece('gloves', 'upper'), piece('belt', 'upper')],
   },
-} satisfies Record<string, { label: string; choices: Choice[] }>;
+} satisfies Record<string, { label: MessageKey; choices: Choice[] }>;
 export type TabId = keyof typeof TABS;
 
 const PRESET_LOOKS = PRESETS.map((preset) => ({ id: preset.id, look: clean(preset) }));
@@ -123,6 +124,14 @@ const PRESET_LOOKS = PRESETS.map((preset) => ({ id: preset.id, look: clean(prese
 export function valueOf(config: CharacterConfig, { key }: Choice): string | number | undefined {
   if (key !== READY_MADE) return config[key];
   return PRESET_LOOKS.find(({ look }) => Object.keys(look).every((k) => look[k] === config[k]))?.id;
+}
+
+// in the language of the player.. the ready-made characters have a name too
+export function optionText({ key, options }: Choice, at: number): string {
+  const [value, english] = options[at];
+  const text = characterText(key, value, english);
+  const preset = key === READY_MADE ? PRESETS.find(({ id }) => id === value) : undefined;
+  return preset === undefined || preset.id.startsWith('base') ? text : `${preset.name}, ${text}`;
 }
 
 export function choose(config: CharacterConfig, { key }: Choice, value: string | number): CharacterConfig {

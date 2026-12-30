@@ -1,5 +1,6 @@
 import type { Signal } from '@ft/shared';
-import { SIGNAL_LABELS, SIGNALS } from '../game/input/signals.ts';
+import { SIGNALS } from '../game/input/signals.ts';
+import { t } from '../i18n/index.ts';
 import Icon, { type IconName } from './Icon.tsx';
 import { WHEEL_INNER_RADIUS, WHEEL_RADIUS, type Wheel } from './useActionKeys.ts';
 
@@ -57,13 +58,13 @@ export default function SignalWheel({ wheel: { x, y, picked } }: { wheel: Wheel 
               <Icon name={ICONS[signal]} className="size-5" />
               <span className="text-snow/50">{index + 1}</span>
             </span>
-            {SIGNAL_LABELS[signal]}
+            {t(`signal.${signal}`)}
           </div>
         );
       })}
       <div className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-caption text-snow/70">
         <Icon name="close" />
-        Cancel
+        {t('signal.cancel')}
       </div>
     </div>
   );

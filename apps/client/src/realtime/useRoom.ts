@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlayerState, RoomCloseReason, RoomErrorCode, RoomMode, RoomResult, RoomState } from '@ft/shared';
+import type { MessageKey } from '../i18n/index.ts';
 import { roomNotices, type RoomNotice } from './roomNotices.ts';
 import { socket } from './socket.ts';
 
@@ -7,24 +8,11 @@ const ACK_TIMEOUT_MS = 5000;
 const REJOIN_RETRY_MS = 2000;
 const STORAGE_KEY = 'room';
 
-const ERRORS: Record<RoomErrorCode, string> = {
-  UNAUTHORIZED: 'Please log in again',
-  ROOM_NOT_FOUND: 'No game found with this code',
-  ROOM_FULL: 'This game is full',
-  INVALID_CODE: 'This code is not valid',
-  INVALID_MODE: 'This game mode is not valid',
-  ALREADY_IN_ROOM: 'You are already in a game, maybe in another tab',
-  NOT_IN_ROOM: 'You are not in a game room',
-  NOT_HOST: 'Only the host can do this',
-  NOT_ENOUGH_PLAYERS: 'Not enough players to start the game',
-  MATCH_ALREADY_STARTED: 'This game has already started',
-  INVALID_ROOM_PHASE: 'This action is not allowed right now',
+const errorMessage = (code: RoomErrorCode): MessageKey => `room.error.${code}`;
+const REJOIN_ERRORS: Partial<Record<RoomErrorCode, MessageKey>> = {
+  ROOM_NOT_FOUND: 'room.ended',
+  MATCH_ALREADY_STARTED: 'room.awayTooLong',
 };
-const REJOIN_ERRORS: Partial<Record<RoomErrorCode, string>> = {
-  ROOM_NOT_FOUND: 'This game has ended',
-  MATCH_ALREADY_STARTED: 'You were away too long, the game continues without you',
-};
-const NO_ANSWER = 'The server did not answer, try again';
 
 // the code is remembered so refreshing the page can return to the room
 function saveCode(userId: number, code: string) {
@@ -59,12 +47,12 @@ export function useRoom(userId: number | null) {
   // x and y of the players are not kept up to date
   const [room, setRoom] = useState<RoomState | null>(null);
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<MessageKey | null>(null);
   const [notices, setNotices] = useState<RoomNotice[]>([]);
   const inRoom = useRef(false);
   const lastPlayers = useRef<PlayerState[] | null>(null);
 
-  const exit = useCallback((reason: string | null) => {
+  const exit = useCallback((reason: MessageKey | null) => {
     inRoom.current = false;
     lastPlayers.current = null;
     forgetRoom();
@@ -92,7 +80,7 @@ export function useRoom(userId: number | null) {
         lastPlayers.current = result.players;
         setRoom(result);
       } else if (result.error !== 'ALREADY_IN_ROOM') {
-        exit(inRoom.current ? (REJOIN_ERRORS[result.error] ?? ERRORS[result.error]) : null);
+        exit(inRoom.current ? (REJOIN_ERRORS[result.error] ?? errorMessage(result.error)) : null);
       } else if (inRoom.current) {
         // the server hasn't noticed yet that our old connection is gone
         retryTimer = window.setTimeout(() => void rejoin(), REJOIN_RETRY_MS);
@@ -112,7 +100,7 @@ export function useRoom(userId: number | null) {
     };
 
     const onClosed = ({ reason }: { reason: RoomCloseReason }) => {
-      exit(reason === 'host_left' ? 'The host left the game' : 'This game has ended');
+      exit(reason === 'host_left' ? 'room.hostLeft' : 'room.ended');
     };
 
     socket.on('connect', onConnect);
@@ -145,9 +133,9 @@ export function useRoom(userId: number | null) {
     setPending(false);
 
     if (result === null) {
-      setMessage(NO_ANSWER);
+      setMessage('room.noAnswer');
     } else if (!result.ok) {
-      setMessage(ERRORS[result.error]);
+      setMessage(errorMessage(result.error));
     } else {
       return result;
     }

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
+import { t } from '../i18n/index.ts';
 import Card from '../ui/Card.tsx';
 
 export interface AuthRedirectState {
@@ -24,7 +25,7 @@ export function RedirectToLogin({ checking, loggedIn }: { checking: boolean; log
   if (checking === true) {
     return (
       <Card className="w-full max-w-md p-6">
-        <p className="text-body text-snow/60">Checking your session...</p>
+        <p className="text-body text-snow/60">{t('auth.checking')}</p>
       </Card>
     );
   }
@@ -54,7 +55,7 @@ export default function RequireAuth({
   if (checking === true) {
     return (
       <Card className="w-full max-w-md p-6">
-        <p className="text-body text-snow/60">Checking your session...</p>
+        <p className="text-body text-snow/60">{t('auth.checking')}</p>
       </Card>
     );
   }

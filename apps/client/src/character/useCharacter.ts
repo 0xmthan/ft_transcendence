@@ -4,6 +4,7 @@ import { toFormErrors } from '../auth/apiErrors.ts';
 import { useUpdateCharacter } from '../auth/useAuth.ts';
 import { FACINGS } from '../game/entities/MenuCharacter.ts';
 import type { Customising } from '../game/scenes/MainScene.ts';
+import type { MessageKey } from '../i18n/index.ts';
 import { bakeCharacter } from './bakery.ts';
 import { SHOTS, surprise, type Choice } from './choices.ts';
 import {
@@ -32,7 +33,7 @@ export function useCharacter(user: AuthUser | null) {
   const facing = turned ?? side;
   const [shot, setShot] = useState(SHOTS.full);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
 
   const customising = useMemo<Customising>(() => ({ config: draft, facing, ...shot }), [draft, facing, shot]);
 
@@ -77,7 +78,7 @@ export function useCharacter(user: AuthUser | null) {
       return true;
     } catch (cause) {
       console.error('could not save the character', cause);
-      setError(toFormErrors(cause).form ?? 'Could not save your character. Try again.');
+      setError(toFormErrors(cause).form ?? 'error.saveCharacter');
       return false;
     } finally {
       setSaving(false);

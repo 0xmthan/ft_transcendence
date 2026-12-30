@@ -3,6 +3,7 @@ import Avatar from '../ui/Avatar.tsx';
 import Badge from '../ui/Badge.tsx';
 import Card from '../ui/Card.tsx';
 import Icon from '../ui/Icon.tsx';
+import { t } from '../i18n/index.ts';
 import NotFoundPage from './NotFoundPage.tsx';
 
 export default function ProfilePage({ currentUsername }: { currentUsername: string | null }) {
@@ -24,10 +25,12 @@ export default function ProfilePage({ currentUsername }: { currentUsername: stri
       <div className="flex items-center gap-3">
         <Avatar name={username} tone={avatarTone} />
         <div className="flex flex-col gap-1">
-          <h1 className="font-display text-title font-semibold tracking-label text-snow uppercase">{username}</h1>
+          <h1 lang="en" className="font-display text-title font-semibold tracking-label text-snow uppercase">
+            {username}
+          </h1>
           {isOwnProfile === true && (
             <Badge tone="frost" dot>
-              Your profile
+              {t('page.profile.own')}
             </Badge>
           )}
         </div>
@@ -35,7 +38,7 @@ export default function ProfilePage({ currentUsername }: { currentUsername: stri
 
       <div className="flex items-start gap-3 border-t border-snow/10 pt-4 text-body text-snow/60">
         <Icon name="user" className="mt-0.5 size-4 text-fire-500" />
-        <p>Profile details, badges, match history, and account editing will appear here.</p>
+        <p>{t('page.profile.text')}</p>
       </div>
     </Card>
   );

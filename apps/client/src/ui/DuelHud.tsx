@@ -1,4 +1,5 @@
 import { DUEL, type DuelState, type PlayerState } from '@ft/shared';
+import { formatSeconds, t } from '../i18n/index.ts';
 import Card from './Card.tsx';
 import Icon, { type IconName } from './Icon.tsx';
 import { clock } from './clock.ts';
@@ -69,21 +70,21 @@ export default function DuelHud({
   let displaySeconds = Math.max(0, firePhaseSeconds - elapsedSeconds);
   let stageIcon: IconName = 'flame';
   let stageIconClass = 'text-fire-400';
-  let stageLabel = `Fire ${duel.fireLevel}`;
+  let stageLabel = t('hud.fire', { level: duel.fireLevel });
   let stageLabelClass = 'text-body font-semibold text-snow';
   let clockClass = 'ml-auto text-body font-semibold text-snow tabular-nums';
   if (fireOut === true) {
     displaySeconds = duel.remainingSeconds;
     stageIcon = 'snowflake';
     stageIconClass = 'text-ember-400';
-    stageLabel = 'Fire out';
+    stageLabel = t('hud.fireOut');
     stageLabelClass = 'text-body font-semibold text-ember-400';
     clockClass = 'ml-auto text-body font-semibold text-ember-400 tabular-nums';
   }
 
-  let pauseLabel = 'Match paused';
+  let pauseLabel = t('hud.paused');
   if (opponent !== undefined && duel.pausedByUserId === opponent.userId) {
-    pauseLabel = `${opponent.username} disconnected`;
+    pauseLabel = t('hud.playerDisconnected', { name: opponent.username });
   }
 
   return (
@@ -109,7 +110,7 @@ export default function DuelHud({
           <Icon name="plug" className="size-3.5 text-fire-400" />
           <span className="truncate">{pauseLabel}</span>
           {pauseRemainingSeconds !== null && (
-            <span className="ml-auto font-semibold tabular-nums">{pauseRemainingSeconds}s</span>
+            <span className="ml-auto font-semibold tabular-nums">{formatSeconds(pauseRemainingSeconds)}</span>
           )}
         </div>
       )}

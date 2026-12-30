@@ -1,5 +1,21 @@
 import * as zod from 'zod';
 
+// the texts of these schemas are codes: the client shows them in the player's language
+export type ValidationCode =
+  | 'EMAIL_INVALID'
+  | 'EMAIL_TOO_LONG'
+  | 'USERNAME_TOO_SHORT'
+  | 'USERNAME_TOO_LONG'
+  | 'USERNAME_CHARACTERS'
+  | 'PASSWORD_REQUIRED'
+  | 'PASSWORD_TOO_SHORT'
+  | 'PASSWORD_TOO_LONG'
+  | 'PASSWORD_BLANK'
+  | 'ROOM_CODE_LENGTH'
+  | 'ROOM_CODE_CHARACTERS';
+
+export const validationCode = (code: ValidationCode) => code;
+
 // shared contract for auth inputs; these zod schemas actually run at runtime.
 // emailSchema and usernameSchema are internal helpers; signupSchema and loginSchema are exported for backend and frontend.
 
@@ -7,29 +23,29 @@ const emailSchema = zod
   .string()
   .trim()
   .toLowerCase()
-  .max(254, 'Email is too long')
-  .pipe(zod.email('Invalid email address'));
+  .max(254, validationCode('EMAIL_TOO_LONG'))
+  .pipe(zod.email(validationCode('EMAIL_INVALID')));
 
 const usernameSchema = zod
   .string()
   .trim()
-  .min(3, 'Username must be at least 3 characters')
-  .max(20, 'Username must be at most 20 characters')
-  .regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, underscores, and hyphens');
+  .min(3, validationCode('USERNAME_TOO_SHORT'))
+  .max(20, validationCode('USERNAME_TOO_LONG'))
+  .regex(/^[a-zA-Z0-9_-]+$/, validationCode('USERNAME_CHARACTERS'));
 
 export const signupSchema = zod.object({
   email: emailSchema,
   username: usernameSchema,
   password: zod
     .string()
-    .min(8, 'Password must be at least 8 characters')
-    .max(128, 'Password must be at most 128 characters')
-    .refine((password) => password.trim().length > 0, 'Password cannot be blank'),
+    .min(8, validationCode('PASSWORD_TOO_SHORT'))
+    .max(128, validationCode('PASSWORD_TOO_LONG'))
+    .refine((password) => password.trim().length > 0, validationCode('PASSWORD_BLANK')),
 });
 
 export const loginSchema = zod.object({
   email: emailSchema,
-  password: zod.string().min(1, 'Password is required').max(128, 'Password is too long'),
+  password: zod.string().min(1, validationCode('PASSWORD_REQUIRED')).max(128, validationCode('PASSWORD_TOO_LONG')),
 });
 
 export const updateCharacterSchema = zod.object({

@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { choose, TABS, valueOf, type Choice, type TabId } from '../character/choices.ts';
+import { choose, optionText, TABS, valueOf, type Choice, type TabId } from '../character/choices.ts';
 import type { Character } from '../character/useCharacter.ts';
+import { t } from '../i18n/index.ts';
 import Button from './Button.tsx';
 import Icon, { type IconName } from './Icon.tsx';
 import { RoomMessage } from './RoomPanels.tsx';
 import Tabs, { tabId } from './Tabs.tsx';
 
 const PANEL_ID = 'customise';
-const TAB_LIST = Object.entries(TABS).map(([id, { label }]) => ({ id: id as TabId, label }));
 
 function IconButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
   return (
@@ -27,12 +27,12 @@ function Swatches({ choice, character }: { choice: Choice; character: Character 
   const colors = choice.colors?.(draft) ?? [];
   if (colorKey === undefined || colors.length < 2) return null;
   return (
-    <div role="group" aria-label={`${choice.label} colour`} className="flex flex-wrap gap-1.5">
+    <div role="group" aria-label={t('character.colours', { part: t(choice.label) })} className="flex flex-wrap gap-1.5">
       {colors.map((parts, i) => (
         <button
           key={i}
           type="button"
-          aria-label={`${choice.label} colour ${i + 1}`}
+          aria-label={t('character.colour', { part: t(choice.label), number: i + 1 })}
           aria-pressed={draft[colorKey] === i}
           onClick={() => {
             change({ ...draft, [colorKey]: i });
@@ -51,7 +51,8 @@ function Swatches({ choice, character }: { choice: Choice; character: Character 
 
 function ChoiceRow({ choice, character }: { choice: Choice; character: Character }) {
   const { draft, change, lookAt } = character;
-  const { label, options } = choice;
+  const { options } = choice;
+  const label = t(choice.label);
   const at = options.findIndex(([value]) => value === valueOf(draft, choice));
 
   const step = (by: number) => {
@@ -64,11 +65,11 @@ function ChoiceRow({ choice, character }: { choice: Choice; character: Character
     <div role="group" aria-label={label} className="flex flex-col gap-2">
       <span className="text-caption tracking-wide text-snow/60">{label}</span>
       <div className="flex items-center gap-2">
-        <IconButton icon="chevronLeft" label={`Previous: ${label}`} onClick={() => step(-1)} />
+        <IconButton icon="chevronLeft" label={t('character.previous', { part: label })} onClick={() => step(-1)} />
         <span aria-live="polite" className="min-w-0 flex-1 truncate text-center text-body text-snow">
-          {at < 0 ? 'Your own' : options[at][1]}
+          {at < 0 ? t('character.own') : optionText(choice, at)}
         </span>
-        <IconButton icon="chevronRight" label={`Next: ${label}`} onClick={() => step(1)} />
+        <IconButton icon="chevronRight" label={t('character.next', { part: label })} onClick={() => step(1)} />
       </div>
       <Swatches choice={choice} character={character} />
     </div>
@@ -80,6 +81,7 @@ export default function CustomisePanel({ character, onSave }: { character: Chara
   const [tab, setTab] = useState<TabId>('body');
   const { saving, error, surpriseMe, lookAt, turn } = character;
   const choices: Choice[] = TABS[tab].choices;
+  const tabs = Object.entries(TABS).map(([id, { label }]) => ({ id: id as TabId, label: t(label) }));
 
   const openTab = (id: TabId) => {
     setTab(id);
@@ -88,12 +90,12 @@ export default function CustomisePanel({ character, onSave }: { character: Chara
 
   return (
     <section
-      aria-label="Customise your character"
+      aria-label={t('character.title')}
       className="flex w-full max-w-sm flex-col gap-5 max-sm:h-[44vh] max-sm:max-w-none"
     >
       <div inert={saving} className={`flex min-h-0 flex-col gap-5 ${saving ? 'opacity-60' : ''}`}>
-        <div className="shrink-0 overflow-x-auto">
-          <Tabs label="Parts" panelId={PANEL_ID} tabs={TAB_LIST} value={tab} onChange={openTab} />
+        <div className="shrink-0 whitespace-nowrap max-sm:overflow-x-auto">
+          <Tabs label={t('character.tabs')} panelId={PANEL_ID} tabs={tabs} value={tab} onChange={openTab} />
         </div>
         <div
           id={PANEL_ID}
@@ -106,17 +108,17 @@ export default function CustomisePanel({ character, onSave }: { character: Chara
           ))}
         </div>
         <div className="flex items-center gap-2">
-          <IconButton icon="turnLeft" label="Turn left" onClick={() => turn(-1)} />
-          <IconButton icon="turnRight" label="Turn right" onClick={() => turn(1)} />
+          <IconButton icon="turnLeft" label={t('character.turnLeft')} onClick={() => turn(-1)} />
+          <IconButton icon="turnRight" label={t('character.turnRight')} onClick={() => turn(1)} />
           <span className="flex-1" />
           <Button variant="text" active={false} onClick={surpriseMe}>
-            Surprise me
+            {t('character.surprise')}
           </Button>
         </div>
       </div>
       <div className="shrink-0">
         <Button onClick={onSave} disabled={saving}>
-          {saving ? 'Saving…' : 'Save'}
+          {saving ? t('character.saving') : t('character.save')}
         </Button>
       </div>
       <RoomMessage>{error}</RoomMessage>

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { HEALTH, PLAYER, SIGNAL, type Signal } from '@ft/shared';
-import { SIGNAL_LABELS } from '../input/signals.ts';
+import { t } from '../../i18n/index.ts';
 import { color } from '../utils/color.ts';
 import type { CharacterConfig } from '../../character/config.ts';
 import type { Perspective } from '../view/Perspective.ts';
@@ -214,7 +214,7 @@ export class Player {
   }
 
   showSignal(signal: Signal) {
-    this.signalBubble.setText(SIGNAL_LABELS[signal]);
+    this.signalBubble.setText(t(`signal.${signal}`));
     this.signalUntil = performance.now() + SIGNAL.showMs;
   }
 
