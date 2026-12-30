@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { socket } from './socket.ts';
 import type {
+  BossProgressState,
   DuelState,
   FireState,
   GameSnapshot,
@@ -12,6 +13,8 @@ import type {
   RoomMode,
   RoundState,
 } from '@ft/shared';
+
+export type BossHudState = BossProgressState;
 
 export interface PlayerHudState {
   userId: number;
@@ -28,6 +31,8 @@ export interface PlayerHudState {
   selectedSlot: HotbarSlot;
   interactionTarget: PlayerInteractionState | null;
   fire: FireState;
+  fireUnderAttack: boolean;
+  boss: BossHudState | null;
   // null in a duel
   round: RoundState | null;
   // null in co-op
@@ -60,6 +65,10 @@ export function usePlayerHud(userId: number | null): PlayerHudState | null {
       if (snapshot.duel !== null && snapshot.duel.pausedUntil !== null) {
         pauseRemainingSeconds = Math.max(0, Math.ceil((snapshot.duel.pausedUntil - snapshot.serverTime) / 1000));
       }
+      let boss: BossHudState | null = null;
+      if (snapshot.bossProgress !== undefined && snapshot.bossProgress !== null) {
+        boss = snapshot.bossProgress;
+      }
       setHud({
         userId,
         mode: snapshot.mode,
@@ -75,6 +84,8 @@ export function usePlayerHud(userId: number | null): PlayerHudState | null {
         selectedSlot: player.selectedSlot,
         interactionTarget: player.interactionTarget,
         fire: snapshot.fire,
+        fireUnderAttack: snapshot.enemies.some((enemy) => enemy.attackingFire === true),
+        boss,
         round: snapshot.round,
         duel: snapshot.duel,
         pauseRemainingSeconds,

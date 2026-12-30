@@ -1,8 +1,8 @@
-// shared co-op round configuration: 2 days + 2 nights (4 phases of 90s = 6 minutes by default)
+// shared co-op round configuration: 3 days + 3 nights (5 timed 50s phases + endless final boss night)
 // phase duration is configurable per room so the room settings panel (#57) can adjust match length
 export const ROUND = {
-  phaseCount: 4,
-  defaultPhaseDurationSeconds: 90,
+  phaseCount: 6,
+  defaultPhaseDurationSeconds: 50,
   minPhaseDurationSeconds: 15,
   maxPhaseDurationSeconds: 300,
   nightFuelDrainMultiplier: 1.5,
@@ -22,7 +22,7 @@ export interface RoundState {
 
 export type MatchOutcome = 'won' | 'lost' | 'draw';
 
-export type MatchEndReason = 'survived' | 'fire_out' | 'all_frozen' | 'ko' | 'timeout' | 'forfeit';
+export type MatchEndReason = 'survived' | 'boss_defeated' | 'fire_out' | 'all_frozen' | 'ko' | 'timeout' | 'forfeit';
 
 export interface MatchResult {
   outcome: MatchOutcome;
@@ -41,6 +41,13 @@ export function clampPhaseDuration(seconds: number): number {
     return ROUND.defaultPhaseDurationSeconds;
   }
   return Math.round(clamp(seconds, ROUND.minPhaseDurationSeconds, ROUND.maxPhaseDurationSeconds));
+}
+
+export function isFinalBossNight(round: RoundState | null): boolean {
+  if (round === null) {
+    return false;
+  }
+  return round.phase === 'night' && round.phaseIndex >= ROUND.phaseCount;
 }
 
 // returns the total match length in seconds for the given phase duration

@@ -1,21 +1,28 @@
 import {
   DUEL,
+  ENEMY_SPAWN,
   FIRE,
   HEALTH,
   HUDDLE,
+  PLAYER,
   ROUND,
   SNOW,
   SNOWBALL,
+  fireFeedBox,
+  getBossMaxHealth,
   getDuelState,
   getFireRadius,
   getRoundState,
   getSpeedMultiplier,
+  isFinalBossNight,
   isInSnow,
   movePlayer,
   resolvePlayerPosition,
   worldObstacles,
+  type BossProgressState,
   type Box,
   type DuelState,
+  type EnemyState,
   type GameSnapshot,
   type InteractionKey,
   type Obstacle,
@@ -34,6 +41,7 @@ import {
   TORCH,
   updateTorch,
 } from '@ft/shared';
+import { toEnemyState, type RoomEnemy } from './rooms/enemies.ts';
 import { toSnowballState, type RoomSnowball } from './rooms/snowball.ts';
 import type { Room } from './rooms/types.ts';
 
@@ -41,6 +49,7 @@ const CAMPFIRE_X = FIRE.x;
 const CAMPFIRE_Y = FIRE.y;
 const SPAWN_RADIUS = 120;
 const SPAWN_SLOT_COUNT = 8;
+const DAWN_THAW_HEALTH = 60;
 export const INITIAL_BODY_TEMP = FIRE.maxTemp;
 
 //generates symmetric spawn points around the campfire on a circle of the given radius
@@ -147,6 +156,10 @@ export interface SnapshotRoomContext {
   players: Map<number, RoomPlayer>;
   resources: WorldResource[];
   snowballs: RoomSnowball[];
+  enemies?: RoomEnemy[];
+  bossesSpawned?: number;
+  bossesDefeated?: number;
+  bossPlayerCount?: number;
   fire: FireState;
 }
 
@@ -260,6 +273,43 @@ export function resetPlayersForMatch(players: Map<number, RoomPlayer>, mode: Roo
   }
 }
 
+// thaws frozen (0 HP) players beside the campfire when a new day dawns (including briefly disconnected players in grace)
+export function thawFrozenPlayersAtDawn(players: Map<number, RoomPlayer>, fireLevel: number = 1): void {
+  const playerList = Array.from(players.values());
+  const obstacles = worldObstacles(fireLevel);
+  let spawnIndex = 0;
+  let index = 0;
+
+  while (index < playerList.length) {
+    const player = playerList[index];
+    index++;
+
+    if (player.health > HEALTH.min) {
+      continue;
+    }
+
+    const rawSpawn = SPAWN_POINTS[spawnIndex % SPAWN_POINTS.length];
+    const safeSpawn = resolvePlayerPosition(rawSpawn, obstacles);
+    spawnIndex++;
+
+    player.x = safeSpawn.x;
+    player.y = safeSpawn.y;
+    player.health = DAWN_THAW_HEALTH;
+    player.body_temp = INITIAL_BODY_TEMP;
+    player.exhausted = false;
+    player.huddling = false;
+    player.sprintRemainingMs = 0;
+    player.sprintCooldownMs = 0;
+    player.knockbackVx = 0;
+    player.knockbackVy = 0;
+    player.knockbackRemainingMs = 0;
+    player.interactionTarget = null;
+    player.activeInteractionKey = null;
+    player.strokeAmountMs = 0;
+    player.input = createEmptyInput();
+  }
+}
+
 // applies remaining decaying knockback velocity to a player while keeping them inside map and obstacle bounds
 function applyPlayerKnockback(player: RoomPlayer, deltaSeconds: number, obstacles: readonly Obstacle[]): void {
   if (player.knockbackRemainingMs <= 0) {
@@ -286,8 +336,8 @@ function applyPlayerKnockback(player: RoomPlayer, deltaSeconds: number, obstacle
   }
 }
 
-// advances duel-only Shift sprint: 1s burst when ready, then 7s recharge starting from 0
-function stepDuelSprint(player: RoomPlayer, deltaMs: number): void {
+// advances Shift sprint: 1s burst when ready, then 7s recharge starting from 0
+function stepSprint(player: RoomPlayer, deltaMs: number): void {
   if (player.sprintRemainingMs > 0) {
     player.sprintRemainingMs = Math.max(player.sprintRemainingMs - deltaMs, 0);
     return;
@@ -324,13 +374,17 @@ export function stepPlayers(
     const player = playerList[index];
     index = index + 1;
 
-    if (player.connected === false) {
+    if (player.connected === false || player.health <= HEALTH.min) {
+      player.sprintRemainingMs = 0;
+      player.knockbackRemainingMs = 0;
+      player.knockbackVx = 0;
+      player.knockbackVy = 0;
       continue;
     }
 
     let speedMultiplier = getSpeedMultiplier(player.body_temp);
-    if (mode === 'duel') {
-      stepDuelSprint(player, deltaMs);
+    if (mode === 'coop' || mode === 'duel') {
+      stepSprint(player, deltaMs);
       if (player.sprintRemainingMs > 0) {
         speedMultiplier = speedMultiplier * DUEL.sprintSpeedMultiplier;
       }
@@ -352,7 +406,7 @@ function hasNearbyTeammate(player: RoomPlayer, playerList: RoomPlayer[]): boolea
     const other = playerList[index];
     index++;
 
-    if (other.userId === player.userId || other.connected === false) {
+    if (other.userId === player.userId || other.connected === false || other.health <= HEALTH.min) {
       continue;
     }
 
@@ -386,6 +440,46 @@ function stepDuelPlayerTemperature(player: RoomPlayer, deltaSeconds: number, fir
   player.exhausted = player.body_temp <= FIRE.minTemp;
 }
 
+//checks whether another connected player within TORCH.boostRadius is carrying a lit lantern
+function hasNearbyLitLantern(player: RoomPlayer, playerList: RoomPlayer[]): boolean {
+  const maxDistanceSq = TORCH.boostRadius * TORCH.boostRadius;
+  let index = 0;
+
+  while (index < playerList.length) {
+    const other = playerList[index];
+    index++;
+
+    if (
+      other.userId === player.userId ||
+      other.connected === false ||
+      other.health <= HEALTH.min ||
+      other.torch === null ||
+      other.torch.lit === false
+    ) {
+      continue;
+    }
+
+    const deltaX = other.x - player.x;
+    const deltaY = other.y - player.y;
+    if (deltaX * deltaX + deltaY * deltaY <= maxDistanceSq) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+//checks whether a player is standing right at the campfire edge (same reach as feeding wood)
+function isAtCampfireEdge(player: RoomPlayer, fireLevel: number): boolean {
+  if (fireLevel <= 0) {
+    return false;
+  }
+  const box = fireFeedBox(fireLevel);
+  const withinX = Math.abs(player.x - box.x) < (PLAYER.width + box.width) / 2;
+  const withinY = Math.abs(player.y - box.y) < (PLAYER.height + box.height) / 2;
+  return withinX === true && withinY === true;
+}
+
 //homeostasis: inside the fire radius players warm up, outside they cool down (faster in the snow)
 //temperature is clamped to [minTemp, maxTemp]; reaching 0 marks the player as exhausted
 export function updateTemperature(
@@ -397,6 +491,51 @@ export function updateTemperature(
 ): void {
   const playerList = Array.from(players.values());
   const duelFireRadius = getFireRadius(fireLevel);
+
+  if (mode === 'coop') {
+    let torchIndex = 0;
+    while (torchIndex < playerList.length) {
+      const player = playerList[torchIndex];
+      torchIndex++;
+      if (player.connected === false) {
+        continue;
+      }
+      if (player.health <= HEALTH.min) {
+        player.lanternOn = false;
+        if (player.torch !== null) {
+          player.torch.lit = false;
+        }
+        continue;
+      }
+      player.torch = updateTorch(player.torch, player.lanternOn, deltaSeconds);
+    }
+
+    // a burnt-out lantern that has been refueled with wood ignites automatically at the campfire edge or near a lit teammate
+    let igniteIndex = 0;
+    while (igniteIndex < playerList.length) {
+      const player = playerList[igniteIndex];
+      igniteIndex++;
+      if (
+        player.connected === false ||
+        player.health <= HEALTH.min ||
+        player.torch === null ||
+        player.torch.needsSpark !== true ||
+        player.torch.fuel <= 0
+      ) {
+        continue;
+      }
+
+      const nearLitFire = isAtCampfireEdge(player, fireLevel);
+      const nearLitTeammate = hasNearbyLitLantern(player, playerList);
+      if (nearLitFire === true || nearLitTeammate === true) {
+        player.torch.needsSpark = false;
+        if (player.lanternOn === true) {
+          player.torch.lit = true;
+        }
+      }
+    }
+  }
+
   let index = 0;
 
   while (index < playerList.length) {
@@ -410,6 +549,12 @@ export function updateTemperature(
 
     if (mode === 'duel') {
       stepDuelPlayerTemperature(player, deltaSeconds, duelFireRadius);
+      continue;
+    }
+
+    if (player.health <= HEALTH.min) {
+      player.huddling = false;
+      player.exhausted = true;
       continue;
     }
 
@@ -429,15 +574,17 @@ export function updateTemperature(
       coolPerSecond = coolPerSecond * HUDDLE.coolMultiplier;
     }
 
-    player.torch = updateTorch(player.torch, player.lanternOn, deltaSeconds);
-
-    if (player.torch.lit === true) {
-      coolPerSecond = coolPerSecond * TORCH.warmthMultiplier;
-    }
+    const selfLanternLit = player.torch !== null && player.torch.lit === true;
+    const nearbyLitLantern = hasNearbyLitLantern(player, playerList);
+    const mergedLanterns = selfLanternLit === true && nearbyLitLantern === true;
 
     let rate = -coolPerSecond;
     if (insideFire === true) {
       rate = FIRE.heatPerSecond;
+    } else if (mergedLanterns === true) {
+      rate = TORCH.boostedHeatPerSecond;
+    } else if (selfLanternLit === true || nearbyLitLantern === true) {
+      rate = 0;
     }
 
     player.body_temp = Math.min(Math.max(player.body_temp + rate * deltaSeconds, FIRE.minTemp), FIRE.maxTemp);
@@ -459,6 +606,7 @@ export function createPlayerState(player: RoomPlayer): PlayerState {
     torch = {
       fuel: Math.round(player.torch.fuel * 100) / 100,
       lit: player.torch.lit,
+      needsSpark: player.torch.needsSpark === true,
     };
   }
 
@@ -519,6 +667,43 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     snowballIndex++;
   }
 
+  const enemyStates: EnemyState[] = [];
+  const roomEnemies = room.enemies;
+  let aliveBossHealth = 0;
+  if (roomEnemies !== undefined) {
+    let enemyIndex = 0;
+    while (enemyIndex < roomEnemies.length) {
+      const currentEnemy = roomEnemies[enemyIndex];
+      enemyStates.push(toEnemyState(currentEnemy));
+      if (currentEnemy.kind === 'boss') {
+        aliveBossHealth = aliveBossHealth + currentEnemy.health;
+      }
+      enemyIndex++;
+    }
+  }
+
+  let bossProgress: BossProgressState | null = null;
+  if (room.mode === 'coop' && round !== null && isFinalBossNight(round) === true) {
+    const total = ENEMY_SPAWN.bossCount;
+    const spawned = room.bossesSpawned ?? 0;
+    const defeated = room.bossesDefeated ?? 0;
+    let bossPlayerCount = playerList.length;
+    if (room.bossPlayerCount !== undefined && room.bossPlayerCount > 0) {
+      bossPlayerCount = room.bossPlayerCount;
+    }
+    const singleMaxHealth = getBossMaxHealth(bossPlayerCount);
+    const unspawned = Math.max(total - spawned, 0);
+    const remaining = Math.max(total - defeated, 0);
+    const totalHealth = Math.round((aliveBossHealth + unspawned * singleMaxHealth) * 100) / 100;
+    const totalMaxHealth = Math.max(total * singleMaxHealth, Math.ceil(totalHealth));
+    bossProgress = {
+      remaining,
+      total,
+      health: totalHealth,
+      maxHealth: totalMaxHealth,
+    };
+  }
+
   return {
     tick: room.tick,
     serverTime: Date.now(),
@@ -528,6 +713,8 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     players: playerStates,
     resources: room.resources,
     snowballs: snowballStates,
+    enemies: enemyStates,
+    bossProgress,
     fire,
     round,
     duel,

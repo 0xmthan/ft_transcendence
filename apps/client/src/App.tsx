@@ -338,7 +338,10 @@ export default function App() {
     </>
   );
 
-  const centerPing = overlayOpen === false && legalPage === null && room?.mode === 'duel';
+  let pingPosition: 'bottom-right' | 'top-left' = 'bottom-right';
+  if (overlayOpen === false && legalPage === null && inMatch === true && debugging === false) {
+    pingPosition = 'top-left';
+  }
 
   return (
     <>
@@ -394,7 +397,7 @@ export default function App() {
         </MenuScreen>
       </div>
       <RoomNotices notices={notices} belowHud={!overlayOpen && room !== null} onDone={dismissNotice} />
-      {username !== null && <PingBadge status={connection} centered={centerPing} />}
+      {username !== null && <PingBadge status={connection} position={pingPosition} />}
       {import.meta.env.DEV && debugWorld !== null && !overlayOpen && legalPage === null && (
         <DebugPanel world={debugWorld} />
       )}

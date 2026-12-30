@@ -1,5 +1,6 @@
 import {
   FIRE,
+  HEALTH,
   RESOURCES,
   SCENERY,
   TREE_TRUNK_RADIUS,
@@ -110,7 +111,7 @@ function findClosestCollector(resource: WorldResource, playerList: RoomPlayer[],
     const player = playerList[index];
     index++;
 
-    if (player.connected === false) {
+    if (player.connected === false || player.health <= HEALTH.min) {
       continue;
     }
     if (player.inventory[resource.kind] >= carryLimit) {

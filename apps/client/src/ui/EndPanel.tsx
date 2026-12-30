@@ -6,6 +6,7 @@ import { clock } from './clock.ts';
 
 const COOP_REASONS: Record<MatchEndReason, string> = {
   survived: 'The fire is still burning and the nights are over.',
+  boss_defeated: 'You defeated the Frost Titans!',
   fire_out: 'The fire went out.',
   all_frozen: 'Everyone froze.',
   ko: 'A player froze out of the duel.',

@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import {
+  BOSS_THROW,
   DUEL,
   MAP,
   FIRE,
+  HEALTH,
   SCENERY,
   SNOWBALL_MODES,
   getFireRadius,
@@ -12,7 +14,9 @@ import {
   type GameSnapshot,
   type HeldKeys,
   type MatchResult,
+  type PlayerProjectileKind,
   type PlayerState,
+  type ProjectileKind,
   type RoomMode,
   type Signal,
   type SnowballHitEvent,
@@ -30,6 +34,7 @@ import { FIRE_LEVELS, FireArt, loadFireArt } from '../world/FireArt.ts';
 import { FireGlow, loadFireGlow } from '../world/FireGlow.ts';
 import { Night } from '../world/Night.ts';
 import { Campfire } from '../entities/Campfire.ts';
+import { Enemies } from '../entities/Enemies.ts';
 import { FirePrompt } from '../entities/FirePrompt.ts';
 import { Players } from '../entities/Players.ts';
 import { loadResources, Resources } from '../entities/Resources.ts';
@@ -94,6 +99,7 @@ export class MainScene extends Phaser.Scene {
   private customising: Customising | null = null;
   private night!: Night;
   private players!: Players;
+  private enemies!: Enemies;
   private firePrompt!: FirePrompt;
   private snowballs!: Snowballs;
   private moveInput!: MoveInput;
@@ -108,6 +114,7 @@ export class MainScene extends Phaser.Scene {
   private matchStarted = false;
   private matchEnded = false;
   private duelPaused = false;
+  private selfFrozenOut = false;
   private playing = false;
   // from the server, or from the debug world
   private fireLevel = 1;
@@ -144,6 +151,7 @@ export class MainScene extends Phaser.Scene {
     this.scenery.show(SCENERY);
     this.skins = new CharacterSkins(this);
     this.players = new Players(this, this.skins);
+    this.enemies = new Enemies(this);
     this.firePrompt = new FirePrompt(this);
     this.snowballs = new Snowballs(this);
     this.campers = new Campers(this, this.skins);
@@ -152,7 +160,7 @@ export class MainScene extends Phaser.Scene {
 
     this.moveInput = new MoveInput(this);
     this.inputSender = new InputSender();
-    listenForThrows(this, (x, y) => this.throwSnowball(x, y));
+    listenForThrows(this, (x, y, kind) => this.throwSnowball(x, y, kind));
     this.followCamera = new FollowCamera(this, FIRE_POINT, this.perspective);
 
     this.sounds = new GameSounds(this);
@@ -211,7 +219,7 @@ export class MainScene extends Phaser.Scene {
       this.updateDebugWorld(this.debugWorld, delta);
     } else if (this.selfId !== null) {
       let heldKeys = NO_KEYS;
-      if (this.playing === true && this.duelPaused === false) {
+      if (this.playing === true && this.duelPaused === false && this.selfFrozenOut === false) {
         heldKeys = this.moveInput.held();
       }
       this.applyKeys(heldKeys);
@@ -260,12 +268,27 @@ export class MainScene extends Phaser.Scene {
   // no server, so nothing to predict or smooth; stands still while the menu is open
   private updateDebugWorld(world: DebugWorld, delta: number) {
     if (this.playing) world.step(this.moveInput.held(), delta / 1000);
+    const now = performance.now();
+    const snowballs = world.snowballs;
     this.fireLevel = world.fire.level;
     this.night.setNight(world.round.phase === 'night');
     this.resources.sync(world.resources);
+    this.enemies.sync(world.enemies, world.round.phase);
     this.players.sync(world.players, world.selfId, this.character);
-    this.firePrompt.sync(world.self, this.fireLevel);
-    this.sounds.hear({ players: world.players, fire: world.fire, round: world.round, snowballs: [] }, world.selfId);
+    this.firePrompt.sync(world.self, this.fireLevel, world.fire.woodPool);
+    for (const { ownerUserId, vx, vy } of this.snowballs.sync(snowballs, now)) {
+      this.players.get(ownerUserId)?.toss(vx, vy);
+    }
+    const debugHits = world.drainHits();
+    let hitIndex = 0;
+    while (hitIndex < debugHits.length) {
+      this.hitSnowball(debugHits[hitIndex]);
+      hitIndex++;
+    }
+    this.sounds.hear(
+      { players: world.players, fire: world.fire, round: world.round, snowballs, enemies: world.enemies },
+      world.selfId,
+    );
     for (const { userId, x, y } of world.players) this.players.get(userId)?.setPosition(x, y);
     this.followCamera.follow(this.players.get(world.selfId) ?? FIRE_POINT);
   }
@@ -277,6 +300,7 @@ export class MainScene extends Phaser.Scene {
     this.rocks.place(view);
     this.scenery.place(view);
     this.resources.place(view);
+    this.enemies.place(view, delta, this.time.now);
     this.players.place(view, delta);
     this.firePrompt.place(view, this.fireLevel, this.time.now);
     this.snowballs.place(view, performance.now());
@@ -330,34 +354,59 @@ export class MainScene extends Phaser.Scene {
     this.sounds.signal(player);
   }
 
-  // the server decides if we can throw.. we only say which way
-  private throwSnowball(screenX: number, screenY: number) {
-    if (this.playing === false || this.duelPaused === true || this.selfId === null || socket.connected === false) {
+  // the server decides if we can throw.. we only say which way and whether it is a snowball or a stone
+  private throwSnowball(screenX: number, screenY: number, kind: PlayerProjectileKind) {
+    if (this.playing === false) {
+      return;
+    }
+    if (this.debugWorld !== null) {
+      const self = this.debugWorld.self;
+      const aim = this.perspective.unproject(screenX, screenY, SNOWBALL_HEIGHT);
+      const direction = normalizeSnowballDirection(aim.x - self.x, aim.y - self.y);
+      if (direction !== null) {
+        this.debugWorld.throwProjectile(direction.x, direction.y, kind);
+      }
+      return;
+    }
+    if (this.duelPaused === true || this.selfFrozenOut === true || this.selfId === null || socket.connected === false) {
+      return;
+    }
+    if (kind === 'stone' && this.mode !== 'coop') {
       return;
     }
     const self = this.players.get(this.selfId);
     if (self === undefined) return;
     const aim = this.perspective.unproject(screenX, screenY, SNOWBALL_HEIGHT);
     const direction = normalizeSnowballDirection(aim.x - self.x, aim.y - self.y);
-    if (direction !== null) socket.emit('snowball:throw', { dirX: direction.x, dirY: direction.y });
+    if (direction !== null) socket.emit('snowball:throw', { dirX: direction.x, dirY: direction.y, kind });
   }
 
   private hitSnowball(event: SnowballHitEvent) {
-    if (this.selfId === null) return;
-    const { ownerUserId, targetUserId, vx, vy } = event;
+    if (this.selfId === null && this.debugWorld === null) return;
+    const { ownerUserId, targetUserId, targetEnemyId, vx, vy } = event;
     const target = targetUserId === null ? undefined : this.players.get(targetUserId);
     target?.shove();
-    if (targetUserId === this.selfId) this.knockBackSelf(vx, vy);
+    if (this.selfId !== null && targetUserId === this.selfId && this.selfFrozenOut === false) {
+      this.knockBackSelf(vx, vy, event.kind);
+    }
+    let enemyPosition: { x: number; y: number } | undefined = undefined;
+    if (event.targetKind === 'enemy' && targetEnemyId !== null && targetEnemyId !== undefined) {
+      enemyPosition = this.enemies.get(targetEnemyId);
+      this.enemies.flashHit(targetEnemyId);
+    }
     // from very close it hits before we ever saw it fly
     if (!this.snowballs.has(event.id)) this.players.get(ownerUserId)?.toss(vx, vy);
-    this.snowballs.hit(event.id, target ?? event);
+    this.snowballs.hit(event.id, target ?? enemyPosition ?? event, event.kind);
     this.sounds.hit(event);
   }
 
-  private knockBackSelf(vx: number, vy: number) {
+  private knockBackSelf(vx: number, vy: number, kind?: ProjectileKind) {
     const direction = normalizeSnowballDirection(vx, vy);
-    const speed = SNOWBALL_MODES[this.mode].playerKnockbackSpeed;
-    if (direction !== null) this.prediction.knockBack(direction.x * speed, direction.y * speed);
+    let speed: number = SNOWBALL_MODES[this.mode].playerKnockbackSpeed;
+    if (kind === 'frostbolt') {
+      speed = BOSS_THROW.playerKnockbackSpeed;
+    }
+    if (direction !== null && speed > 0) this.prediction.knockBack(direction.x * speed, direction.y * speed);
   }
 
   private placePlayers(selfId: number) {
@@ -383,10 +432,11 @@ export class MainScene extends Phaser.Scene {
     this.duelPaused = snapshot.mode === 'duel' && snapshot.duel !== null && snapshot.duel.pausedUntil !== null;
 
     const self = snapshot.players.find((state) => state.userId === this.selfId);
+    this.selfFrozenOut = self !== undefined && self.health <= HEALTH.min;
     // the server had only seen the keys we sent a full round trip before this arrived
     if (self !== undefined) {
       let speedMultiplier = getSpeedMultiplier(self.body_temp);
-      if (snapshot.mode === 'duel' && self.sprinting === true) {
+      if (self.sprinting === true) {
         speedMultiplier = speedMultiplier * DUEL.sprintSpeedMultiplier;
       }
       this.prediction.setSpeedMultiplier(speedMultiplier);
@@ -403,15 +453,19 @@ export class MainScene extends Phaser.Scene {
     this.interpolation.add(snapshot.players, arrival);
 
     this.resources.sync(snapshot.resources);
+    this.enemies.sync(snapshot.enemies, snapshot.round?.phase ?? null);
     this.players.sync(snapshot.players, this.selfId, this.character, snapshot.mode === 'duel');
     if (snapshot.mode === 'coop') {
-      this.firePrompt.sync(self, this.fireLevel);
+      this.firePrompt.sync(self, this.fireLevel, snapshot.fire.woodPool);
     } else {
       this.firePrompt.hide();
     }
-    for (const { ownerUserId, vx, vy } of this.snowballs.sync(snapshot.snowballs, arrival))
+    const isPlaying = snapshot.phase === 'playing';
+    for (const { ownerUserId, vx, vy } of this.snowballs.sync(snapshot.snowballs, arrival, isPlaying))
       this.players.get(ownerUserId)?.toss(vx, vy);
-    this.sounds.hear(snapshot, this.selfId);
+    if (isPlaying === true) {
+      this.sounds.hear(snapshot, this.selfId);
+    }
     this.followCamera.follow(this.players.get(this.selfId) ?? FIRE_POINT);
   }
 
@@ -471,10 +525,12 @@ export class MainScene extends Phaser.Scene {
     this.matchStarted = false;
     this.matchEnded = false;
     this.duelPaused = false;
+    this.selfFrozenOut = false;
     this.fireLevel = 1;
     this.ground.resetSnowRadius(snowRadius(1));
     this.night.reset();
     this.resources.clear();
+    this.enemies.clear();
     this.players.clear();
     this.firePrompt.hide();
     this.snowballs.clear();

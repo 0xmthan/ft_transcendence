@@ -10,6 +10,7 @@ import {
   findActivePlayerRoom,
   startRoomLoop,
 } from './lifecycle.ts';
+import { clearRoomEnemies } from './enemies.ts';
 import { clearRoomSnowballs } from './snowball.ts';
 import type { Room, RoomStore } from './types.ts';
 
@@ -65,6 +66,7 @@ export function startMatch(roomList: RoomStore, clientSocket: ClientSocket): Roo
   }
   resetPlayersForMatch(room.players, room.mode);
   clearRoomSnowballs(room);
+  clearRoomEnemies(room);
   clearRoomResources(room);
   if (room.mode === 'coop') {
     initializeRoomResources(room);

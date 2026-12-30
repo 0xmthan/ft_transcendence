@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FEET_RADIUS, FIRE, PLAYER, RESOURCES, fireFeedBox, getFireRadius, type Box } from '@ft/shared';
+import { ENEMIES, FEET_RADIUS, FIRE, PLAYER, RESOURCES, fireFeedBox, getFireRadius, type Box } from '@ft/shared';
 import { color } from '../utils/color.ts';
 import type { Perspective } from '../view/Perspective.ts';
 import type { DebugWorld } from './DebugWorld.ts';
@@ -71,6 +71,14 @@ export class DebugOverlay {
     for (const { x, y } of world.resources) {
       const p = at(x, y);
       g.fillCircle(p.x, p.y, 3);
+    }
+
+    for (const enemy of world.enemies) {
+      const config = ENEMIES[enemy.kind];
+      g.lineStyle(2, color('#ff5252'));
+      ring(enemy.x, enemy.y, config.radius);
+      g.lineStyle(1, color('#4fc3f7'));
+      ring(enemy.x, enemy.y, config.attackRange);
     }
   }
 

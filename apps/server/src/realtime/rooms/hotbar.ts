@@ -1,4 +1,4 @@
-import { slotSchema } from '@ft/shared';
+import { HEALTH, TORCH, slotSchema } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import type { RoomPlayer } from '../simulation.ts';
 import { findActivePlayerRoom } from './lifecycle.ts';
@@ -24,7 +24,31 @@ export function handleSelectSlot(roomList: RoomStore, clientSocket: ClientSocket
 //takes the lantern out or puts it away while a match is being played
 export function handleSetLantern(roomList: RoomStore, clientSocket: ClientSocket, rawOn: unknown): void {
   const player = findPlayingPlayer(roomList, clientSocket);
-  if (typeof rawOn === 'boolean' && player !== null) {
+  if (typeof rawOn === 'boolean' && player !== null && player.health > HEALTH.min) {
     player.lanternOn = rawOn;
   }
+}
+
+//consumes 1 wood from inventory to add 1 wood segment of fuel to the lantern (if burnt out, still needs a spark to ignite)
+export function handleRefuelLantern(roomList: RoomStore, clientSocket: ClientSocket): void {
+  const player = findPlayingPlayer(roomList, clientSocket);
+  if (player === null || player.health <= HEALTH.min) {
+    return;
+  }
+
+  if (player.torch === null) {
+    player.torch = {
+      fuel: TORCH.fuelSeconds,
+      lit: player.lanternOn,
+      needsSpark: false,
+    };
+  }
+
+  const missingFuel = TORCH.fuelSeconds - player.torch.fuel;
+  if (player.inventory.wood <= 0 || missingFuel < TORCH.minRefuelMissingSeconds) {
+    return;
+  }
+
+  player.inventory.wood = player.inventory.wood - 1;
+  player.torch.fuel = Math.min(player.torch.fuel + TORCH.woodFuelSeconds, TORCH.fuelSeconds);
 }

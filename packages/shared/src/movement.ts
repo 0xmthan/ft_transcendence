@@ -33,11 +33,15 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-function keepInMap(position: Position): Position {
+function keepCircleInMap(position: Position, marginX: number, marginY: number): Position {
   return {
-    x: clamp(position.x, PLAYER.width / 2, MAP.width - PLAYER.width / 2),
-    y: clamp(position.y, PLAYER.height / 2, MAP.height - PLAYER.height / 2),
+    x: clamp(position.x, marginX, MAP.width - marginX),
+    y: clamp(position.y, marginY, MAP.height - marginY),
   };
+}
+
+function keepInMap(position: Position): Position {
+  return keepCircleInMap(position, PLAYER.width / 2, PLAYER.height / 2);
 }
 
 // the point of the obstacle's line nearest to x, y
@@ -51,16 +55,16 @@ function nearestPoint(obstacle: Obstacle, x: number, y: number): Position {
   return { x: obstacle.x + lineX * along, y: obstacle.y + lineY * along };
 }
 
-function pushOut(position: Position, obstacles: readonly Obstacle[]): Position {
+function pushOut(position: Position, obstacles: readonly Obstacle[], radius: number = FEET_RADIUS): Position {
   let { x, y } = position;
-  // twice, because getting out of one obstacle can push the feet into the next
+  // twice, because getting out of one obstacle can push the body into the next
   for (let pass = 0; pass < 2; pass++) {
     for (const obstacle of obstacles) {
       const nearest = nearestPoint(obstacle, x, y);
       let dx = x - nearest.x;
       let dy = y - nearest.y;
       let distance = Math.hypot(dx, dy);
-      const minimum = obstacle.radius + FEET_RADIUS;
+      const minimum = obstacle.radius + radius;
       if (distance >= minimum) continue;
       if (distance === 0) {
         dx = 0;
@@ -99,10 +103,17 @@ export function hitsObstacle(position: Position, radius: number, obstacles: read
   return false;
 }
 
+// clamps a circular actor inside the map bounds and pushes it out of all solid obstacles
+export function resolveCirclePosition(position: Position, radius: number, obstacles: readonly Obstacle[]): Position {
+  const insideMap = keepCircleInMap(position, radius, radius);
+  const pushedOut = pushOut(insideMap, obstacles, radius);
+  return keepCircleInMap(pushedOut, radius, radius);
+}
+
 // clamps a position inside the map bounds and pushes the player's feet out of all solid obstacles
 export function resolvePlayerPosition(position: Position, obstacles: readonly Obstacle[]): Position {
   const insideMap = keepInMap(position);
-  const pushedOut = pushOut(insideMap, obstacles);
+  const pushedOut = pushOut(insideMap, obstacles, FEET_RADIUS);
   return keepInMap(pushedOut);
 }
 

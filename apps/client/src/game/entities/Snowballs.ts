@@ -1,22 +1,26 @@
 import Phaser from 'phaser';
-import { SNOWBALL, type Position, type SnowballState } from '@ft/shared';
+import { BOSS_THROW, SNOWBALL, STONE, type Position, type ProjectileKind, type SnowballState } from '@ft/shared';
 import type { Perspective } from '../view/Perspective.ts';
 import { createCharacterShadow } from './CharacterShadow.ts';
 import { CHARACTER_HEIGHT } from './CharacterSkins.ts';
 
-// px above the ground a snowball flies at.. the cursor aims at this height
+// px above the ground a projectile flies at.. the cursor aims at this height
 export const SNOWBALL_HEIGHT = CHARACTER_HEIGHT / 2;
 
 // drawn a little in the past, so a ball doesn't fly on through what it just hit
 const DELAY_MS = 50;
-const KEY = 'snowball';
-// the picture is drawn bigger than the ball, so it stays sharp when zoomed in
+const SNOWBALL_KEY = 'snowball';
+const STONE_KEY = 'thrown-stone';
+const FROSTBOLT_KEY = 'boss-frostbolt';
+// the picture is drawn bigger than the projectile, so it stays sharp when zoomed in
 const ART_RADIUS = 32;
 const BURST_MS = 350;
 const FLAKES = 16;
+const STONE_SPIN_RAD_PER_SEC = 13;
 
 interface Flight {
   state: SnowballState;
+  kind: ProjectileKind;
   // when the server said so, on our clock
   at: number;
   start: Position;
@@ -33,16 +37,27 @@ interface Flake {
 }
 
 interface Burst extends Position {
+  kind: ProjectileKind;
   height: number;
   startedAt: number;
   flakes: Flake[];
   graphics: Phaser.GameObjects.Graphics;
 }
 
-function createSnowball(scene: Phaser.Scene): Phaser.GameObjects.Image {
-  if (!scene.textures.exists(KEY)) {
+function resolveKind(kind: ProjectileKind | undefined): ProjectileKind {
+  if (kind === 'stone') {
+    return 'stone';
+  }
+  if (kind === 'frostbolt') {
+    return 'frostbolt';
+  }
+  return 'snowball';
+}
+
+function createSnowballImage(scene: Phaser.Scene): Phaser.GameObjects.Image {
+  if (scene.textures.exists(SNOWBALL_KEY) === false) {
     const size = ART_RADIUS * 2;
-    const texture = scene.textures.createCanvas(KEY, size, size)!;
+    const texture = scene.textures.createCanvas(SNOWBALL_KEY, size, size)!;
     const context = texture.getContext();
     const gradient = context.createRadialGradient(24, 22, 4, ART_RADIUS, ART_RADIUS, ART_RADIUS);
     gradient.addColorStop(0, '#ffffff');
@@ -57,7 +72,78 @@ function createSnowball(scene: Phaser.Scene): Phaser.GameObjects.Image {
     context.stroke();
     texture.refresh();
   }
-  return scene.add.image(0, 0, KEY);
+  return scene.add.image(0, 0, SNOWBALL_KEY);
+}
+
+function createStoneImage(scene: Phaser.Scene): Phaser.GameObjects.Image {
+  if (scene.textures.exists(STONE_KEY) === false) {
+    const size = ART_RADIUS * 2;
+    const texture = scene.textures.createCanvas(STONE_KEY, size, size)!;
+    const context = texture.getContext();
+    const gradient = context.createLinearGradient(12, 8, 52, 56);
+    gradient.addColorStop(0, '#a7b1bf');
+    gradient.addColorStop(0.5, '#66707f');
+    gradient.addColorStop(1, '#313845');
+
+    context.fillStyle = gradient;
+    context.strokeStyle = '#11161f';
+    context.lineWidth = 4;
+    context.lineJoin = 'round';
+    context.beginPath();
+    context.moveTo(22, 8);
+    context.lineTo(46, 11);
+    context.lineTo(58, 28);
+    context.lineTo(52, 49);
+    context.lineTo(31, 57);
+    context.lineTo(12, 46);
+    context.lineTo(8, 24);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    // bright faceted edge highlight so the rock pops against snow and dark night
+    context.strokeStyle = '#d3dce8';
+    context.lineWidth = 2.5;
+    context.beginPath();
+    context.moveTo(18, 24);
+    context.lineTo(25, 14);
+    context.lineTo(42, 16);
+    context.stroke();
+
+    texture.refresh();
+  }
+  return scene.add.image(0, 0, STONE_KEY);
+}
+
+function createFrostboltImage(scene: Phaser.Scene): Phaser.GameObjects.Image {
+  if (scene.textures.exists(FROSTBOLT_KEY) === false) {
+    const size = ART_RADIUS * 2;
+    const texture = scene.textures.createCanvas(FROSTBOLT_KEY, size, size)!;
+    const context = texture.getContext();
+    const gradient = context.createRadialGradient(26, 24, 4, ART_RADIUS, ART_RADIUS, ART_RADIUS);
+    gradient.addColorStop(0, '#f2ffff');
+    gradient.addColorStop(0.5, '#68e8ff');
+    gradient.addColorStop(1, '#6a44d8');
+    context.fillStyle = gradient;
+    context.strokeStyle = '#25145a';
+    context.lineWidth = 4;
+    context.beginPath();
+    context.arc(ART_RADIUS, ART_RADIUS, ART_RADIUS - 3, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    texture.refresh();
+  }
+  return scene.add.image(0, 0, FROSTBOLT_KEY);
+}
+
+function createProjectileImage(scene: Phaser.Scene, kind: ProjectileKind): Phaser.GameObjects.Image {
+  if (kind === 'stone') {
+    return createStoneImage(scene);
+  }
+  if (kind === 'frostbolt') {
+    return createFrostboltImage(scene);
+  }
+  return createSnowballImage(scene);
 }
 
 function randomFlake(): Flake {
@@ -66,12 +152,18 @@ function randomFlake(): Flake {
   return { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach, radius: Phaser.Math.FloatBetween(1.5, 5) };
 }
 
-// flies straight and drops into the snow at the end of its range
-function heightAfter(distance: number) {
-  return SNOWBALL_HEIGHT * (1 - Math.min(1, distance / SNOWBALL.maxRange) ** 4);
+// flies straight and drops into the ground at the end of its range
+function heightAfter(distance: number, kind: ProjectileKind): number {
+  let maxRange: number = SNOWBALL.maxRange;
+  if (kind === 'stone') {
+    maxRange = STONE.maxRange;
+  } else if (kind === 'frostbolt') {
+    maxRange = BOSS_THROW.maxRange;
+  }
+  return SNOWBALL_HEIGHT * (1 - Math.min(1, distance / maxRange) ** 4);
 }
 
-// the snowballs in the air and the snow they leave when they hit something
+// the projectiles in the air and the burst they leave when they hit something
 export class Snowballs {
   private readonly scene: Phaser.Scene;
   private readonly flights = new Map<number, Flight>();
@@ -82,7 +174,7 @@ export class Snowballs {
   }
 
   // at: when the server sent these, on our clock.. returns the ones that were just thrown
-  sync(states: readonly SnowballState[], at: number): SnowballState[] {
+  sync(states: readonly SnowballState[], at: number, burstMissing: boolean = true): SnowballState[] {
     const thrown = states.filter(({ id }) => !this.flights.has(id));
     for (const state of states) {
       const flight = this.flights.get(state.id);
@@ -91,19 +183,23 @@ export class Snowballs {
         flight.at = at;
         continue;
       }
+      const kind = resolveKind(state.kind);
       this.flights.set(state.id, {
         state,
+        kind,
         at,
         start: { x: state.x, y: state.y },
         startedAt: at,
-        image: createSnowball(this.scene).setVisible(false),
+        image: createProjectileImage(this.scene, kind).setVisible(false),
         shadow: createCharacterShadow(this.scene).setVisible(false),
       });
     }
-    // hits are gone already, so these reached the end of their range or the map
-    for (const [id, { state, start }] of this.flights) {
+    // hits are gone already, so these reached the end of their range or the map (skip burst when match ended)
+    for (const [id, { state, kind, start }] of this.flights) {
       if (states.some((other) => other.id === id)) continue;
-      this.burst(state, heightAfter(Math.hypot(state.x - start.x, state.y - start.y)));
+      if (burstMissing === true) {
+        this.burst(state, heightAfter(Math.hypot(state.x - start.x, state.y - start.y), kind), kind);
+      }
       this.remove(id);
     }
     return thrown;
@@ -113,9 +209,14 @@ export class Snowballs {
     return this.flights.has(id);
   }
 
-  // where: the point it hit, or the player as we see them
-  hit(id: number, where: Position) {
-    this.burst(where, SNOWBALL_HEIGHT);
+  // where: the point it hit, or the target as we see them
+  hit(id: number, where: Position, kind?: ProjectileKind) {
+    const flight = this.flights.get(id);
+    let burstKind: ProjectileKind = resolveKind(kind);
+    if (flight !== undefined) {
+      burstKind = flight.kind;
+    }
+    this.burst(where, SNOWBALL_HEIGHT, burstKind);
     this.remove(id);
   }
 
@@ -130,35 +231,57 @@ export class Snowballs {
     this.bursts = [];
   }
 
-  private placeFlight({ state, at, start, startedAt, image, shadow }: Flight, view: Perspective, time: number) {
+  private placeFlight({ state, kind, at, start, startedAt, image, shadow }: Flight, view: Perspective, time: number) {
     // it never turns or slows down, so the last update is enough to know where it was
     const seconds = (Phaser.Math.Clamp(time, startedAt, at) - at) / 1000;
     const x = state.x + state.vx * seconds;
     const y = state.y + state.vy * seconds;
     const ground = view.project(x, y);
-    const height = heightAfter(Math.hypot(x - start.x, y - start.y));
+    const height = heightAfter(Math.hypot(x - start.x, y - start.y), kind);
     // still in the hand
     const visible = time >= startedAt;
+    let radius: number = SNOWBALL.radius;
+    let shadowScale = 0.35;
+    let rotation = 0;
+    if (kind === 'stone') {
+      radius = STONE.radius;
+      shadowScale = 0.44;
+      rotation = ((Math.max(time - startedAt, 0) / 1000) * STONE_SPIN_RAD_PER_SEC) % (Math.PI * 2);
+    } else if (kind === 'frostbolt') {
+      radius = BOSS_THROW.radius;
+      shadowScale = 0.5;
+      rotation = ((Math.max(time - startedAt, 0) / 1000) * STONE_SPIN_RAD_PER_SEC) % (Math.PI * 2);
+    }
+
     image
       .setPosition(ground.x, ground.y - height * ground.scale)
-      .setScale((SNOWBALL.radius / ART_RADIUS) * ground.scale)
+      .setScale((radius / ART_RADIUS) * ground.scale)
+      .setRotation(rotation)
       .setDepth(ground.y)
       .setVisible(visible);
     shadow
       .setPosition(ground.x, ground.y)
-      .setScale(ground.scale * 0.35, ground.groundScaleY * 0.35)
+      .setScale(ground.scale * shadowScale, ground.groundScaleY * shadowScale)
       .setVisible(visible);
   }
 
-  private burst({ x, y }: Position, height: number) {
+  private burst({ x, y }: Position, height: number, kind: ProjectileKind) {
     // nothing is drawn in a hidden tab, so they would pile up
     if (document.hidden) return;
     const flakes = Array.from({ length: FLAKES }, randomFlake);
-    this.bursts.push({ x, y, height, startedAt: performance.now(), flakes, graphics: this.scene.add.graphics() });
+    this.bursts.push({
+      x,
+      y,
+      kind,
+      height,
+      startedAt: performance.now(),
+      flakes,
+      graphics: this.scene.add.graphics(),
+    });
   }
 
   // false once it is over
-  private placeBurst({ x, y, height, startedAt, flakes, graphics }: Burst, view: Perspective, now: number) {
+  private placeBurst({ x, y, kind, height, startedAt, flakes, graphics }: Burst, view: Perspective, now: number) {
     const progress = (now - startedAt) / BURST_MS;
     if (progress >= 1) {
       graphics.destroy();
@@ -166,6 +289,16 @@ export class Snowballs {
     }
     const at = view.project(x, y);
     const spread = 1 - (1 - progress) ** 2;
+    let outerColor = 0x94aed2;
+    let innerColor = 0xf6fafe;
+    if (kind === 'stone') {
+      outerColor = 0x262c36;
+      innerColor = 0x98a2b0;
+    } else if (kind === 'frostbolt') {
+      outerColor = 0x5c36c4;
+      innerColor = 0x9ef4ff;
+    }
+
     graphics
       .clear()
       .setPosition(at.x, at.y - height * at.scale)
@@ -177,8 +310,8 @@ export class Snowballs {
       const flakeX = flake.x * spread;
       const flakeY = flake.y * spread + 24 * progress ** 2;
       const radius = flake.radius * (1 - progress * 0.6);
-      graphics.fillStyle(0x94aed2).fillCircle(flakeX, flakeY + 1, radius + 0.8);
-      graphics.fillStyle(0xf6fafe).fillCircle(flakeX, flakeY, radius);
+      graphics.fillStyle(outerColor).fillCircle(flakeX, flakeY + 1, radius + 0.8);
+      graphics.fillStyle(innerColor).fillCircle(flakeX, flakeY, radius);
     }
     return true;
   }

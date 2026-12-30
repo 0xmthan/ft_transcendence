@@ -90,18 +90,13 @@ export function feedCampfire(fire: FireState, addedWood: number): void {
   refillFuelFromWood(fire, addedWood);
 }
 
-// drains fire fuel each tick (faster at night); drops one level when fuel runs out, or extinguishes at level 1
-export function stepCampfireFuel(fire: FireState, deltaSeconds: number, isNight: boolean): void {
-  if (isFireLit(fire) === false || deltaSeconds <= 0) {
+// drains a raw amount of fire fuel, dropping fire levels or extinguishing at level 1
+export function drainCampfireFuel(fire: FireState, amount: number): void {
+  if (isFireLit(fire) === false || amount <= 0) {
     return;
   }
 
-  let drainPerSecond: number = FIRE.fuelDrainPerSecond;
-  if (isNight === true) {
-    drainPerSecond = drainPerSecond * ROUND.nightFuelDrainMultiplier;
-  }
-
-  let remainingFuel = fire.fuel - drainPerSecond * deltaSeconds;
+  let remainingFuel = fire.fuel - amount;
   while (remainingFuel <= 0) {
     if (fire.level <= 1) {
       fire.level = 0;
@@ -118,6 +113,20 @@ export function stepCampfireFuel(fire: FireState, deltaSeconds: number, isNight:
   }
 
   fire.fuel = remainingFuel;
+}
+
+// drains fire fuel each tick (faster at night); drops one level when fuel runs out, or extinguishes at level 1
+export function stepCampfireFuel(fire: FireState, deltaSeconds: number, isNight: boolean): void {
+  if (isFireLit(fire) === false || deltaSeconds <= 0) {
+    return;
+  }
+
+  let drainPerSecond: number = FIRE.fuelDrainPerSecond;
+  if (isNight === true) {
+    drainPerSecond = drainPerSecond * ROUND.nightFuelDrainMultiplier;
+  }
+
+  drainCampfireFuel(fire, drainPerSecond * deltaSeconds);
 }
 
 // fire: the room's fire.. the feeding area follows its level

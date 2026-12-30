@@ -5,11 +5,13 @@ import type {
   RoomMode,
   RoomPhase,
   RoomResult,
+  RoundPhase,
   WorldInstance,
   WorldResource,
 } from '@ft/shared';
 import type { ClientSocket, GameSocketServer } from '../auth.ts';
 import type { RoomPlayer } from '../simulation.ts';
+import type { RoomEnemy } from './enemies.ts';
 import type { RoomSnowball } from './snowball.ts';
 
 export interface PendingRespawn {
@@ -33,6 +35,15 @@ export interface Room {
   pendingRespawns: PendingRespawn[];
   snowballs: RoomSnowball[];
   nextSnowballId: number;
+  enemies: RoomEnemy[];
+  nextEnemyId: number;
+  lastEnemySpawnAt: number;
+  lastNightMiteSpawnAt: number;
+  lastEnemyPhase: RoundPhase | null;
+  bossesSpawned: number;
+  bossesDefeated: number;
+  bossPlayerCount: number;
+  lastBossSpawnAt: number;
   tick: number;
   lastTickAt: number;
   tickInterval: ReturnType<typeof setInterval> | null;
@@ -67,6 +78,7 @@ export interface RoomManager {
   handleSignal: (clientSocket: ClientSocket, rawSignal: unknown) => void;
   handleSelectSlot: (clientSocket: ClientSocket, rawSlot: unknown) => void;
   handleSetLantern: (clientSocket: ClientSocket, rawOn: unknown) => void;
+  handleRefuelLantern: (clientSocket: ClientSocket) => void;
   handleSnowballThrow: (clientSocket: ClientSocket, rawPayload: unknown) => void;
   handleDisconnect: (clientSocket: ClientSocket) => void;
   dispose: () => void;
