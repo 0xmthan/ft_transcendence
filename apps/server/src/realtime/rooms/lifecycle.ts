@@ -10,6 +10,7 @@ import {
   type PlayerState,
   type RoomCloseReason,
   type RoomState,
+  type RoundState,
 } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import { updateRoomResources } from '../resources.ts';
@@ -24,6 +25,7 @@ import {
 } from '../simulation.ts';
 import { stepCampfireFuel } from './campfire.ts';
 import { evaluateDuelMatchResult } from './duelResult.ts';
+import { clearRoomEnemies, stepEnemies } from './enemies.ts';
 import { endMatch } from './endMatch.ts';
 import { evaluateCoopMatchResult } from './roundResult.ts';
 import { clearRoomSnowballs, stepSnowballs } from './snowball.ts';
@@ -67,9 +69,10 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   }
 
   let isNight = false;
+  let round: RoundState | null = null;
   if (room.mode === 'coop') {
     room.elapsedSeconds = room.elapsedSeconds + deltaSeconds;
-    const round = getRoundState(room.elapsedSeconds, room.phaseDurationSeconds);
+    round = getRoundState(room.elapsedSeconds, room.phaseDurationSeconds);
     isNight = round.phase === 'night';
     stepCampfireFuel(room.fire, deltaSeconds, isNight);
   } else {
@@ -86,6 +89,9 @@ function tickRoom(roomList: RoomStore, room: Room): void {
   while (hitIndex < snowballHits.length) {
     roomList.socketServer.to(room.code).emit('snowball:hit', snowballHits[hitIndex]);
     hitIndex++;
+  }
+  if (room.mode === 'coop' && round !== null) {
+    stepEnemies(room, deltaSeconds, round, now);
   }
   updateTemperature(room.players, deltaSeconds, room.fire.level, room.mode, isNight);
   if (room.mode === 'coop') {
@@ -315,6 +321,7 @@ export function closeRoom(
   roomList.socketServer.in(room.code).socketsLeave(room.code);
   room.players.clear();
   clearRoomSnowballs(room);
+  clearRoomEnemies(room);
   clearRoomResources(room);
 }
 

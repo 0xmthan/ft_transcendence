@@ -34,6 +34,11 @@ export function fireObstacles(level: number): Obstacle[] {
   }));
 }
 
+// core circular collision radius of the campfire at the given level
+export function fireSolidRadius(level: number): number {
+  return FIRE_SHAPES[clampFireLevelIndex(level)][0].radius;
+}
+
 const TREES = treeObstacles(SCENERY);
 const WORLD_OBSTACLES = FIRE_SHAPES.map((_, i): readonly Obstacle[] => [...fireObstacles(i + 1), ...TREES]);
 

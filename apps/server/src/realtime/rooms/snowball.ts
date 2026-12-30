@@ -13,6 +13,7 @@ import {
 } from '@ft/shared';
 import type { ClientSocket } from '../auth.ts';
 import type { RoomPlayer } from '../simulation.ts';
+import { damageEnemy, type RoomEnemy } from './enemies.ts';
 import { findActivePlayerRoom } from './lifecycle.ts';
 import type { Room, RoomStore } from './types.ts';
 
@@ -32,6 +33,8 @@ export interface RoomSnowball {
   hitsPlayers: boolean;
   playerDamage: number;
   playerKnockbackSpeed: number;
+  enemyDamage: number;
+  enemyKnockbackSpeed: number;
 }
 
 export function toSnowballState(snowball: RoomSnowball): SnowballState {
@@ -87,32 +90,61 @@ function findHitPlayer(room: Room, snowball: RoomSnowball): RoomPlayer | null {
   return null;
 }
 
+// checks whether this snowball overlapped any active enemy (returns null in modes with enemyDamage <= 0)
+function findHitEnemy(room: Room, snowball: RoomSnowball): RoomEnemy | null {
+  if (snowball.enemyDamage <= 0 || room.enemies === undefined || room.enemies.length === 0) {
+    return null;
+  }
+
+  let index = 0;
+  while (index < room.enemies.length) {
+    const enemy = room.enemies[index];
+    index++;
+
+    const hitDistance = enemy.radius + SNOWBALL.radius;
+    const distance = Math.hypot(snowball.x - enemy.x, snowball.y - enemy.y);
+    if (distance < hitDistance) {
+      return enemy;
+    }
+  }
+
+  return null;
+}
+
 function createSnowballHitEvent(
   snowball: RoomSnowball,
-  targetKind: 'player' | 'obstacle',
+  targetKind: 'player' | 'obstacle' | 'enemy',
   targetUserId: number | null,
+  targetEnemyId: number | null = null,
 ): SnowballHitEvent {
   return {
     ...toSnowballState(snowball),
     targetKind,
     targetUserId,
+    targetEnemyId,
   };
 }
 
-// checks whether the snowball hit an obstacle or opposing player at its current position
+// checks whether the snowball hit an obstacle, opposing player, or enemy at its current position
 function checkSnowballImpact(
   room: Room,
   snowball: RoomSnowball,
   obstacles: readonly Obstacle[],
 ): SnowballHitEvent | null {
   if (hitsObstacle(snowball, SNOWBALL.radius, obstacles) === true) {
-    return createSnowballHitEvent(snowball, 'obstacle', null);
+    return createSnowballHitEvent(snowball, 'obstacle', null, null);
   }
 
   const hitPlayer = findHitPlayer(room, snowball);
   if (hitPlayer !== null) {
     applyPlayerHit(hitPlayer, snowball);
-    return createSnowballHitEvent(snowball, 'player', hitPlayer.userId);
+    return createSnowballHitEvent(snowball, 'player', hitPlayer.userId, null);
+  }
+
+  const hitEnemy = findHitEnemy(room, snowball);
+  if (hitEnemy !== null) {
+    damageEnemy(room, hitEnemy, snowball.enemyDamage, snowball.dirX, snowball.dirY, snowball.enemyKnockbackSpeed);
+    return createSnowballHitEvent(snowball, 'enemy', null, hitEnemy.id);
   }
 
   return null;
@@ -192,6 +224,8 @@ function createSnowball(room: Room, player: RoomPlayer, direction: { x: number; 
     hitsPlayers: modeConfig.hitsPlayers,
     playerDamage: modeConfig.playerDamage,
     playerKnockbackSpeed: modeConfig.playerKnockbackSpeed,
+    enemyDamage: modeConfig.enemyDamage,
+    enemyKnockbackSpeed: modeConfig.enemyKnockbackSpeed,
   };
   room.nextSnowballId++;
   return snowball;

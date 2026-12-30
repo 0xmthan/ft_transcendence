@@ -16,6 +16,7 @@ import {
   worldObstacles,
   type Box,
   type DuelState,
+  type EnemyState,
   type GameSnapshot,
   type InteractionKey,
   type Obstacle,
@@ -34,6 +35,7 @@ import {
   TORCH,
   updateTorch,
 } from '@ft/shared';
+import { toEnemyState, type RoomEnemy } from './rooms/enemies.ts';
 import { toSnowballState, type RoomSnowball } from './rooms/snowball.ts';
 import type { Room } from './rooms/types.ts';
 
@@ -147,6 +149,7 @@ export interface SnapshotRoomContext {
   players: Map<number, RoomPlayer>;
   resources: WorldResource[];
   snowballs: RoomSnowball[];
+  enemies?: RoomEnemy[];
   fire: FireState;
 }
 
@@ -519,6 +522,16 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     snowballIndex++;
   }
 
+  const enemyStates: EnemyState[] = [];
+  const roomEnemies = room.enemies;
+  if (roomEnemies !== undefined) {
+    let enemyIndex = 0;
+    while (enemyIndex < roomEnemies.length) {
+      enemyStates.push(toEnemyState(roomEnemies[enemyIndex]));
+      enemyIndex++;
+    }
+  }
+
   return {
     tick: room.tick,
     serverTime: Date.now(),
@@ -528,6 +541,7 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     players: playerStates,
     resources: room.resources,
     snowballs: snowballStates,
+    enemies: enemyStates,
     fire,
     round,
     duel,

@@ -17,5 +17,6 @@ export * from './scenery.ts';
 export * from './vitals.ts';
 export * from './round.ts';
 export * from './duel.ts';
+export * from './enemy.ts';
 export * from './snowball.ts';
 export * from './interaction.ts';

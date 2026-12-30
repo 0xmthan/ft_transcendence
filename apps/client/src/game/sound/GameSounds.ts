@@ -104,7 +104,11 @@ export class GameSounds {
   }
 
   hit({ x, y, targetKind }: SnowballHitEvent) {
-    this.play(targetKind === 'player' ? 'hit-player' : 'hit-obstacle', { x, y });
+    let soundName: SoundName = 'hit-obstacle';
+    if (targetKind === 'player' || targetKind === 'enemy') {
+      soundName = 'hit-player';
+    }
+    this.play(soundName, { x, y });
   }
 
   signal(from: Position) {

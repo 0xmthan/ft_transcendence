@@ -3,6 +3,7 @@ import type { ClientSocket } from '../auth.ts';
 import { resetPlayersForMatch } from '../simulation.ts';
 import { resetCampfire } from './campfire.ts';
 import { broadcastRoomUpdate, buildRoomState, clearRoomResources, findActivePlayerRoom } from './lifecycle.ts';
+import { clearRoomEnemies } from './enemies.ts';
 import { clearRoomSnowballs } from './snowball.ts';
 import type { RoomStore } from './types.ts';
 
@@ -30,6 +31,7 @@ export function playAgain(roomList: RoomStore, clientSocket: ClientSocket): Room
   resetCampfire(room.fire);
   resetPlayersForMatch(room.players, room.mode);
   clearRoomSnowballs(room);
+  clearRoomEnemies(room);
   clearRoomResources(room);
   broadcastRoomUpdate(roomList, room);
 

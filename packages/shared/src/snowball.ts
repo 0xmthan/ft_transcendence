@@ -59,8 +59,9 @@ export interface SnowballHitEvent {
   //which way it was flying, a ball thrown from very close hits before any snapshot has it
   vx: number;
   vy: number;
-  targetKind: 'player' | 'obstacle';
+  targetKind: 'player' | 'obstacle' | 'enemy';
   targetUserId: number | null;
+  targetEnemyId?: number | null;
 }
 
 //defines the behavior of the snowball in different game modes.

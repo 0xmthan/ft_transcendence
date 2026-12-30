@@ -30,6 +30,7 @@ import { FIRE_LEVELS, FireArt, loadFireArt } from '../world/FireArt.ts';
 import { FireGlow, loadFireGlow } from '../world/FireGlow.ts';
 import { Night } from '../world/Night.ts';
 import { Campfire } from '../entities/Campfire.ts';
+import { Enemies } from '../entities/Enemies.ts';
 import { FirePrompt } from '../entities/FirePrompt.ts';
 import { Players } from '../entities/Players.ts';
 import { loadResources, Resources } from '../entities/Resources.ts';
@@ -94,6 +95,7 @@ export class MainScene extends Phaser.Scene {
   private customising: Customising | null = null;
   private night!: Night;
   private players!: Players;
+  private enemies!: Enemies;
   private firePrompt!: FirePrompt;
   private snowballs!: Snowballs;
   private moveInput!: MoveInput;
@@ -144,6 +146,7 @@ export class MainScene extends Phaser.Scene {
     this.scenery.show(SCENERY);
     this.skins = new CharacterSkins(this);
     this.players = new Players(this, this.skins);
+    this.enemies = new Enemies(this);
     this.firePrompt = new FirePrompt(this);
     this.snowballs = new Snowballs(this);
     this.campers = new Campers(this, this.skins);
@@ -277,6 +280,7 @@ export class MainScene extends Phaser.Scene {
     this.rocks.place(view);
     this.scenery.place(view);
     this.resources.place(view);
+    this.enemies.place(view, delta, this.time.now);
     this.players.place(view, delta);
     this.firePrompt.place(view, this.fireLevel, this.time.now);
     this.snowballs.place(view, performance.now());
@@ -344,13 +348,18 @@ export class MainScene extends Phaser.Scene {
 
   private hitSnowball(event: SnowballHitEvent) {
     if (this.selfId === null) return;
-    const { ownerUserId, targetUserId, vx, vy } = event;
+    const { ownerUserId, targetUserId, targetEnemyId, vx, vy } = event;
     const target = targetUserId === null ? undefined : this.players.get(targetUserId);
     target?.shove();
     if (targetUserId === this.selfId) this.knockBackSelf(vx, vy);
+    let enemyPosition: { x: number; y: number } | undefined = undefined;
+    if (event.targetKind === 'enemy' && targetEnemyId !== null && targetEnemyId !== undefined) {
+      enemyPosition = this.enemies.get(targetEnemyId);
+      this.enemies.flashHit(targetEnemyId);
+    }
     // from very close it hits before we ever saw it fly
     if (!this.snowballs.has(event.id)) this.players.get(ownerUserId)?.toss(vx, vy);
-    this.snowballs.hit(event.id, target ?? event);
+    this.snowballs.hit(event.id, target ?? enemyPosition ?? event);
     this.sounds.hit(event);
   }
 
@@ -403,6 +412,7 @@ export class MainScene extends Phaser.Scene {
     this.interpolation.add(snapshot.players, arrival);
 
     this.resources.sync(snapshot.resources);
+    this.enemies.sync(snapshot.enemies);
     this.players.sync(snapshot.players, this.selfId, this.character, snapshot.mode === 'duel');
     if (snapshot.mode === 'coop') {
       this.firePrompt.sync(self, this.fireLevel);
@@ -475,6 +485,7 @@ export class MainScene extends Phaser.Scene {
     this.ground.resetSnowRadius(snowRadius(1));
     this.night.reset();
     this.resources.clear();
+    this.enemies.clear();
     this.players.clear();
     this.firePrompt.hide();
     this.snowballs.clear();
