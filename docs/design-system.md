@@ -65,7 +65,17 @@ To add one, draw it on a 24×24 grid and add its path to `PATHS`.
 | `ProgressBar` | reconnect countdown, feeding the fire, fire fuel | `value` from 0 to 1, `role="progressbar"` |
 | `Tooltip` | copy room code | shows on hover and focus, Esc hides it; children get the id for `aria-describedby` |
 | `CustomisePanel` | character screen | one row for each choice: arrows step through it, colours below |
+| `LanguageSelect` | every menu, top right | changes the language without a reload |
 | `Icon` | buttons, toasts, title | see above |
+
+## Text and languages
+
+The app is in English, Turkish, French and German. No text is written directly in a component: add a key to [`i18n/en.ts`](../apps/client/src/i18n/en.ts) and to `tr.ts`, `fr.ts` and `de.ts`, then show it with `t('my.key', { name })`. The build fails when a language misses a key. It also works in the game scene.
+
+- Keep the key in state and memo, not the text, so it changes with the language.
+- New validation rules in `packages/shared` give a `ValidationCode`, not a sentence.
+- Names of new character pieces go to `i18n/characters.ts`, the legal pages are in `legal/content/`.
+- German is the longest: check that it fits.
 
 ## Accessibility checklist
 
