@@ -5,8 +5,8 @@ import {
   hitsObstacle,
   isInsideMap,
   normalizeSnowballDirection,
+  snowballObstacles,
   throwSnowballSchema,
-  worldObstacles,
   type Obstacle,
   type SnowballHitEvent,
   type SnowballState,
@@ -160,7 +160,7 @@ export function stepSnowballs(room: Room, deltaSeconds: number): SnowballHitEven
     return hits;
   }
 
-  const obstacles = worldObstacles(room.fire.level);
+  const obstacles = snowballObstacles();
   const remaining: RoomSnowball[] = [];
   let index = 0;
 

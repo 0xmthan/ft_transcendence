@@ -42,6 +42,11 @@ export function worldObstacles(fireLevel: number): readonly Obstacle[] {
   return WORLD_OBSTACLES[clampFireLevelIndex(fireLevel)];
 }
 
+// snowballs fly above the campfire, so only solid tree trunks block them
+export function snowballObstacles(): readonly Obstacle[] {
+  return TREES;
+}
+
 // px the feeding area reaches past the solid part of the fire, so players can feed it from any side
 const FEED_REACH = 30;
 
