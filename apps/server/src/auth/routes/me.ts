@@ -4,7 +4,7 @@ import type { AuthResponse } from '@ft/shared';
 import { db } from '../../db/index.ts';
 import { users } from '../../db/schema.ts';
 import { clearSessionCookie } from '../jwt.ts';
-import { sendError, toAuthUser } from './helpers.ts';
+import { authUserColumns, sendError, toAuthUser } from './helpers.ts';
 
 //this handles the me route
 //it gets the user id from res.locals (set by requireAuth)
@@ -19,17 +19,7 @@ export async function handleMe(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const rows = await db
-    .select({
-      id: users.id,
-      email: users.email,
-      username: users.username,
-      characterHash: users.characterHash,
-      createdAt: users.createdAt,
-    })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
+  const rows = await db.select(authUserColumns).from(users).where(eq(users.id, userId)).limit(1);
 
   const user = rows[0];
   if (user === undefined) {

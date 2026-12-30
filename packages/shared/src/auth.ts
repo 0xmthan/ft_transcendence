@@ -56,6 +56,8 @@ export interface AuthUser {
   id: number;
   email: string;
   username: string;
+  // file name under /api/avatars
+  avatar: string | null;
   characterHash: string | null;
   createdAt: string;
 }
@@ -67,6 +69,7 @@ export interface AuthResponse {
 export interface PublicProfile {
   id: number;
   username: string;
+  avatar: string | null;
   createdAt: string;
 }
 

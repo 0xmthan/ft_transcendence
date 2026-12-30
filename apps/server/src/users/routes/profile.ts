@@ -15,7 +15,7 @@ export async function handleGetProfile(req: Request, res: Response): Promise<voi
   }
 
   const rows = await db
-    .select({ id: users.id, username: users.username, createdAt: users.createdAt })
+    .select({ id: users.id, username: users.username, avatar: users.avatarPath, createdAt: users.createdAt })
     .from(users)
     .where(eq(lower(users.username), parsed.data.toLowerCase()))
     .limit(1);
@@ -27,7 +27,7 @@ export async function handleGetProfile(req: Request, res: Response): Promise<voi
   }
 
   const body: ProfileResponse = {
-    profile: { id: user.id, username: user.username, createdAt: user.createdAt.toISOString() },
+    profile: { id: user.id, username: user.username, avatar: user.avatar, createdAt: user.createdAt.toISOString() },
   };
   res.status(200).json(body);
 }

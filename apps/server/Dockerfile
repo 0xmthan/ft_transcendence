@@ -17,6 +17,8 @@ COPY --from=deps --chown=node:node /app ./
 COPY --chown=node:node packages/shared/src packages/shared/src
 COPY --chown=node:node apps/server/src apps/server/src
 COPY --chown=node:node apps/server/drizzle apps/server/drizzle
+# the uploads volume takes over this owner
+RUN mkdir -p apps/server/uploads && chown node:node apps/server/uploads
 USER node
 EXPOSE 3000
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import type { PublicProfile } from '@ft/shared';
+import AvatarForm from '../profile/AvatarForm.tsx';
 import UsernameForm from '../profile/UsernameForm.tsx';
 import { useProfile } from '../profile/useProfile.ts';
 import Avatar from '../ui/Avatar.tsx';
@@ -18,8 +19,8 @@ function ProfileCard({ profile, isOwn }: { profile: PublicProfile; isOwn: boolea
 
   return (
     <Card className="flex w-full max-w-md flex-col gap-5 p-6">
-      <div className="flex items-center gap-3">
-        <Avatar name={profile.username} tone={isOwn ? 'self' : 'other'} />
+      <div className="flex items-center gap-4">
+        <Avatar name={profile.username} avatar={profile.avatar} tone={isOwn ? 'self' : 'other'} size="large" />
         {/* not uppercase like other titles.. shown the way the user wrote it */}
         <h1 className="min-w-0 text-title font-semibold break-all text-snow">{profile.username}</h1>
       </div>
@@ -28,6 +29,7 @@ function ProfileCard({ profile, isOwn }: { profile: PublicProfile; isOwn: boolea
         Joined <time dateTime={profile.createdAt}>{joined}</time>
       </p>
 
+      {isOwn && <AvatarForm hasAvatar={profile.avatar !== null} />}
       {isOwn && editing && <UsernameForm username={profile.username} onClose={() => setEditing(false)} />}
       {isOwn && !editing && (
         <Button variant="text" active={false} icon="user" onClick={() => setEditing(true)}>

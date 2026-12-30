@@ -60,7 +60,7 @@ To add one, draw it on a 24×24 grid and add its path to `PATHS`.
 | `Modal` | privacy policy, terms | focus moves in, Esc and clicking outside close it |
 | `Card` | modal, room player list, toasts, HUD | the dark panel surface |
 | `Badge` | ping, "you", "disconnected" | `tone`: neutral, frost, success, warning, danger; the text carries the meaning, the dot only repeats it |
-| `Avatar` | player list, account | first letter; `self` / `other` match the player colors in the game |
+| `Avatar` | player list, account, profile | the user's picture, or the first letter; `self` / `other` match the player colors in the game |
 | `Toast` | room notices | put the list in a `role="status"` region |
 | `ProgressBar` | reconnect countdown, feeding the fire, fire fuel | `value` from 0 to 1, `role="progressbar"` |
 | `Tooltip` | copy room code | shows on hover and focus, Esc hides it; children get the id for `aria-describedby` |

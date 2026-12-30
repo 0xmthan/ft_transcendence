@@ -124,7 +124,11 @@ export function RoomPanel({
             const self = player.userId === userId;
             return (
               <li key={player.userId} className="flex items-center gap-3">
-                <Avatar name={player.username} tone={!player.connected ? 'away' : self ? 'self' : 'other'} />
+                <Avatar
+                  name={player.username}
+                  avatar={player.avatar}
+                  tone={!player.connected ? 'away' : self ? 'self' : 'other'}
+                />
                 <span className={`flex-1 ${player.connected ? '' : 'text-snow/60'}`}>{player.username}</span>
                 {player.userId === room.hostUserId && (
                   <Icon name="crown" label="Host" className="size-4 text-fire-300" />

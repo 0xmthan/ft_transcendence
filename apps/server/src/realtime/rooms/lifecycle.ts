@@ -171,6 +171,7 @@ export function createRoomPlayer(clientSocket: ClientSocket, x: number, y: numbe
   return {
     userId: clientSocket.data.userId,
     username: clientSocket.data.username,
+    avatar: clientSocket.data.avatar,
     characterHash: clientSocket.data.characterHash,
     socketId: clientSocket.id,
     x,
@@ -264,7 +265,7 @@ export function reassignHostIfNeeded(roomList: RoomStore, room: Room, removedUse
   });
 }
 
-//updates a player's username or characterHash in their active room (if any) and broadcasts the change immediately
+//updates a player's username, avatar or characterHash in their active room (if any) and broadcasts the change immediately
 export function updatePlayer(roomList: RoomStore, userId: number, changes: UserChanges): void {
   const roomCode = roomList.userIdToRoomCode.get(userId);
   if (roomCode === undefined) {

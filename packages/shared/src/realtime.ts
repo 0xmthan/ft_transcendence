@@ -93,6 +93,7 @@ export interface PlayerInventory {
 export interface PlayerState {
   userId: number;
   username: string;
+  avatar: string | null;
   characterHash: string | null;
   x: number;
   y: number;

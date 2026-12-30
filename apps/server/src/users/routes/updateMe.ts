@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { updateUsernameSchema, type AuthResponse } from '@ft/shared';
 import { clearSessionCookie } from '../../auth/jwt.ts';
 import {
+  authUserColumns,
   extractPgError,
   sendError,
   sendUniqueConflict,
@@ -36,13 +37,7 @@ export function createUpdateMeHandler(onUsernameUpdated?: (userId: number, usern
         .update(users)
         .set({ username: parsed.data.username })
         .where(eq(users.id, userId))
-        .returning({
-          id: users.id,
-          email: users.email,
-          username: users.username,
-          characterHash: users.characterHash,
-          createdAt: users.createdAt,
-        });
+        .returning(authUserColumns);
       updated = rows[0];
     } catch (error) {
       const pgError = extractPgError(error);

@@ -23,6 +23,8 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET:?set it in .env}
+    volumes:
+      - uploads:/app/apps/server/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -50,4 +52,5 @@ services:
 
 volumes:
   db-data:
+  uploads:
   nginx-certs:

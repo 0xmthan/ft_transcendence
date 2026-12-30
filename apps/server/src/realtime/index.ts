@@ -37,7 +37,7 @@ function disconnectUserSockets(socketServer: GameSocketServer, roomManager: Room
   roomManager.removeUserFromRoom(userId);
 }
 
-//updates the username or characterHash on all connected sockets for this user and in their active room if they are in one
+//updates the username, avatar or characterHash on all connected sockets for this user and in their active room if they are in one
 function updateUserSockets(
   socketServer: GameSocketServer,
   roomManager: RoomManager,

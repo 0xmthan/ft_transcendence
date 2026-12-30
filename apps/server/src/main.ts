@@ -9,6 +9,7 @@ import { db } from './db/index.ts';
 import { runMigrations } from './db/migrate.ts';
 import { handleApiNotFound, handleServerError } from './middleware/errorHandler.ts';
 import { attachRealtime } from './realtime/index.ts';
+import { AVATAR_DIR } from './users/avatarFiles.ts';
 import { createUsersRouter } from './users/routes/index.ts';
 
 const app: Express = express();
@@ -47,7 +48,21 @@ app.use(
 );
 app.use(
   '/api/users',
-  createUsersRouter((userId, username) => realtime.updateUser(userId, { username })),
+  createUsersRouter(
+    (userId, username) => realtime.updateUser(userId, { username }),
+    (userId, avatar) => realtime.updateUser(userId, { avatar }),
+  ),
+);
+//a file never changes (a new upload gets a new name), so browsers may keep it
+app.use(
+  '/api/avatars',
+  express.static(AVATAR_DIR, {
+    index: false,
+    redirect: false,
+    immutable: true,
+    maxAge: '1y',
+    setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+  }),
 );
 app.use('/api', handleApiNotFound);
 app.use(handleServerError);

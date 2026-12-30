@@ -23,18 +23,37 @@ export function useProfile(username: string) {
   return useQuery({ queryKey: profileKey(username), queryFn: () => fetchProfile(username), retry: false });
 }
 
-export function useUpdateUsername() {
+// the user after a change.. also the profile page of that user, so it shows without loading
+function useSaveUser() {
   const queryClient = useQueryClient();
+  return ({ user }: AuthResponse) => {
+    queryClient.setQueryData(ME, user);
+    queryClient.setQueryData<PublicProfile>(profileKey(user.username), {
+      id: user.id,
+      username: user.username,
+      avatar: user.avatar,
+      createdAt: user.createdAt,
+    });
+  };
+}
+
+export function useUpdateUsername() {
   return useMutation({
     mutationFn: (input: UpdateUsernameInput) => api.patch('users/me', { json: input }).json<AuthResponse>(),
-    onSuccess: ({ user }) => {
-      queryClient.setQueryData(ME, user);
-      // the page under the new name opens without loading
-      queryClient.setQueryData<PublicProfile>(profileKey(user.username), {
-        id: user.id,
-        username: user.username,
-        createdAt: user.createdAt,
-      });
-    },
+    onSuccess: useSaveUser(),
+  });
+}
+
+export function useUploadAvatar() {
+  return useMutation({
+    mutationFn: (file: File) => api.put('users/me/avatar', { body: file, timeout: 60_000 }).json<AuthResponse>(),
+    onSuccess: useSaveUser(),
+  });
+}
+
+export function useRemoveAvatar() {
+  return useMutation({
+    mutationFn: () => api.delete('users/me/avatar').json<AuthResponse>(),
+    onSuccess: useSaveUser(),
   });
 }

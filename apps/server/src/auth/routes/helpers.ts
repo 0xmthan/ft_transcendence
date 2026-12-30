@@ -1,11 +1,23 @@
 import type { Response } from 'express';
 import type { ApiErrorResponse, AuthUser } from '@ft/shared';
+import { users } from '../../db/schema.ts';
+
+//the cols toAuthUser needs
+export const authUserColumns = {
+  id: users.id,
+  email: users.email,
+  username: users.username,
+  avatarPath: users.avatarPath,
+  characterHash: users.characterHash,
+  createdAt: users.createdAt,
+};
 
 //interfaces provide compile time typesafety so that we can avoid runtime errors
 export interface PublicUserRow {
   id: number;
   email: string;
   username: string;
+  avatarPath: string | null;
   characterHash: string | null;
   createdAt: Date;
 }
@@ -27,6 +39,7 @@ export function toAuthUser(row: PublicUserRow): AuthUser {
     id: row.id,
     email: row.email,
     username: row.username,
+    avatar: row.avatarPath,
     characterHash: row.characterHash,
     createdAt: row.createdAt.toISOString(),
   };

@@ -241,7 +241,7 @@ export default function App() {
           to={`/profile/${encodeURIComponent(username)}`}
           className="flex items-center gap-2 text-body text-snow/60 hover:text-snow focus-visible:text-snow focus-visible:underline focus-visible:outline-none"
         >
-          <Avatar name={username} tone="self" />
+          <Avatar name={username} avatar={me.data?.avatar ?? null} tone="self" />
           {username}
         </Link>
         <Button variant="text" active={false} onClick={handleLogout}>
