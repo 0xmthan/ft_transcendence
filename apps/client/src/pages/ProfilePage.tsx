@@ -25,7 +25,9 @@ export default function ProfilePage({ currentUsername }: { currentUsername: stri
       <div className="flex items-center gap-3">
         <Avatar name={username} tone={avatarTone} />
         <div className="flex flex-col gap-1">
-          <h1 className="font-display text-title font-semibold tracking-label text-snow uppercase">{username}</h1>
+          <h1 lang="en" className="font-display text-title font-semibold tracking-label text-snow uppercase">
+            {username}
+          </h1>
           {isOwnProfile === true && (
             <Badge tone="frost" dot>
               {t('page.profile.own')}

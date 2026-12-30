@@ -9,6 +9,7 @@ export default function Avatar({ name, tone = 'other' }: { name: string; tone?: 
   return (
     <span
       className={`grid size-7 shrink-0 place-items-center rounded-full font-display text-caption font-semibold uppercase ${TONES[tone]}`}
+      lang="en" // usernames are ASCII.. Turkish uppercase would turn i into İ
       aria-hidden
     >
       {name.charAt(0)}
