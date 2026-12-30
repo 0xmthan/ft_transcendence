@@ -8,9 +8,9 @@ import Input from './Input.tsx';
 import Tabs, { tabId } from './Tabs.tsx';
 
 type Mode = 'login' | 'signup';
-type Values = Record<'email' | 'username' | 'password' | 'passwordRepeat', string>;
+type Values = Record<'identifier' | 'email' | 'username' | 'password' | 'passwordRepeat', string>;
 
-const EMPTY: Values = { email: '', username: '', password: '', passwordRepeat: '' };
+const EMPTY: Values = { identifier: '', email: '', username: '', password: '', passwordRepeat: '' };
 const NO_ERRORS: FormErrors = { fields: {} };
 const MODES: { id: Mode; label: string }[] = [
   { id: 'login', label: 'Log in' },
@@ -82,7 +82,19 @@ export default function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
         className="flex flex-col gap-3"
         onSubmit={onSubmit}
       >
-        <Input {...field('email')} type="email" label="Email" autoComplete="email" autoFocus />
+        {mode === 'login' ? (
+          <Input
+            {...field('identifier')}
+            key="identifier"
+            type="text"
+            label="Email or username"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoFocus
+          />
+        ) : (
+          <Input {...field('email')} key="email" type="email" label="Email" autoComplete="email" autoFocus />
+        )}
         {mode === 'signup' && <Input {...field('username')} type="text" label="Username" autoComplete="username" />}
         <Input
           {...field('password')}

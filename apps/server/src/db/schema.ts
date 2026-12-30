@@ -4,7 +4,7 @@
 //   pnpm --filter @ft/server db:migrate
 //   pnpm db:diagram   (redraws the diagram in README.md > Database Schema;
 //                      a /** note */ right above a column shows next to it there)
-import { relations, sql } from 'drizzle-orm';
+import { relations, sql, type AnyColumn } from 'drizzle-orm';
 import {
   boolean,
   check,
@@ -20,27 +20,33 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+export const lower = (column: AnyColumn) => sql`lower(${column})`;
+
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
 // ---------- users ----------
 
-export const users = pgTable('users', {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  email: text().notNull().unique(),
-  username: text().notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
-  // file name made by the server (#71)
-  /** null = default avatar */
-  avatarPath: text('avatar_path'),
-  // character customization hash chosen on the client (#66)
-  /** null = default character */
-  characterHash: text('character_hash'),
-  createdAt: timestamptz('created_at').notNull().defaultNow(),
-  updatedAt: timestamptz('updated_at')
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-});
+export const users = pgTable(
+  'users',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    email: text().notNull().unique(),
+    username: text().notNull(),
+    passwordHash: text('password_hash').notNull(),
+    // file name made by the server (#71)
+    /** null = default avatar */
+    avatarPath: text('avatar_path'),
+    // character customization hash chosen on the client (#66)
+    /** null = default character */
+    characterHash: text('character_hash'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [uniqueIndex('users_username_lower_unique').on(lower(t.username))],
+);
 
 // ---------- friendships ----------
 

@@ -88,7 +88,7 @@ export function sendUniqueConflict(res: Response, constraint: string | undefined
     sendError(res, 409, 'Email is already in use', 'EMAIL_TAKEN');
     return;
   }
-  if (constraint === 'users_username_unique') {
+  if (constraint === 'users_username_lower_unique') {
     sendError(res, 409, 'Username is already taken', 'USERNAME_TAKEN');
     return;
   }

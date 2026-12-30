@@ -28,7 +28,8 @@ export const signupSchema = zod.object({
 });
 
 export const loginSchema = zod.object({
-  email: emailSchema,
+  // email or username.. a username can't contain @, so the two never mix
+  identifier: zod.string().trim().toLowerCase().min(1, 'Email or username is required').max(254, 'This is too long'),
   password: zod.string().min(1, 'Password is required').max(128, 'Password is too long'),
 });
 

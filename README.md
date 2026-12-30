@@ -127,7 +127,7 @@ erDiagram
     users {
         integer id PK
         text email UK
-        text username UK
+        text username
         text password_hash
         text avatar_path "null = default avatar"
         text character_hash "null = default character"
