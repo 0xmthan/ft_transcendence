@@ -11,6 +11,9 @@ export interface SocketData {
   characterHash: string | null;
 }
 
+//what a user can change while their sockets are open
+export type UserChanges = Partial<Pick<SocketData, 'username' | 'characterHash'>>;
+
 export type GameSocketServer = Server<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
 export type ClientSocket = Socket<ClientToServerEvents, ServerToClientEvents, DefaultEventsMap, SocketData>;
 

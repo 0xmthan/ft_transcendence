@@ -30,9 +30,9 @@ export function MenuScreen({
         className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-linear-to-b from-night-950/90 via-night-950/60 to-transparent max-sm:hidden"
         aria-hidden
       />
-      <div className="relative flex min-h-6 flex-wrap items-center justify-between gap-4 pb-8">
-        <div className="flex flex-wrap items-center gap-4">{topLeft}</div>
-        <div className="flex flex-wrap items-center gap-4">{topRight}</div>
+      <div className="relative flex min-h-7 flex-wrap items-start justify-between gap-4 pb-8">
+        <div className="flex min-h-7 flex-wrap items-center gap-4">{topLeft}</div>
+        <div className="ml-auto flex flex-col items-end gap-3">{topRight}</div>
       </div>
       <nav className={`relative flex flex-1 flex-col justify-center gap-3 ${showWorld ? 'max-sm:justify-end' : ''}`}>
         {children}

@@ -9,6 +9,7 @@ import { db } from './db/index.ts';
 import { runMigrations } from './db/migrate.ts';
 import { handleApiNotFound, handleServerError } from './middleware/errorHandler.ts';
 import { attachRealtime } from './realtime/index.ts';
+import { createUsersRouter } from './users/routes/index.ts';
 
 const app: Express = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -40,7 +41,14 @@ const httpServer = http.createServer(app);
 //we are attaching a realtime server to the http server (its basically websocket) with our rules.
 const realtime = attachRealtime(httpServer);
 
-app.use('/api/auth', createAuthRouter(realtime.disconnectUser, realtime.updateUserCharacter));
+app.use(
+  '/api/auth',
+  createAuthRouter(realtime.disconnectUser, (userId, characterHash) => realtime.updateUser(userId, { characterHash })),
+);
+app.use(
+  '/api/users',
+  createUsersRouter((userId, username) => realtime.updateUser(userId, { username })),
+);
 app.use('/api', handleApiNotFound);
 app.use(handleServerError);
 

@@ -49,6 +49,7 @@ export class Players {
       }
       const frozenOut = state.health <= HEALTH.min;
       player.setLook(look);
+      player.setName(state.username);
       player.setConnected(state.connected && frozenOut === false);
       if (state.connected && frozenOut === false) {
         player.setTemperature(state.exhausted);

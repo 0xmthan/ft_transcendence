@@ -236,7 +236,7 @@ export default function App() {
   let topRight = undefined;
   if ((isSubPage === true || menu === 'main') && username !== null) {
     topRight = (
-      <>
+      <div className="flex flex-wrap items-center gap-4">
         <Link
           to={`/profile/${encodeURIComponent(username)}`}
           className="flex items-center gap-2 text-body text-snow/60 hover:text-snow focus-visible:text-snow focus-visible:underline focus-visible:outline-none"
@@ -244,10 +244,10 @@ export default function App() {
           <Avatar name={username} tone="self" />
           {username}
         </Link>
-        <Button variant="text" active={false} icon="logOut" onClick={handleLogout}>
-          Log out
+        <Button variant="text" active={false} onClick={handleLogout}>
+          <Icon name="logOut" label="Log out" className="size-5" />
         </Button>
-      </>
+      </div>
     );
   }
 
@@ -382,7 +382,7 @@ export default function App() {
                 </RequireAuth>
               }
             />
-            <Route path="/profile/:username" element={<ProfilePage currentUsername={username} />} />
+            <Route path="/profile/:username" element={<ProfilePage currentUserId={userId} />} />
             <Route
               path="/friends"
               element={

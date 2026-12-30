@@ -1,7 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
 import { REALTIME, type RoomResult } from '@ft/shared';
-import { authenticateSocket, type GameSocketServer } from './auth.ts';
+import { authenticateSocket, type GameSocketServer, type UserChanges } from './auth.ts';
 import { createRoomManager, type RoomManager } from './rooms/index.ts';
 
 const MAX_SOCKET_PAYLOAD_BYTES = 16 * 1024;
@@ -9,7 +9,7 @@ const MAX_SOCKET_PAYLOAD_BYTES = 16 * 1024;
 export interface RealtimeHandle {
   close: () => void;
   disconnectUser: (userId: number) => void;
-  updateUserCharacter: (userId: number, characterHash: string | null) => void;
+  updateUser: (userId: number, changes: UserChanges) => void;
   endMatch: (roomCode: string) => boolean;
 }
 
@@ -37,12 +37,12 @@ function disconnectUserSockets(socketServer: GameSocketServer, roomManager: Room
   roomManager.removeUserFromRoom(userId);
 }
 
-//updates characterHash on all connected sockets for this user and in their active room if they are in one
-function updateUserSocketsCharacter(
+//updates the username or characterHash on all connected sockets for this user and in their active room if they are in one
+function updateUserSockets(
   socketServer: GameSocketServer,
   roomManager: RoomManager,
   userId: number,
-  characterHash: string | null,
+  changes: UserChanges,
 ): void {
   const sockets = Array.from(socketServer.sockets.sockets.values());
   let index = 0;
@@ -50,11 +50,11 @@ function updateUserSocketsCharacter(
     const clientSocket = sockets[index];
     index++;
     if (clientSocket.data.userId === userId) {
-      clientSocket.data.characterHash = characterHash;
+      Object.assign(clientSocket.data, changes);
     }
   }
 
-  roomManager.updatePlayerCharacter(userId, characterHash);
+  roomManager.updatePlayer(userId, changes);
 }
 
 //this registers event handlers for every client that connects to the websocket server
@@ -220,8 +220,8 @@ export function attachRealtime(httpServer: HttpServer): RealtimeHandle {
     disconnectUser: (userId) => {
       disconnectUserSockets(socketServer, roomManager, userId);
     },
-    updateUserCharacter: (userId, characterHash) => {
-      updateUserSocketsCharacter(socketServer, roomManager, userId, characterHash);
+    updateUser: (userId, changes) => {
+      updateUserSockets(socketServer, roomManager, userId, changes);
     },
     endMatch: (roomCode) => roomManager.endMatch(roomCode),
   };

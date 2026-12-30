@@ -1,7 +1,7 @@
 import * as zod from 'zod';
 
 // shared contract for auth inputs; these zod schemas actually run at runtime.
-// emailSchema and usernameSchema are internal helpers; signupSchema and loginSchema are exported for backend and frontend.
+// emailSchema is an internal helper; the others are exported for backend and frontend.
 
 const emailSchema = zod
   .string()
@@ -10,7 +10,7 @@ const emailSchema = zod
   .max(254, 'Email is too long')
   .pipe(zod.email('Invalid email address'));
 
-const usernameSchema = zod
+export const usernameSchema = zod
   .string()
   .trim()
   .min(3, 'Username must be at least 3 characters')
@@ -33,6 +33,8 @@ export const loginSchema = zod.object({
   password: zod.string().min(1, 'Password is required').max(128, 'Password is too long'),
 });
 
+export const updateUsernameSchema = zod.object({ username: usernameSchema });
+
 export const updateCharacterSchema = zod.object({
   characterHash: zod
     .string()
@@ -47,6 +49,7 @@ export const updateCharacterSchema = zod.object({
 
 export type SignupInput = zod.infer<typeof signupSchema>;
 export type LoginInput = zod.infer<typeof loginSchema>;
+export type UpdateUsernameInput = zod.infer<typeof updateUsernameSchema>;
 export type UpdateCharacterInput = zod.infer<typeof updateCharacterSchema>;
 
 export interface AuthUser {
@@ -59,6 +62,16 @@ export interface AuthUser {
 
 export interface AuthResponse {
   user: AuthUser;
+}
+
+export interface PublicProfile {
+  id: number;
+  username: string;
+  createdAt: string;
+}
+
+export interface ProfileResponse {
+  profile: PublicProfile;
 }
 
 export interface ApiErrorResponse {
