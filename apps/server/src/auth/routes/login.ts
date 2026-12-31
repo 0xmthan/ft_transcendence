@@ -1,17 +1,17 @@
 import type { Request, Response } from 'express';
 import argon2 from 'argon2';
 import { eq, or } from 'drizzle-orm';
-import { loginSchema, type AuthResponse } from '@ft/shared';
+import { loginSchema, type LoginResponse } from '@ft/shared';
 import { db } from '../../db/index.ts';
 import { lower, users } from '../../db/schema.ts';
-import { setSessionCookie, signSessionToken } from '../jwt.ts';
 import { sendError, sendValidationError, toAuthUser } from './helpers.ts';
+import { issueUserSession, startTwoFactorChallenge } from './twoFactor.ts';
 
 //this handles the login route
 //safeParse validates req.body without throwing and normalizes the email or username (trim + lowercase)
 //we select the full user row because argon2.verify needs passwordHash; toAuthUser strips it before sending
 //both missing user and wrong password return the same 401 message to prevent user enumeration
-//on success, it signs a session JWT, sets the httpOnly cookie, and returns 200 with the user
+//on success, it either starts a pending 2fa challenge (without a session cookie) or sets the session cookie
 export async function handleLogin(req: Request, res: Response): Promise<void> {
   const parsed = loginSchema.safeParse(req.body);
   if (parsed.success === false) {
@@ -44,9 +44,16 @@ export async function handleLogin(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const token = await signSessionToken(user.id);
-  setSessionCookie(res, req, token);
+  // never issue a full session cookie before the second factor is verified
+  if (user.totpEnabled === true) {
+    await startTwoFactorChallenge(res, req, user.id);
+    const challengeBody: LoginResponse = { requiresTwoFactor: true };
+    res.status(200).json(challengeBody);
+    return;
+  }
 
-  const body: AuthResponse = { user: toAuthUser(user) };
+  await issueUserSession(res, req, user.id);
+
+  const body: LoginResponse = { user: toAuthUser(user) };
   res.status(200).json(body);
 }
