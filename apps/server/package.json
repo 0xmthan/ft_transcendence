@@ -7,6 +7,7 @@
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
     "build": "tsc",
+    "test": "node --test test/*.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"
