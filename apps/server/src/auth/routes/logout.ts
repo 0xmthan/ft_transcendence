@@ -1,9 +1,16 @@
 import type { Request, RequestHandler, Response } from 'express';
-import { SESSION_COOKIE_NAME, clearPendingTwoFactorCookie, clearSessionCookie, verifySessionToken } from '../jwt.ts';
+import {
+  SESSION_COOKIE_NAME,
+  clearOAuthPendingCookie,
+  clearOAuthStateCookie,
+  clearPendingTwoFactorCookie,
+  clearSessionCookie,
+  verifySessionToken,
+} from '../jwt.ts';
 
 //this handles the logout route
 //if a valid session cookie is present, it disconnects the user's open realtime sockets
-//it clears the session and pending 2fa cookies
+//it clears the session and any pending auth flow cookies
 //then sends a 200 response
 export function createLogoutHandler(onLogout?: (userId: number) => void): RequestHandler {
   return async (req: Request, res: Response): Promise<void> => {
@@ -20,6 +27,8 @@ export function createLogoutHandler(onLogout?: (userId: number) => void): Reques
 
     clearSessionCookie(res, req);
     clearPendingTwoFactorCookie(res, req);
+    clearOAuthStateCookie(res, req);
+    clearOAuthPendingCookie(res, req);
     res.status(200).json({ ok: true });
   };
 }
