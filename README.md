@@ -46,6 +46,24 @@ To test art and mechanics without a server, database or login, run only the clie
 pnpm --filter @ft/client dev
 ```
 
+### GitHub OAuth Setup
+
+GitHub sign-in is optional; if its credentials are left empty, the server starts normally and standard email/password authentication keeps working.
+
+1. Open GitHub **Settings → Developer settings → OAuth Apps → New OAuth App**.
+2. Set the **Homepage URL** and **Authorization callback URL** to match your environment:
+   - Local development (`pnpm dev`): `http://localhost:5173/api/auth/github/callback`
+   - Docker / HTTPS default: `https://localhost/api/auth/github/callback` (or `https://localhost:<HTTPS_PORT>/api/auth/github/callback` when using a custom `HTTPS_PORT`)
+3. Copy the generated Client ID and Client Secret into your local `.env` (never commit `.env`; keep `.env.example` empty):
+
+```env
+GITHUB_CLIENT_ID=your-github-oauth-client-id
+GITHUB_CLIENT_SECRET=your-github-oauth-client-secret
+GITHUB_CALLBACK_URL=https://localhost/api/auth/github/callback
+```
+
+If `GITHUB_CALLBACK_URL` is omitted, the server derives `<protocol>://<host>/api/auth/github/callback` from the incoming request headers behind nginx.
+
 ## Team Information
 
 There are four of us, so everyone is a Developer and three members also hold one extra role, as the subject allows for a 4-person team. The full scope of each role and how it maps to our workflow is in [#20](https://github.com/0xmthan/ft_transcendence/issues/20).
@@ -116,6 +134,7 @@ config:
 ---
 %%{init: {"er": {"layoutDirection": "LR"}}}%%
 erDiagram
+    users ||--o{ user_recovery_codes : "user_id"
     users ||--o{ friendships : "requester_id"
     users ||--o{ friendships : "addressee_id"
     matches ||--o{ match_players : "match_id"
@@ -128,11 +147,22 @@ erDiagram
         integer id PK
         text email UK
         text username
-        text password_hash
+        text password_hash "null for OAuth-only accounts"
+        text github_id UK "null if not linked with GitHub"
+        text totp_secret "encrypted TOTP secret, null when 2FA is not set up"
+        boolean totp_enabled "true only after first valid code check"
+        integer totp_last_step "last accepted 30s TOTP step"
         text avatar_path "null = default avatar"
         text character_hash "null = default character"
         timestamptz created_at
         timestamptz updated_at
+    }
+    user_recovery_codes {
+        integer id PK
+        integer user_id FK
+        text code_hash "HMAC-SHA256 hash of a one-time recovery code"
+        timestamptz used_at "set when the code is consumed"
+        timestamptz created_at
     }
     friendships {
         integer id PK
@@ -185,25 +215,27 @@ erDiagram
 
 <!-- db-diagram:end -->
 
-| Table           | What it stores                                                                                                                                                       |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`         | Account and profile. `avatar_path` is a file name the server makes; `null` shows the default avatar.                                                                 |
-| `friendships`   | One row per pair of users. `pending` until the addressee accepts; a declined or cancelled request is deleted, so they can ask again later.                           |
-| `matches`       | One finished match: mode, start, end and length. `game_id` is the id the game server gave the match, so the same match can't be saved twice.                        |
-| `match_players` | One row per player in a match: their result and what they did in it. Players who leave early get `left_early` and a loss.                                           |
-| `user_stats`    | Lifetime totals and XP (level = `floor(xp / 200)`). Created on the user's first finished match; no row means nothing played yet.                                    |
-| `user_badges`   | Unlocked badges: `keeper_of_the_flame`, `wood_hoarder`, `frost_hunter`, `rescuer`, `snowball_sharpshooter`. Names, rules and icons live in code.                    |
+| Table                 | What it stores                                                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`               | Account, profile, optional `github_id` for OAuth 2.0 accounts (nullable `password_hash`), and 2FA fields (`totp_secret`, `totp_enabled`, `totp_last_step`). `avatar_path` `null` = default avatar. |
+| `user_recovery_codes` | One-time 2FA backup codes stored as keyed HMAC-SHA256 hashes; `used_at` is set atomically when consumed.                                                                                          |
+| `friendships`         | One row per pair of users. `pending` until the addressee accepts; a declined or cancelled request is deleted, so they can ask again later.                                                        |
+| `matches`             | One finished match: mode, start, end and length. `game_id` is the id the game server gave the match, so the same match can't be saved twice.                                                      |
+| `match_players`       | One row per player in a match: their result and what they did in it. Players who leave early get `left_early` and a loss.                                                                         |
+| `user_stats`          | Lifetime totals and XP (level = `floor(xp / 200)`). Created on the user's first finished match; no row means nothing played yet.                                                                  |
+| `user_badges`         | Unlocked badges: `keeper_of_the_flame`, `wood_hoarder`, `frost_hunter`, `rescuer`, `snowball_sharpshooter`. Names, rules and icons live in code.                                                  |
 
 **Rules the database enforces**
 
+- Every user has at least one sign-in method (`password_hash IS NOT NULL OR github_id IS NOT NULL`), and 2FA cannot be enabled without an encrypted secret (`NOT totp_enabled OR totp_secret IS NOT NULL`).
 - No friending yourself (`requester_id <> addressee_id`), and one row per pair in either direction: a unique index on `(least(a, b), greatest(a, b))` also stops two people sending each other a request at the same time.
 - `accepted_at` is set exactly when `status` is `accepted`.
 - A user is in a match at most once (`match_id`, `user_id` unique), and the same badge can't be unlocked twice (primary key `user_id`, `badge`).
 - Counts and XP can't be negative, wins can't exceed matches played, a match can't end before it starts, and a player who left early has `xp_earned = 0`.
 
-**Deleting a user** removes their friendships, stats and badges (`ON DELETE CASCADE`). Their `match_players` rows stay with `user_id` set to `null`, so the other players keep the match in their history. Deleting a match removes its `match_players` rows and keeps any badges unlocked in it (`match_id` set to `null`).
+**Deleting a user** removes their recovery codes, friendships, stats and badges (`ON DELETE CASCADE`). Their `match_players` rows stay with `user_id` set to `null`, so the other players keep the match in their history. Deleting a match removes its `match_players` rows and keeps any badges unlocked in it (`match_id` set to `null`).
 
-**Indexes** besides primary and unique keys: `friendships(requester_id)` and `friendships(addressee_id)` for the friend list and requests, `match_players(user_id)` for match history, `matches(ended_at)`, and `user_stats(xp DESC, user_id)` and `user_stats(wins DESC, user_id)` for the leaderboards, where `user_id` keeps tied ranks in a fixed order.
+**Indexes** besides primary and unique keys: `user_recovery_codes(user_id)` for backup code lookup, `friendships(requester_id)` and `friendships(addressee_id)` for the friend list and requests, `match_players(user_id)` for match history, `matches(ended_at)`, and `user_stats(xp DESC, user_id)` and `user_stats(wins DESC, user_id)` for the leaderboards, where `user_id` keeps tied ranks in a fixed order.
 
 ## Features List
 

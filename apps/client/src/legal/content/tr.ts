@@ -11,6 +11,8 @@ export const tr: LegalDocuments = {
         items: [
           'Kayıt sırasında girilen e-posta adresi ve seçilen kullanıcı adı (3 ila 20 karakter).',
           'Yalnızca argon2 ile tuzlanmış özet (hash) olarak saklanan şifreniz (şifrenin düz metin hâli hiçbir zaman kaydedilmez ve API tarafından döndürülmez).',
+          'GitHub (OAuth 2.0) ile giriş yaparsanız read:user ve user:email izinlerini isteriz; GitHub sayısal kullanıcı kimliğinizi, GitHub kullanıcı adınızı (ilk kullanıcı adınız veya başlangıç önerisi olarak) ve doğrulanmış birincil e-posta adresinizi alırız. Giriş tamamlandıktan sonra GitHub erişim belirtecinizi (access token) saklamayız.',
+          'İki adımlı doğrulamayı (2FA) açarsanız TOTP gizli anahtarınızı şifreli olarak (AES-256-GCM), kod tekrarını engellemek için son kabul edilen 30 saniyelik adımı ve tek kullanımlık kurtarma kodlarınızın HMAC-SHA256 özetlerini saklarız.',
           'Hesabın oluşturulma zamanı, karakterinizin görünümü ve özellikler eklendikçe isteğe bağlı profil bilgileri, yüklenen avatarlar ve arkadaşlık ilişkileri.',
         ],
       },
@@ -24,7 +26,8 @@ export const tr: LegalDocuments = {
       {
         heading: 'Çerezler ve Tarayıcı Depolaması',
         paragraphs: [
-          'Sayfa yenilendiğinde oturumunuzun açık kalması için "session" adlı, kesinlikle gerekli tek bir oturum çerezi kullanırız. Bu çerez 7 gün geçerli, imzalı bir JWT içerir; sayfadaki betiklerin okuyamaması için HttpOnly ve SameSite=Lax (HTTPS üzerinde ayrıca Secure) olarak ayarlanmıştır.',
+          'Sayfa yenilendiğinde oturumunuzun açık kalması için "session" adlı, kesinlikle gerekli bir oturum çerezi kullanırız. Bu çerez 7 gün geçerli, imzalı bir JWT içerir; sayfadaki betiklerin okuyamaması için HttpOnly ve SameSite=Lax (HTTPS üzerinde ayrıca Secure) olarak ayarlanmıştır.',
+          'GitHub ile giriş ve 2FA doğrulaması sırasında kısa ömürlü HttpOnly, SameSite=Lax çerezleri de kullanılır (CSRF koruması için "oauth_state", kullanıcı adı seçerken "oauth_pending" ve ikinci adım doğrulanana kadar "pending_2fa"). Bu çerezler adım tamamlandığında veya süresi dolduğunda temizlenir.',
           'Tarayıcınız ayrıca dilinizi, ses ayarınızı, içinde bulunduğunuz oyunun kodunu ve hesapsız oynuyorsanız karakterinizi hatırlar. Bunlar tarayıcınızın yerel depolamasında kalır ve yalnızca sitenin çalışması için kullanılır.',
           'Reklam, pazarlama veya üçüncü taraf izleme çerezleri kullanılmaz.',
         ],
