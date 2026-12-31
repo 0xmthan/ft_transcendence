@@ -333,6 +333,11 @@ export function createGithubHandlers(options: GithubRouteOptions = {}): GithubHa
             .where(eq(users.githubId, payload.githubId))
             .limit(1);
           if (raceRows[0] !== undefined) {
+            // never bypass 2fa if this github account enabled 2fa while an older pending cookie was still open
+            if (raceRows[0].totpEnabled === true) {
+              sendError(res, 409, 'Account already exists', 'CONFLICT');
+              return;
+            }
             await issueUserSession(res, req, raceRows[0].id);
             const body: AuthResponse = { user: toAuthUser(raceRows[0]) };
             res.status(200).json(body);

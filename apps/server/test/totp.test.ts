@@ -51,7 +51,15 @@ describe('totp crypto, recovery codes, rate limiting, and token isolation', () =
     assert.equal(verifyTotpCode(secret, currCode, { nowMs }), step);
     assert.equal(verifyTotpCode(secret, nextCode, { nowMs }), step + 1);
     assert.equal(verifyTotpCode(secret, oldCode, { nowMs }), null);
-    assert.equal(verifyTotpCode(secret, '000000', { nowMs }), currCode === '000000' ? step : null);
+
+    const acceptedCodes = new Set([prevCode, currCode, nextCode]);
+    let invalidCode = '000000';
+    let candidate = 0;
+    while (acceptedCodes.has(invalidCode) === true) {
+      candidate++;
+      invalidCode = String(candidate).padStart(6, '0');
+    }
+    assert.equal(verifyTotpCode(secret, invalidCode, { nowMs }), null);
 
     // replay protection: step equal to or below lastAcceptedStep must fail
     assert.equal(verifyTotpCode(secret, currCode, { nowMs, lastAcceptedStep: step }), null);

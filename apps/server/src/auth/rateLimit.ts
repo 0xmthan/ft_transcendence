@@ -62,6 +62,16 @@ export class AttemptLimiter {
     existing.failures = existing.failures + 1;
   }
 
+  // synchronously check and reserve an attempt before any async work so concurrent bursts cannot bypass the limit
+  consumeAttempt(key: string, nowMs: number = Date.now()): RateLimitStatus {
+    const status = this.check(key, nowMs);
+    if (status.limited === true) {
+      return status;
+    }
+    this.recordFailure(key, nowMs);
+    return status;
+  }
+
   reset(key: string): void {
     this.records.delete(key);
   }

@@ -135,15 +135,22 @@ export async function handleTwoFactorEnable(req: Request, res: Response): Promis
   }
 
   const limitKey = `2fa:enable:${userId}`;
-  const limitStatus = twoFactorRateLimiter.check(limitKey);
-  if (limitStatus.limited === true) {
-    sendRateLimited(res, limitStatus.retryAfterSeconds);
+  const preCheck = twoFactorRateLimiter.check(limitKey);
+  if (preCheck.limited === true) {
+    sendRateLimited(res, preCheck.retryAfterSeconds);
     return;
   }
 
   const parsed = enableTwoFactorSchema.safeParse(req.body);
   if (parsed.success === false) {
     sendValidationError(res, parsed.error.issues);
+    return;
+  }
+
+  // reserve the attempt synchronously before any await so parallel requests cannot race past the limit
+  const limitStatus = twoFactorRateLimiter.consumeAttempt(limitKey);
+  if (limitStatus.limited === true) {
+    sendRateLimited(res, limitStatus.retryAfterSeconds);
     return;
   }
 
@@ -165,7 +172,6 @@ export async function handleTwoFactorEnable(req: Request, res: Response): Promis
   const plainSecret = decryptTotpSecret(user.totpSecret);
   const matchedStep = verifyTotpCode(plainSecret, parsed.data.code);
   if (matchedStep === null) {
-    twoFactorRateLimiter.recordFailure(limitKey);
     sendError(res, 400, 'Invalid verification code', 'INVALID_TWO_FACTOR_CODE');
     return;
   }
@@ -211,15 +217,21 @@ export async function handleTwoFactorDisable(req: Request, res: Response): Promi
   }
 
   const limitKey = `2fa:disable:${userId}`;
-  const limitStatus = twoFactorRateLimiter.check(limitKey);
-  if (limitStatus.limited === true) {
-    sendRateLimited(res, limitStatus.retryAfterSeconds);
+  const preCheck = twoFactorRateLimiter.check(limitKey);
+  if (preCheck.limited === true) {
+    sendRateLimited(res, preCheck.retryAfterSeconds);
     return;
   }
 
   const parsed = disableTwoFactorSchema.safeParse(req.body);
   if (parsed.success === false) {
     sendValidationError(res, parsed.error.issues);
+    return;
+  }
+
+  const limitStatus = twoFactorRateLimiter.consumeAttempt(limitKey);
+  if (limitStatus.limited === true) {
+    sendRateLimited(res, limitStatus.retryAfterSeconds);
     return;
   }
 
@@ -240,7 +252,6 @@ export async function handleTwoFactorDisable(req: Request, res: Response): Promi
   if (isSixDigitCode === true) {
     const plainSecret = decryptTotpSecret(user.totpSecret);
     if (verifyTotpCode(plainSecret, code) === null) {
-      twoFactorRateLimiter.recordFailure(limitKey);
       sendError(res, 400, 'Invalid verification code', 'INVALID_TWO_FACTOR_CODE');
       return;
     }
@@ -279,7 +290,6 @@ export async function handleTwoFactorDisable(req: Request, res: Response): Promi
   });
 
   if (result === 'invalid_code') {
-    twoFactorRateLimiter.recordFailure(limitKey);
     sendError(res, 400, 'Invalid verification code', 'INVALID_TWO_FACTOR_CODE');
     return;
   }
@@ -333,15 +343,21 @@ export async function handleTwoFactorVerify(req: Request, res: Response): Promis
   }
 
   const limitKey = `2fa:verify:${userId}`;
-  const limitStatus = twoFactorRateLimiter.check(limitKey);
-  if (limitStatus.limited === true) {
-    sendRateLimited(res, limitStatus.retryAfterSeconds);
+  const preCheck = twoFactorRateLimiter.check(limitKey);
+  if (preCheck.limited === true) {
+    sendRateLimited(res, preCheck.retryAfterSeconds);
     return;
   }
 
   const parsed = verifyTwoFactorSchema.safeParse(req.body);
   if (parsed.success === false) {
     sendValidationError(res, parsed.error.issues);
+    return;
+  }
+
+  const limitStatus = twoFactorRateLimiter.consumeAttempt(limitKey);
+  if (limitStatus.limited === true) {
+    sendRateLimited(res, limitStatus.retryAfterSeconds);
     return;
   }
 
@@ -378,7 +394,6 @@ export async function handleTwoFactorVerify(req: Request, res: Response): Promis
   }
 
   if (verified === false) {
-    twoFactorRateLimiter.recordFailure(limitKey);
     sendError(res, 401, 'Invalid verification code', 'INVALID_TWO_FACTOR_CODE');
     return;
   }
