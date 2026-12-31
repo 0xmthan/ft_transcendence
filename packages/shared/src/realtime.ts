@@ -2,6 +2,7 @@ import * as zod from 'zod';
 import { validationCode } from './auth.ts';
 import type { DuelState } from './duel.ts';
 import type { BossProgressState, EnemyState } from './enemy.ts';
+import type { FriendUser, JoinAnswer } from './friends.ts';
 import type { PlayerInteractionState } from './interaction.ts';
 import type { MatchResult, RoundState } from './round.ts';
 import type { SnowballHitEvent, SnowballState, ThrowSnowballPayload } from './snowball.ts';
@@ -94,6 +95,7 @@ export interface PlayerInventory {
 export interface PlayerState {
   userId: number;
   username: string;
+  avatar: string | null;
   characterHash: string | null;
   x: number;
   y: number;
@@ -194,4 +196,8 @@ export interface ServerToClientEvents {
   'snowball:hit': (event: SnowballHitEvent) => void;
   'room:closed': (payload: { reason: RoomCloseReason }) => void;
   'room:ended': (result: MatchResult) => void;
+  // a request, a friend or their status.. the client asks for the list again
+  'friends:changed': () => void;
+  'friend:join_request': (user: FriendUser) => void;
+  'friend:join_answer': (answer: JoinAnswer) => void;
 }

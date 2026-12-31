@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { REALTIME, roomCodeSchema, type RoomState } from '@ft/shared';
 import { toValidationMessage } from '../auth/apiErrors.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
@@ -10,6 +10,7 @@ import Card from './Card.tsx';
 import Icon from './Icon.tsx';
 import Input from './Input.tsx';
 import Tooltip from './Tooltip.tsx';
+import { useCopy } from './useCopy.ts';
 
 export function RoomMessage({ children }: { children: MessageKey | null }) {
   return (
@@ -88,24 +89,9 @@ export function RoomPanel({
   onResume: () => void;
   onLeave: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopy(room.code);
   const playing = room.phase === 'playing';
   const problem = startProblem(room, userId);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(room.code);
-      setCopied(true);
-    } catch {
-      setCopied(false); // not allowed by the browser.. the code can still be selected by hand
-    }
-  };
 
   return (
     <>
@@ -140,7 +126,11 @@ export function RoomPanel({
             const self = player.userId === userId;
             return (
               <li key={player.userId} className="flex items-center gap-3">
-                <Avatar name={player.username} tone={!player.connected ? 'away' : self ? 'self' : 'other'} />
+                <Avatar
+                  name={player.username}
+                  avatar={player.avatar}
+                  tone={!player.connected ? 'away' : self ? 'self' : 'other'}
+                />
                 <span className={`flex-1 ${player.connected ? '' : 'text-snow/60'}`}>{player.username}</span>
                 {player.userId === room.hostUserId && (
                   <Icon name="crown" label={t('room.host')} className="size-4 text-fire-300" />

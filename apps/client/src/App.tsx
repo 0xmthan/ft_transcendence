@@ -3,6 +3,9 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-r
 import type { RoomState } from '@ft/shared';
 import { useLogout, useMe } from './auth/useAuth.ts';
 import { useCharacter } from './character/useCharacter.ts';
+import JoinRequestToasts from './friends/JoinRequestToasts.tsx';
+import { useFriends } from './friends/useFriends.ts';
+import { useJoinRequests } from './friends/useJoinRequests.ts';
 import { DebugWorld } from './game/debug/DebugWorld.ts';
 import Game from './game/Game.tsx';
 import { t, useLanguage } from './i18n/index.ts';
@@ -54,6 +57,8 @@ export default function App() {
   const connection = useConnection(userId);
   const { room, pending, message, clearMessage, notices, dismissNotice, create, join, start, playAgain, leave } =
     useRoom(userId);
+  const friends = useFriends(userId);
+  const requestCount = friends.data?.incoming.length ?? 0;
   const roomDisabled = pending || connection !== 'connected';
   // development only: a local world that needs no login, server or database
   const [debugWorld, setDebugWorld] = useState<DebugWorld | null>(null);
@@ -139,6 +144,11 @@ export default function App() {
   const openRoom = async (enter: () => Promise<boolean>) => {
     if (await enter()) setMenu('room');
   };
+
+  const joining = useJoinRequests(userId, room !== null, (code) => {
+    navigate('/');
+    void openRoom(() => join(code));
+  });
 
   const leaveRoom = () => {
     leave();
@@ -226,6 +236,7 @@ export default function App() {
         {username !== null && (
           <Button variant="text" active={false} icon="users" onClick={() => navigate('/friends')}>
             {t('menu.friends')}
+            {requestCount > 0 && ` (${requestCount})`}
           </Button>
         )}
       </>
@@ -235,18 +246,18 @@ export default function App() {
   let topRight = undefined;
   if ((isSubPage === true || menu === 'main') && username !== null) {
     topRight = (
-      <>
+      <div className="flex flex-wrap items-center gap-4">
         <Link
           to={`/profile/${encodeURIComponent(username)}`}
           className="flex items-center gap-2 text-body text-snow/60 hover:text-snow focus-visible:text-snow focus-visible:underline focus-visible:outline-none"
         >
-          <Avatar name={username} tone="self" />
+          <Avatar name={username} avatar={me.data?.avatar ?? null} tone="self" />
           {username}
         </Link>
-        <Button variant="text" active={false} icon="logOut" onClick={handleLogout}>
-          {t('menu.logOut')}
+        <Button variant="text" active={false} onClick={handleLogout}>
+          <Icon name="logOut" label={t('menu.logOut')} className="size-5" />
         </Button>
-      </>
+      </div>
     );
   }
 
@@ -361,10 +372,17 @@ export default function App() {
           topRight={
             <>
               {topRight}
-              <LanguageSelect />
-              <Button variant="text" active={false} icon={sound.muted ? 'volumeOff' : 'volume'} onClick={sound.toggle}>
-                {sound.muted ? t('app.soundOff') : t('app.soundOn')}
-              </Button>
+              <div className="flex items-center gap-4">
+                <LanguageSelect />
+                <Button
+                  variant="text"
+                  active={false}
+                  icon={sound.muted ? 'volumeOff' : 'volume'}
+                  onClick={sound.toggle}
+                >
+                  {sound.muted ? t('app.soundOff') : t('app.soundOn')}
+                </Button>
+              </div>
             </>
           }
           footer={<LegalFooter />}
@@ -382,12 +400,12 @@ export default function App() {
                 </RequireAuth>
               }
             />
-            <Route path="/profile/:username" element={<ProfilePage currentUsername={username} />} />
+            <Route path="/profile/:username" element={<ProfilePage currentUserId={userId} />} />
             <Route
               path="/friends"
               element={
                 <RequireAuth checking={checking} loggedIn={username !== null}>
-                  <FriendsPage />
+                  <FriendsPage query={friends} joining={joining} inRoom={room !== null} />
                 </RequireAuth>
               }
             />
@@ -396,6 +414,7 @@ export default function App() {
         </MenuScreen>
       </div>
       <RoomNotices notices={notices} belowHud={!overlayOpen && room !== null} onDone={dismissNotice} />
+      {username !== null && <JoinRequestToasts joining={joining} />}
       {username !== null && <PingBadge status={connection} position={pingPosition} />}
       {import.meta.env.DEV && debugWorld !== null && !overlayOpen && legalPage === null && (
         <DebugPanel world={debugWorld} />

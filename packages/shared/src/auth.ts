@@ -2,6 +2,8 @@ import * as zod from 'zod';
 
 // the texts of these schemas are codes: the client shows them in the player's language
 export type ValidationCode =
+  | 'IDENTIFIER_REQUIRED'
+  | 'IDENTIFIER_TOO_LONG'
   | 'EMAIL_INVALID'
   | 'EMAIL_TOO_LONG'
   | 'USERNAME_TOO_SHORT'
@@ -17,7 +19,7 @@ export type ValidationCode =
 export const validationCode = (code: ValidationCode) => code;
 
 // shared contract for auth inputs; these zod schemas actually run at runtime.
-// emailSchema and usernameSchema are internal helpers; signupSchema and loginSchema are exported for backend and frontend.
+// emailSchema is an internal helper; the others are exported for backend and frontend.
 
 const emailSchema = zod
   .string()
@@ -26,7 +28,7 @@ const emailSchema = zod
   .max(254, validationCode('EMAIL_TOO_LONG'))
   .pipe(zod.email(validationCode('EMAIL_INVALID')));
 
-const usernameSchema = zod
+export const usernameSchema = zod
   .string()
   .trim()
   .min(3, validationCode('USERNAME_TOO_SHORT'))
@@ -44,9 +46,17 @@ export const signupSchema = zod.object({
 });
 
 export const loginSchema = zod.object({
-  email: emailSchema,
+  // email or username.. a username can't contain @, so the two never mix
+  identifier: zod
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, validationCode('IDENTIFIER_REQUIRED'))
+    .max(254, validationCode('IDENTIFIER_TOO_LONG')),
   password: zod.string().min(1, validationCode('PASSWORD_REQUIRED')).max(128, validationCode('PASSWORD_TOO_LONG')),
 });
+
+export const updateUsernameSchema = zod.object({ username: usernameSchema });
 
 export const updateCharacterSchema = zod.object({
   characterHash: zod
@@ -62,18 +72,32 @@ export const updateCharacterSchema = zod.object({
 
 export type SignupInput = zod.infer<typeof signupSchema>;
 export type LoginInput = zod.infer<typeof loginSchema>;
+export type UpdateUsernameInput = zod.infer<typeof updateUsernameSchema>;
 export type UpdateCharacterInput = zod.infer<typeof updateCharacterSchema>;
 
 export interface AuthUser {
   id: number;
   email: string;
   username: string;
+  // file name under /api/avatars
+  avatar: string | null;
   characterHash: string | null;
   createdAt: string;
 }
 
 export interface AuthResponse {
   user: AuthUser;
+}
+
+export interface PublicProfile {
+  id: number;
+  username: string;
+  avatar: string | null;
+  createdAt: string;
+}
+
+export interface ProfileResponse {
+  profile: PublicProfile;
 }
 
 export interface ApiErrorResponse {
