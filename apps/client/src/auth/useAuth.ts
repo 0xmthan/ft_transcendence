@@ -3,10 +3,12 @@ import { isHTTPError } from 'ky';
 import type {
   AuthResponse,
   AuthUser,
+  CompleteOAuthSignupInput,
   DisableTwoFactorInput,
   EnableTwoFactorInput,
   LoginInput,
   LoginResponse,
+  OAuthPendingResponse,
   SignupInput,
   TwoFactorEnableResponse,
   TwoFactorSetupResponse,
@@ -79,6 +81,30 @@ export function useDisableTwoFactor() {
   return useMutation({
     mutationFn: (input: DisableTwoFactorInput) => api.post('auth/2fa/disable', { json: input }).json<AuthResponse>(),
     onSuccess: (body) => queryClient.setQueryData(ME, body.user),
+  });
+}
+
+export function useGithubPending(enabled: boolean) {
+  return useQuery({
+    queryKey: ['auth', 'github', 'pending'] as const,
+    queryFn: () => api.get('auth/github/pending').json<OAuthPendingResponse>(),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useCompleteGithubSignup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CompleteOAuthSignupInput) =>
+      api.post('auth/github/complete', { json: input }).json<AuthResponse>(),
+    onSuccess: (body) => queryClient.setQueryData(ME, body.user),
+  });
+}
+
+export function useCancelGithubSignup() {
+  return useMutation({
+    mutationFn: () => api.post('auth/github/cancel').json(),
   });
 }
 

@@ -71,6 +71,13 @@ export const en = {
   'twoFactor.verifyTitle': 'Two-factor verification',
   'twoFactor.verifyPrompt': 'Enter the 6-digit code from your authenticator app or a one-time recovery code.',
   'twoFactor.verifyButton': 'Verify',
+  'oauth.loading': 'Finishing GitHub sign-in…',
+  'oauth.chooseUsernameTitle': 'Choose a username',
+  'oauth.usernameTakenHint':
+    'The GitHub username “{name}” is already taken here. Pick a different username to finish creating your account.',
+  'oauth.usernameInvalidHint':
+    'Your GitHub username does not match our username rules (3–20 letters, numbers, underscores, or hyphens). Pick a username to continue.',
+  'oauth.completeSignup': 'Finish sign up',
   'avatar.label': 'Profile picture',
   'avatar.add': 'Add picture',
   'avatar.change': 'Change picture',
@@ -125,6 +132,15 @@ export const en = {
   'error.TWO_FACTOR_ALREADY_ENABLED': 'Two-factor authentication is already enabled',
   'error.TWO_FACTOR_NOT_ENABLED': 'Two-factor authentication is not enabled',
   'error.TWO_FACTOR_SETUP_REQUIRED': 'Start 2FA setup again before confirming',
+  'error.OAUTH_NOT_CONFIGURED': 'GitHub sign-in is not configured on this server',
+  'error.OAUTH_ACCESS_DENIED': 'GitHub sign-in was cancelled. You can try again anytime.',
+  'error.OAUTH_INVALID_STATE': 'GitHub sign-in could not be verified. Please try again.',
+  'error.OAUTH_PROVIDER_UNAVAILABLE': 'Could not reach GitHub right now. Try again in a moment.',
+  'error.OAUTH_PROVIDER_ERROR': 'GitHub sign-in failed. Please try again.',
+  'error.OAUTH_EMAIL_REQUIRED': 'Your GitHub account needs a verified email address to sign in.',
+  'error.OAUTH_EMAIL_CONFLICT':
+    'An account with this email already exists with a password. Log in with your password instead.',
+  'error.OAUTH_PENDING_EXPIRED': 'Your GitHub sign-up session expired. Start again with GitHub.',
 
   'validation.unknown': 'This value is not valid',
   'validation.passwordRepeat': 'Passwords do not match',

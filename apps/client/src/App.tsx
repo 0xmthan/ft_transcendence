@@ -8,7 +8,7 @@ import { useFriends } from './friends/useFriends.ts';
 import { useJoinRequests } from './friends/useJoinRequests.ts';
 import { DebugWorld } from './game/debug/DebugWorld.ts';
 import Game from './game/Game.tsx';
-import { t, useLanguage } from './i18n/index.ts';
+import { hasMessage, t, useLanguage, type MessageKey } from './i18n/index.ts';
 import LegalModal, { LegalFooter } from './legal/LegalModal.tsx';
 import FriendsPage from './pages/FriendsPage.tsx';
 import NotFoundPage from './pages/NotFoundPage.tsx';
@@ -18,7 +18,7 @@ import { cameFromApp, isSubPagePath, legalPageFromPath, routeTitle } from './pag
 import { useConnection } from './realtime/useConnection.ts';
 import { startProblem } from './realtime/startProblem.ts';
 import { forgetRoom, useRoom } from './realtime/useRoom.ts';
-import AuthPanel from './ui/AuthPanel.tsx';
+import AuthPanel, { type InitialAuthStep } from './ui/AuthPanel.tsx';
 import Avatar from './ui/Avatar.tsx';
 import Button from './ui/Button.tsx';
 import CustomisePanel from './ui/CustomisePanel.tsx';
@@ -35,7 +35,36 @@ import { useMuted } from './ui/useMuted.ts';
 
 type MenuKind = 'main' | 'auth' | 'create' | 'join' | 'room' | 'pause' | 'customise';
 
+interface OAuthCallbackState {
+  step: InitialAuthStep;
+  error: MessageKey | null;
+}
+
 const BACK: Partial<Record<MenuKind, MenuKind>> = { auth: 'main', create: 'main', join: 'main', customise: 'main' };
+
+function readOAuthCallback(search: string): OAuthCallbackState | null {
+  if (search.length === 0) {
+    return null;
+  }
+  const params = new URLSearchParams(search);
+  const rawError = params.get('oauthError');
+  if (rawError !== null && rawError.length > 0) {
+    const key = `error.${rawError}`;
+    if (hasMessage(key) === true) {
+      return { step: 'credentials', error: key };
+    }
+    return { step: 'credentials', error: 'error.OAUTH_PROVIDER_ERROR' };
+  }
+
+  const authStep = params.get('auth');
+  if (authStep === '2fa') {
+    return { step: 'twoFactor', error: null };
+  }
+  if (authStep === 'github-username') {
+    return { step: 'githubUsername', error: null };
+  }
+  return null;
+}
 
 function visibleMenu(menu: MenuKind, loggedIn: boolean, room: RoomState | null, debugging: boolean): MenuKind {
   if (debugging) return menu === 'pause' ? 'pause' : 'main';
@@ -65,11 +94,14 @@ export default function App() {
   const debugging = debugWorld !== null;
   const location = useLocation();
   const navigate = useNavigate();
+  const [oauthCallback, setOAuthCallback] = useState<OAuthCallbackState | null>(() =>
+    readOAuthCallback(location.search),
+  );
   const legalPage = legalPageFromPath(location.pathname);
   const isSubPage = isSubPagePath(location.pathname);
   const authRedirect = readAuthRedirect(location.state);
   let effectiveSelectedMenu = selectedMenu;
-  if (authRedirect !== null && username === null) {
+  if ((authRedirect !== null || oauthCallback !== null) && username === null) {
     effectiveSelectedMenu = 'auth';
   }
   const menu = visibleMenu(effectiveSelectedMenu, username !== null, room, debugging);
@@ -108,15 +140,26 @@ export default function App() {
     document.title = routeTitle(location.pathname);
   }, [location.pathname, language]);
 
+  // strip one-time oauth redirect query params after capturing them so reloads do not replay stale states
+  useEffect(() => {
+    if (location.pathname === '/' && readOAuthCallback(location.search) !== null) {
+      navigate('/', { replace: true });
+    }
+  }, [location.pathname, location.search, navigate]);
+
   const openMenu = (next: MenuKind) => {
     clearMessage();
     setMenu(next);
+    if (next !== 'auth') {
+      setOAuthCallback(null);
+    }
     if (authRedirect !== null && next !== 'auth') {
       navigate('/', { replace: true, state: null });
     }
   };
 
   const handleLoggedIn = () => {
+    setOAuthCallback(null);
     setMenu('main');
     if (authRedirect !== null) {
       navigate(authRedirect.returnTo, { replace: true });
@@ -296,7 +339,15 @@ export default function App() {
         </>
       )}
       {menu === 'customise' && <CustomisePanel character={character} onSave={() => void saveCharacter()} />}
-      {menu === 'auth' && <AuthPanel onLoggedIn={handleLoggedIn} />}
+      {menu === 'auth' && (
+        <AuthPanel
+          key={`${oauthCallback?.step ?? 'credentials'}:${oauthCallback?.error ?? ''}`}
+          initialStep={oauthCallback?.step ?? 'credentials'}
+          initialError={oauthCallback?.error ?? null}
+          onClearInitialError={() => setOAuthCallback(null)}
+          onLoggedIn={handleLoggedIn}
+        />
+      )}
       {menu === 'create' && (
         <>
           <Button onClick={() => void openRoom(() => create('coop'))} disabled={roomDisabled}>

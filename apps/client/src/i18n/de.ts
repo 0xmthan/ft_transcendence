@@ -75,6 +75,13 @@ export const de: Messages = {
   'twoFactor.verifyPrompt':
     'Gib den 6-stelligen Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.',
   'twoFactor.verifyButton': 'Bestätigen',
+  'oauth.loading': 'GitHub-Anmeldung wird abgeschlossen…',
+  'oauth.chooseUsernameTitle': 'Benutzernamen wählen',
+  'oauth.usernameTakenHint':
+    'Der GitHub-Name „{name}“ ist hier schon vergeben. Wähle einen anderen Benutzernamen, um dein Konto zu erstellen.',
+  'oauth.usernameInvalidHint':
+    'Dein GitHub-Name passt nicht zu unseren Regeln (3–20 Buchstaben ohne Umlaute, Zahlen, Unterstriche oder Bindestriche). Wähle einen Benutzernamen, um fortzufahren.',
+  'oauth.completeSignup': 'Registrierung abschließen',
   'avatar.label': 'Profilbild',
   'avatar.add': 'Bild hinzufügen',
   'avatar.change': 'Bild ändern',
@@ -129,6 +136,15 @@ export const de: Messages = {
   'error.TWO_FACTOR_ALREADY_ENABLED': 'Zwei-Faktor-Authentifizierung ist bereits aktiv',
   'error.TWO_FACTOR_NOT_ENABLED': 'Zwei-Faktor-Authentifizierung ist nicht aktiv',
   'error.TWO_FACTOR_SETUP_REQUIRED': 'Starte die 2FA-Einrichtung vor der Bestätigung erneut',
+  'error.OAUTH_NOT_CONFIGURED': 'Die GitHub-Anmeldung ist auf diesem Server nicht eingerichtet',
+  'error.OAUTH_ACCESS_DENIED': 'Die GitHub-Anmeldung wurde abgebrochen. Du kannst es jederzeit erneut versuchen.',
+  'error.OAUTH_INVALID_STATE': 'Die GitHub-Anmeldung konnte nicht überprüft werden. Versuch es erneut.',
+  'error.OAUTH_PROVIDER_UNAVAILABLE': 'GitHub ist gerade nicht erreichbar. Versuch es gleich noch einmal.',
+  'error.OAUTH_PROVIDER_ERROR': 'Die GitHub-Anmeldung ist fehlgeschlagen. Versuch es erneut.',
+  'error.OAUTH_EMAIL_REQUIRED': 'Dein GitHub-Konto braucht eine bestätigte E-Mail-Adresse für die Anmeldung.',
+  'error.OAUTH_EMAIL_CONFLICT':
+    'Für diese E-Mail existiert bereits ein Konto mit Passwort. Melde dich mit deinem Passwort an.',
+  'error.OAUTH_PENDING_EXPIRED': 'Deine GitHub-Registrierung ist abgelaufen. Starte erneut mit GitHub.',
 
   'validation.unknown': 'Dieser Wert ist ungültig',
   'validation.passwordRepeat': 'Die Passwörter stimmen nicht überein',

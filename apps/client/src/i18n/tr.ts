@@ -71,6 +71,13 @@ export const tr: Messages = {
   'twoFactor.verifyTitle': 'İki adımlı doğrulama',
   'twoFactor.verifyPrompt': 'Doğrulayıcı uygulamandaki 6 haneli kodu veya tek kullanımlık bir kurtarma kodunu gir.',
   'twoFactor.verifyButton': 'Doğrula',
+  'oauth.loading': 'GitHub girişi tamamlanıyor…',
+  'oauth.chooseUsernameTitle': 'Kullanıcı adı seç',
+  'oauth.usernameTakenHint':
+    '“{name}” GitHub kullanıcı adı burada zaten alınmış. Hesabını tamamlamak için başka bir kullanıcı adı seç.',
+  'oauth.usernameInvalidHint':
+    'GitHub kullanıcı adın buradaki kurallara uymuyor (3–20 İngilizce harf, rakam, alt çizgi veya tire). Devam etmek için yeni bir kullanıcı adı seç.',
+  'oauth.completeSignup': 'Kaydı tamamla',
   'avatar.label': 'Profil fotoğrafı',
   'avatar.add': 'Fotoğraf ekle',
   'avatar.change': 'Fotoğrafı değiştir',
@@ -125,6 +132,14 @@ export const tr: Messages = {
   'error.TWO_FACTOR_ALREADY_ENABLED': 'İki adımlı doğrulama zaten açık',
   'error.TWO_FACTOR_NOT_ENABLED': 'İki adımlı doğrulama açık değil',
   'error.TWO_FACTOR_SETUP_REQUIRED': 'Onaylamadan önce 2FA kurulumunu yeniden başlat',
+  'error.OAUTH_NOT_CONFIGURED': 'Bu sunucuda GitHub ile giriş yapılandırılmamış',
+  'error.OAUTH_ACCESS_DENIED': 'GitHub izni reddedildi. İstediğin zaman tekrar deneyebilirsin.',
+  'error.OAUTH_INVALID_STATE': 'GitHub girişi doğrulanamadı. Lütfen tekrar dene.',
+  'error.OAUTH_PROVIDER_UNAVAILABLE': 'Şu anda GitHub’a ulaşılamıyor. Biraz sonra tekrar dene.',
+  'error.OAUTH_PROVIDER_ERROR': 'GitHub ile giriş başarısız oldu. Lütfen tekrar dene.',
+  'error.OAUTH_EMAIL_REQUIRED': 'Giriş yapmak için GitHub hesabında doğrulanmış bir e-posta adresi olmalı.',
+  'error.OAUTH_EMAIL_CONFLICT': 'Bu e-posta zaten şifreli bir hesapla kayıtlı. Lütfen şifrenle giriş yap.',
+  'error.OAUTH_PENDING_EXPIRED': 'GitHub kayıt süren doldu. GitHub ile tekrar başlat.',
 
   'validation.unknown': 'Bu değer geçerli değil',
   'validation.passwordRepeat': 'Şifreler aynı değil',

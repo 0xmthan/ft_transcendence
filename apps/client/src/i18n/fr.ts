@@ -73,6 +73,13 @@ export const fr: Messages = {
   'twoFactor.verifyPrompt':
     'Entre le code à 6 chiffres de ton application d’authentification ou un code de récupération.',
   'twoFactor.verifyButton': 'Vérifier',
+  'oauth.loading': 'Finalisation de la connexion GitHub…',
+  'oauth.chooseUsernameTitle': "Choisis un nom d'utilisateur",
+  'oauth.usernameTakenHint':
+    'Le nom GitHub «\u00a0{name}\u00a0» est déjà pris ici. Choisis un autre nom d’utilisateur pour terminer ton inscription.',
+  'oauth.usernameInvalidHint':
+    'Ton nom GitHub ne respecte pas nos règles (3 à 20 lettres sans accent, chiffres, tirets ou tirets bas). Choisis un nom d’utilisateur pour continuer.',
+  'oauth.completeSignup': "Terminer l'inscription",
   'avatar.label': 'Photo de profil',
   'avatar.add': 'Ajouter une photo',
   'avatar.change': 'Changer la photo',
@@ -127,6 +134,15 @@ export const fr: Messages = {
   'error.TWO_FACTOR_ALREADY_ENABLED': 'L’authentification à deux facteurs est déjà activée',
   'error.TWO_FACTOR_NOT_ENABLED': 'L’authentification à deux facteurs n’est pas activée',
   'error.TWO_FACTOR_SETUP_REQUIRED': 'Relance la configuration 2FA avant de confirmer',
+  'error.OAUTH_NOT_CONFIGURED': 'La connexion GitHub n’est pas configurée sur ce serveur',
+  'error.OAUTH_ACCESS_DENIED': 'La connexion GitHub a été annulée. Tu peux réessayer quand tu veux.',
+  'error.OAUTH_INVALID_STATE': 'La connexion GitHub n’a pas pu être vérifiée. Réessaie.',
+  'error.OAUTH_PROVIDER_UNAVAILABLE': 'Impossible de joindre GitHub pour le moment. Réessaie dans un instant.',
+  'error.OAUTH_PROVIDER_ERROR': 'La connexion GitHub a échoué. Réessaie.',
+  'error.OAUTH_EMAIL_REQUIRED': 'Ton compte GitHub doit avoir une adresse e-mail vérifiée pour te connecter.',
+  'error.OAUTH_EMAIL_CONFLICT':
+    'Un compte existe déjà avec cet e-mail et un mot de passe. Connecte-toi avec ton mot de passe.',
+  'error.OAUTH_PENDING_EXPIRED': 'Ta session d’inscription GitHub a expiré. Recommence avec GitHub.',
 
   'validation.unknown': "Cette valeur n'est pas valide",
   'validation.passwordRepeat': 'Les mots de passe ne correspondent pas',
