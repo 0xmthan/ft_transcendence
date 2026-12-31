@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import type { PublicProfile } from '@ft/shared';
 import { formatDate, splitMessage, t } from '../i18n/index.ts';
 import AvatarForm from '../profile/AvatarForm.tsx';
+import TwoFactorSection from '../profile/TwoFactorSection.tsx';
 import UsernameForm from '../profile/UsernameForm.tsx';
 import { useProfile } from '../profile/useProfile.ts';
 import Avatar from '../ui/Avatar.tsx';
@@ -10,7 +11,15 @@ import Button from '../ui/Button.tsx';
 import Card from '../ui/Card.tsx';
 import Icon from '../ui/Icon.tsx';
 
-function ProfileCard({ profile, isOwn }: { profile: PublicProfile; isOwn: boolean }) {
+function ProfileCard({
+  profile,
+  isOwn,
+  twoFactorEnabled,
+}: {
+  profile: PublicProfile;
+  isOwn: boolean;
+  twoFactorEnabled: boolean;
+}) {
   const [editing, setEditing] = useState(false);
 
   return (
@@ -40,16 +49,30 @@ function ProfileCard({ profile, isOwn }: { profile: PublicProfile; isOwn: boolea
           {t('profile.changeUsername')}
         </Button>
       )}
+      {isOwn && <TwoFactorSection enabled={twoFactorEnabled} />}
     </Card>
   );
 }
 
-export default function ProfilePage({ currentUserId }: { currentUserId: number | null }) {
+export default function ProfilePage({
+  currentUserId,
+  twoFactorEnabled = false,
+}: {
+  currentUserId: number | null;
+  twoFactorEnabled?: boolean;
+}) {
   const { username = '' } = useParams();
   const { data: profile, isPending, isFetching, refetch } = useProfile(username);
 
   if (profile) {
-    return <ProfileCard key={profile.id} profile={profile} isOwn={profile.id === currentUserId} />;
+    return (
+      <ProfileCard
+        key={profile.id}
+        profile={profile}
+        isOwn={profile.id === currentUserId}
+        twoFactorEnabled={twoFactorEnabled}
+      />
+    );
   }
 
   if (isPending) {

@@ -400,7 +400,10 @@ export default function App() {
                 </RequireAuth>
               }
             />
-            <Route path="/profile/:username" element={<ProfilePage currentUserId={userId} />} />
+            <Route
+              path="/profile/:username"
+              element={<ProfilePage currentUserId={userId} twoFactorEnabled={me.data?.twoFactorEnabled === true} />}
+            />
             <Route
               path="/friends"
               element={
