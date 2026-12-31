@@ -113,6 +113,8 @@ export const en = {
   'validation.PASSWORD_BLANK': 'Password cannot be blank',
   'validation.ROOM_CODE_LENGTH': 'Game code must be 6 characters',
   'validation.ROOM_CODE_CHARACTERS': 'Game code contains invalid characters',
+  'validation.TWO_FACTOR_CODE_REQUIRED': 'Verification code is required',
+  'validation.TWO_FACTOR_CODE_INVALID': 'Enter a 6-digit code or an 8-character recovery code',
 
   'mode.coop': 'Co-op',
   'mode.duel': '1v1',

@@ -32,6 +32,12 @@ export async function handleLogin(req: Request, res: Response): Promise<void> {
     return;
   }
 
+  // oauth-only accounts have no password hash, so fail cleanly instead of calling argon2 on null
+  if (user.passwordHash === null) {
+    sendError(res, 401, 'This account uses GitHub login', 'OAUTH_PASSWORD_LOGIN_NOT_SUPPORTED');
+    return;
+  }
+
   const isPasswordValid = await argon2.verify(user.passwordHash, password);
   if (isPasswordValid === false) {
     sendError(res, 401, 'Invalid login or password', 'INVALID_CREDENTIALS');

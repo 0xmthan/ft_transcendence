@@ -113,6 +113,8 @@ export const fr: Messages = {
   'validation.PASSWORD_BLANK': 'Le mot de passe ne peut pas contenir que des espaces',
   'validation.ROOM_CODE_LENGTH': 'Le code de la partie doit contenir 6 caractères',
   'validation.ROOM_CODE_CHARACTERS': 'Le code de la partie contient des caractères invalides',
+  'validation.TWO_FACTOR_CODE_REQUIRED': 'Le code de vérification est requis',
+  'validation.TWO_FACTOR_CODE_INVALID': 'Entre un code à 6 chiffres ou un code de récupération à 8 caractères',
 
   'mode.coop': 'Coop',
   'mode.duel': '1v1',

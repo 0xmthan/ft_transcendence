@@ -114,6 +114,8 @@ export const de: Messages = {
   'validation.PASSWORD_BLANK': 'Das Passwort darf nicht nur aus Leerzeichen bestehen',
   'validation.ROOM_CODE_LENGTH': 'Der Spielcode muss 6 Zeichen lang sein',
   'validation.ROOM_CODE_CHARACTERS': 'Der Spielcode enthält ungültige Zeichen',
+  'validation.TWO_FACTOR_CODE_REQUIRED': 'Der Bestätigungscode fehlt',
+  'validation.TWO_FACTOR_CODE_INVALID': 'Gib einen 6-stelligen Code oder einen 8-stelligen Wiederherstellungscode ein',
 
   'mode.coop': 'Koop',
   'mode.duel': '1v1',

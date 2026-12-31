@@ -113,6 +113,8 @@ export const tr: Messages = {
   'validation.PASSWORD_BLANK': 'Şifre yalnızca boşluktan oluşamaz',
   'validation.ROOM_CODE_LENGTH': 'Oyun kodu 6 karakter olmalı',
   'validation.ROOM_CODE_CHARACTERS': 'Oyun kodunda geçersiz karakterler var',
+  'validation.TWO_FACTOR_CODE_REQUIRED': 'Doğrulama kodu gerekli',
+  'validation.TWO_FACTOR_CODE_INVALID': '6 haneli bir kod veya 8 karakterli kurtarma kodu gir',
 
   'mode.coop': 'Takım',
   'mode.duel': '1v1',

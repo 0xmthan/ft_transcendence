@@ -32,7 +32,16 @@ export const users = pgTable(
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     email: text().notNull().unique(),
     username: text().notNull(),
-    passwordHash: text('password_hash').notNull(),
+    /** null for OAuth-only accounts */
+    passwordHash: text('password_hash'),
+    /** null if not linked with GitHub */
+    githubId: text('github_id').unique(),
+    /** encrypted TOTP secret, null when 2FA is not set up */
+    totpSecret: text('totp_secret'),
+    /** true only after first valid code check */
+    totpEnabled: boolean('totp_enabled').notNull().default(false),
+    /** last accepted 30s TOTP step */
+    totpLastStep: integer('totp_last_step'),
     // file name made by the server (#71)
     /** null = default avatar */
     avatarPath: text('avatar_path'),
@@ -45,7 +54,31 @@ export const users = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [uniqueIndex('users_username_lower_unique').on(lower(t.username))],
+  (t) => [
+    uniqueIndex('users_username_lower_unique').on(lower(t.username)),
+    check('users_totp_secret_required', sql`NOT ${t.totpEnabled} OR ${t.totpSecret} IS NOT NULL`),
+    check('users_auth_method_required', sql`${t.passwordHash} IS NOT NULL OR ${t.githubId} IS NOT NULL`),
+  ],
+);
+
+// one-time backup codes for 2FA; stored as keyed HMAC-SHA256 hashes
+export const userRecoveryCodes = pgTable(
+  'user_recovery_codes',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** HMAC-SHA256 hash of a one-time recovery code */
+    codeHash: text('code_hash').notNull(),
+    /** set when the code is consumed */
+    usedAt: timestamptz('used_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('user_recovery_codes_user_hash_unique').on(t.userId, t.codeHash),
+    index('user_recovery_codes_user_idx').on(t.userId),
+  ],
 );
 
 // ---------- friendships ----------
@@ -203,9 +236,17 @@ export const userBadges = pgTable(
 export const usersRelations = relations(users, ({ one, many }) => ({
   stats: one(userStats),
   badges: many(userBadges),
+  recoveryCodes: many(userRecoveryCodes),
   matchPlayers: many(matchPlayers),
   sentFriendRequests: many(friendships, { relationName: 'requester' }),
   receivedFriendRequests: many(friendships, { relationName: 'addressee' }),
+}));
+
+export const userRecoveryCodesRelations = relations(userRecoveryCodes, ({ one }) => ({
+  user: one(users, {
+    fields: [userRecoveryCodes.userId],
+    references: [users.id],
+  }),
 }));
 
 export const friendshipsRelations = relations(friendships, ({ one }) => ({
@@ -243,6 +284,7 @@ export const userBadgesRelations = relations(userBadges, ({ one }) => ({
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
+export type UserRecoveryCode = typeof userRecoveryCodes.$inferSelect;
 export type Friendship = typeof friendships.$inferSelect;
 export type Match = typeof matches.$inferSelect;
 export type MatchPlayer = typeof matchPlayers.$inferSelect;
