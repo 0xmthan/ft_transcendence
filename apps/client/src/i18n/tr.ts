@@ -22,6 +22,8 @@ export const tr: Messages = {
 
   'auth.tabs': 'Hesap',
   'auth.logIn': 'Giriş yap',
+  'auth.githubLogin': 'GitHub ile giriş yap',
+  'auth.githubSignUp': 'GitHub ile kayıt ol',
   'auth.signUp': 'Kayıt ol',
   'auth.email': 'E-posta',
   'auth.identifier': 'E-posta veya kullanıcı adı',

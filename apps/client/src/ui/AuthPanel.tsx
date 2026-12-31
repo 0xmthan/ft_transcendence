@@ -23,6 +23,13 @@ function issuesToFields(issues: { path: PropertyKey[]; message: string }[]): For
   return fields;
 }
 
+function getGithubLabel(mode: Mode): MessageKey {
+  if (mode === 'login') {
+    return 'auth.githubLogin';
+  }
+  return 'auth.githubSignUp';
+}
+
 const errorText = (key: MessageKey | undefined) => key && t(key);
 
 export default function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
@@ -115,6 +122,11 @@ export default function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
         <div className="mt-3">
           <Button type="submit" hint={t('key.enter')} disabled={pending}>
             {mode === 'login' ? t('auth.logIn') : t('auth.signUp')}
+          </Button>
+        </div>
+        <div className="mt-2">
+          <Button type="button" variant="provider" icon="github">
+            {t(getGithubLabel(mode))}
           </Button>
         </div>
         <div className="mt-2">

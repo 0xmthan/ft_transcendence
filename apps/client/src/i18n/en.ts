@@ -21,6 +21,8 @@ export const en = {
 
   'auth.tabs': 'Account',
   'auth.logIn': 'Log in',
+  'auth.githubLogin': 'Log in with GitHub',
+  'auth.githubSignUp': 'Sign up with GitHub',
   'auth.signUp': 'Sign up',
   'auth.email': 'Email',
   'auth.identifier': 'Email or username',

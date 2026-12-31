@@ -22,6 +22,8 @@ export const de: Messages = {
 
   'auth.tabs': 'Konto',
   'auth.logIn': 'Anmelden',
+  'auth.githubLogin': 'Mit GitHub anmelden',
+  'auth.githubSignUp': 'Mit GitHub registrieren',
   'auth.signUp': 'Registrieren',
   'auth.email': 'E-Mail',
   'auth.identifier': 'E-Mail oder Benutzername',
