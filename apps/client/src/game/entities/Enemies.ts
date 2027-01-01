@@ -5,6 +5,7 @@ import { createCharacterShadow } from './CharacterShadow.ts';
 
 const MITE_KEY = 'enemy-mite';
 const STALKER_KEY = 'enemy-stalker';
+const WISP_KEY = 'enemy-wisp';
 const BOSS_KEY = 'enemy-boss';
 const FROST_AURA_KEY = 'enemy-frost-aura';
 
@@ -13,6 +14,9 @@ const MITE_WORLD_HEIGHT = 46;
 const STALKER_ART_WIDTH = 160;
 const STALKER_ART_HEIGHT = 192;
 const STALKER_WORLD_HEIGHT = 88;
+const WISP_ART_WIDTH = 144;
+const WISP_ART_HEIGHT = 160;
+const WISP_WORLD_HEIGHT = 72;
 const BOSS_ART_WIDTH = 240;
 const BOSS_ART_HEIGHT = 240;
 const BOSS_WORLD_HEIGHT = 132;
@@ -22,6 +26,7 @@ const HEALTH_BAR_BG = 0x0d1117;
 const HEALTH_BAR_BORDER = 0xf3f6fa;
 const MITE_BAR_COLOR = 0xff7a6b;
 const STALKER_BAR_COLOR = 0x66e3ff;
+const WISP_BAR_COLOR = 0x38bdf8;
 const BOSS_BAR_COLOR = 0xc084fc;
 const HEALTH_BAR_HEIGHT = 5;
 const HEALTH_BAR_GAP = 8;
@@ -681,12 +686,113 @@ function createShard(maxReach: number): Shard {
   };
 }
 
+function ensureWispTexture(scene: Phaser.Scene): void {
+  if (scene.textures.exists(WISP_KEY) === true) {
+    return;
+  }
+
+  const texture = scene.textures.createCanvas(WISP_KEY, WISP_ART_WIDTH, WISP_ART_HEIGHT);
+  if (texture === null) {
+    return;
+  }
+
+  const context = texture.getContext();
+
+  // outer crackling blue frostfire flame crown
+  const outerFlame = context.createLinearGradient(72, 10, 72, 148);
+  outerFlame.addColorStop(0, '#e6ffff');
+  outerFlame.addColorStop(0.35, '#46d8ff');
+  outerFlame.addColorStop(0.75, '#1d6ce8');
+  outerFlame.addColorStop(1, '#10296b');
+
+  context.fillStyle = outerFlame;
+  context.strokeStyle = '#071329';
+  context.lineWidth = 5;
+  context.lineJoin = 'round';
+  context.beginPath();
+  context.moveTo(72, 10);
+  context.quadraticCurveTo(96, 38, 104, 62);
+  context.quadraticCurveTo(124, 52, 118, 86);
+  context.quadraticCurveTo(120, 122, 92, 142);
+  context.quadraticCurveTo(72, 152, 52, 142);
+  context.quadraticCurveTo(24, 122, 26, 86);
+  context.quadraticCurveTo(20, 52, 40, 62);
+  context.quadraticCurveTo(48, 38, 72, 10);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  // bright inner frostfire tongue
+  const innerFlame = context.createRadialGradient(72, 90, 6, 72, 86, 42);
+  innerFlame.addColorStop(0, '#ffffff');
+  innerFlame.addColorStop(0.45, '#8cf2ff');
+  innerFlame.addColorStop(1, 'rgba(38, 148, 255, 0)');
+  context.fillStyle = innerFlame;
+  context.beginPath();
+  context.ellipse(72, 92, 34, 42, 0, 0, Math.PI * 2);
+  context.fill();
+
+  // dark crystalline mask core inside the blue flame
+  context.fillStyle = '#0a1630';
+  context.strokeStyle = '#6fe8ff';
+  context.lineWidth = 2.5;
+  context.beginPath();
+  context.moveTo(72, 58);
+  context.lineTo(94, 88);
+  context.lineTo(72, 118);
+  context.lineTo(50, 88);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  // sharp glowing frostfire eyes
+  const eyeOffsets = [
+    { x: 62, tilt: 0.28 },
+    { x: 82, tilt: -0.28 },
+  ];
+  let eyeIndex = 0;
+  while (eyeIndex < eyeOffsets.length) {
+    const eye = eyeOffsets[eyeIndex];
+    context.save();
+    context.translate(eye.x, 86);
+    context.rotate(eye.tilt);
+    context.fillStyle = '#ffffff';
+    context.beginPath();
+    context.ellipse(0, 0, 6.5, 3.2, 0, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+    eyeIndex++;
+  }
+
+  // orbiting blue flame sparks around the wisp
+  const sparks = [
+    { x: 20, y: 44, r: 5 },
+    { x: 124, y: 48, r: 4.5 },
+    { x: 112, y: 126, r: 4 },
+  ];
+  let sparkIndex = 0;
+  while (sparkIndex < sparks.length) {
+    const spark = sparks[sparkIndex];
+    context.fillStyle = '#9ef6ff';
+    context.strokeStyle = '#1854c4';
+    context.lineWidth = 2.5;
+    context.beginPath();
+    context.arc(spark.x, spark.y, spark.r, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    sparkIndex++;
+  }
+
+  texture.refresh();
+}
+
 // draws and animates the co-op day (mite) and night (stalker) enemies from server snapshots
 export class Enemies {
   private readonly scene: Phaser.Scene;
   private readonly byId = new Map<number, EnemyVisual>();
   private bursts: EnemyBurst[] = [];
   private vanishing: VanishingEnemy[] = [];
+  private currentRoundPhase: RoundPhase | null = null;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -710,6 +816,7 @@ export class Enemies {
 
   sync(states: readonly EnemyState[], roundPhase: RoundPhase | null = null): void {
     const now = performance.now();
+    this.currentRoundPhase = roundPhase;
     const seen = new Set<number>();
 
     let index = 0;
@@ -811,6 +918,7 @@ export class Enemies {
       vanishIndex++;
     }
     this.vanishing = [];
+    this.currentRoundPhase = null;
   }
 
   private createVisual(state: EnemyState): EnemyVisual {
@@ -828,6 +936,11 @@ export class Enemies {
       textureKey = STALKER_KEY;
       barWidth = 56;
       barColor = STALKER_BAR_COLOR;
+    } else if (state.kind === 'wisp') {
+      ensureWispTexture(this.scene);
+      textureKey = WISP_KEY;
+      barWidth = 48;
+      barColor = WISP_BAR_COLOR;
     } else {
       ensureMiteTexture(this.scene);
     }
@@ -898,6 +1011,15 @@ export class Enemies {
       showAura = true;
       auraScale = 1.55 + Math.sin(timeSec * 2.6) * 0.14;
       auraAlpha = 0.52;
+    } else if (visual.kind === 'wisp') {
+      baseScale = (WISP_WORLD_HEIGHT / WISP_ART_HEIGHT) * at.scale;
+      hoverPx = 14 + Math.sin(timeSec * 5.2) * 6;
+      tilt = Math.sin(timeSec * 3.8) * 0.08;
+      shadowScale = 0.72 - Math.sin(timeSec * 5.2) * 0.08;
+      worldHeight = WISP_WORLD_HEIGHT;
+      showAura = true;
+      auraScale = 1.05 + Math.sin(timeSec * 6.5) * 0.16;
+      auraAlpha = 0.62;
     } else if (visual.kind === 'stalker') {
       baseScale = (STALKER_WORLD_HEIGHT / STALKER_ART_HEIGHT) * at.scale;
       hoverPx = 6 + Math.sin(timeSec * 3.2) * 4.5;
@@ -917,12 +1039,29 @@ export class Enemies {
       }
     }
 
+    const burningInDaylight = visual.kind === 'stalker' && this.currentRoundPhase === 'day';
+
     let recoilScale = 1;
     if (isFlashing === true) {
       recoilScale = 1.14;
-      visual.sprite.setTint(0xdcf6ff).setTintMode(Phaser.TintModes.FILL);
+      let flashColor = 0xdcf6ff;
+      if (burningInDaylight === true) {
+        flashColor = 0xffe0a3;
+      }
+      visual.sprite.setTint(flashColor).setTintMode(Phaser.TintModes.FILL);
+    } else if (burningInDaylight === true) {
+      visual.sprite.setTint(0xffd28a).setTintMode(Phaser.TintModes.MULTIPLY);
     } else {
       visual.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+    }
+
+    if (burningInDaylight === true) {
+      visual.aura.setTint(0xffb74d);
+      auraAlpha = Math.max(auraAlpha, 0.65);
+    } else if (visual.kind === 'wisp') {
+      visual.aura.setTint(0x38bdf8);
+    } else {
+      visual.aura.clearTint();
     }
 
     visual.shadow
@@ -944,7 +1083,8 @@ export class Enemies {
       .setRotation(tilt)
       .setDepth(at.y);
 
-    const showBar = visual.kind === 'boss' || visual.kind === 'stalker' || visual.health < visual.maxHealth;
+    const showBar =
+      visual.kind === 'boss' || visual.kind === 'stalker' || visual.kind === 'wisp' || visual.health < visual.maxHealth;
     if (showBar === true && visual.maxHealth > 0) {
       const ratio = Phaser.Math.Clamp(visual.health / visual.maxHealth, 0, 1);
       const barWidth = visual.healthBarBg.width;
@@ -989,6 +1129,12 @@ export class Enemies {
       height = STALKER_WORLD_HEIGHT * 0.45;
       primaryColor = 0x7ae8ff;
       rimColor = 0x162242;
+    } else if (visual.kind === 'wisp') {
+      shardCount = 18;
+      maxReach = 58;
+      height = WISP_WORLD_HEIGHT * 0.5;
+      primaryColor = 0x6ce8ff;
+      rimColor = 0x1d4ed8;
     }
 
     const shards: Shard[] = [];

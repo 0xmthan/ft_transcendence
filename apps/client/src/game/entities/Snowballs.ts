@@ -1,5 +1,13 @@
 import Phaser from 'phaser';
-import { BOSS_THROW, SNOWBALL, STONE, type Position, type ProjectileKind, type SnowballState } from '@ft/shared';
+import {
+  BOSS_THROW,
+  SNOWBALL,
+  STONE,
+  WISP_THROW,
+  type Position,
+  type ProjectileKind,
+  type SnowballState,
+} from '@ft/shared';
 import type { Perspective } from '../view/Perspective.ts';
 import { createCharacterShadow } from './CharacterShadow.ts';
 import { CHARACTER_HEIGHT } from './CharacterSkins.ts';
@@ -12,6 +20,7 @@ const DELAY_MS = 50;
 const SNOWBALL_KEY = 'snowball';
 const STONE_KEY = 'thrown-stone';
 const FROSTBOLT_KEY = 'boss-frostbolt';
+const FROSTFIRE_KEY = 'wisp-frostfire';
 // the picture is drawn bigger than the projectile, so it stays sharp when zoomed in
 const ART_RADIUS = 32;
 const BURST_MS = 350;
@@ -50,6 +59,9 @@ function resolveKind(kind: ProjectileKind | undefined): ProjectileKind {
   }
   if (kind === 'frostbolt') {
     return 'frostbolt';
+  }
+  if (kind === 'frostfire') {
+    return 'frostfire';
   }
   return 'snowball';
 }
@@ -136,12 +148,55 @@ function createFrostboltImage(scene: Phaser.Scene): Phaser.GameObjects.Image {
   return scene.add.image(0, 0, FROSTBOLT_KEY);
 }
 
+function createFrostfireImage(scene: Phaser.Scene): Phaser.GameObjects.Image {
+  if (scene.textures.exists(FROSTFIRE_KEY) === false) {
+    const size = ART_RADIUS * 2;
+    const texture = scene.textures.createCanvas(FROSTFIRE_KEY, size, size)!;
+    const context = texture.getContext();
+
+    // blue frostfire flame tail pointing backward (-x) and blazing orb leading forward (+x)
+    const flameGradient = context.createLinearGradient(4, ART_RADIUS, size - 4, ART_RADIUS);
+    flameGradient.addColorStop(0, 'rgba(29, 78, 216, 0.25)');
+    flameGradient.addColorStop(0.45, '#2563eb');
+    flameGradient.addColorStop(0.75, '#38d9ff');
+    flameGradient.addColorStop(1, '#ffffff');
+
+    context.fillStyle = flameGradient;
+    context.strokeStyle = '#0c235c';
+    context.lineWidth = 3;
+    context.lineJoin = 'round';
+    context.beginPath();
+    context.moveTo(4, ART_RADIUS);
+    context.quadraticCurveTo(22, 8, 42, 12);
+    context.arc(40, ART_RADIUS, 20, -Math.PI / 2, Math.PI / 2);
+    context.quadraticCurveTo(22, size - 8, 4, ART_RADIUS);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    const coreGradient = context.createRadialGradient(42, ART_RADIUS, 2, 40, ART_RADIUS, 14);
+    coreGradient.addColorStop(0, '#ffffff');
+    coreGradient.addColorStop(0.6, '#99f6ff');
+    coreGradient.addColorStop(1, 'rgba(56, 217, 255, 0)');
+    context.fillStyle = coreGradient;
+    context.beginPath();
+    context.arc(40, ART_RADIUS, 14, 0, Math.PI * 2);
+    context.fill();
+
+    texture.refresh();
+  }
+  return scene.add.image(0, 0, FROSTFIRE_KEY);
+}
+
 function createProjectileImage(scene: Phaser.Scene, kind: ProjectileKind): Phaser.GameObjects.Image {
   if (kind === 'stone') {
     return createStoneImage(scene);
   }
   if (kind === 'frostbolt') {
     return createFrostboltImage(scene);
+  }
+  if (kind === 'frostfire') {
+    return createFrostfireImage(scene);
   }
   return createSnowballImage(scene);
 }
@@ -159,6 +214,8 @@ function heightAfter(distance: number, kind: ProjectileKind): number {
     maxRange = STONE.maxRange;
   } else if (kind === 'frostbolt') {
     maxRange = BOSS_THROW.maxRange;
+  } else if (kind === 'frostfire') {
+    maxRange = WISP_THROW.maxRange;
   }
   return SNOWBALL_HEIGHT * (1 - Math.min(1, distance / maxRange) ** 4);
 }
@@ -251,6 +308,10 @@ export class Snowballs {
       radius = BOSS_THROW.radius;
       shadowScale = 0.5;
       rotation = ((Math.max(time - startedAt, 0) / 1000) * STONE_SPIN_RAD_PER_SEC) % (Math.PI * 2);
+    } else if (kind === 'frostfire') {
+      radius = WISP_THROW.radius * 1.35;
+      shadowScale = 0.42;
+      rotation = Math.atan2(state.vy, state.vx);
     }
 
     image
@@ -297,6 +358,9 @@ export class Snowballs {
     } else if (kind === 'frostbolt') {
       outerColor = 0x5c36c4;
       innerColor = 0x9ef4ff;
+    } else if (kind === 'frostfire') {
+      outerColor = 0x1d4ed8;
+      innerColor = 0x8ef5ff;
     }
 
     graphics

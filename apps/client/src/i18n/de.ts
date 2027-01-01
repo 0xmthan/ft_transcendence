@@ -234,6 +234,8 @@ export const de: Messages = {
   'hud.night': 'Nacht {day}/{total}',
   'hud.finalNight': 'Letzte Nacht',
   'hud.slayTitans': 'Töte Titanen',
+  'hud.clearEnemies': 'Rest besiegen',
+  'hud.enemiesLeft': 'Übrige Gegner: {count}',
   'hud.paused': 'Spiel pausiert',
   'hud.playerDisconnected': '{name}: Verbindung getrennt',
 
