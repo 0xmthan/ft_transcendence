@@ -149,6 +149,17 @@ export interface ProfileResponse {
   profile: PublicProfile;
 }
 
+// createdAt is null without a key
+export interface ApiKeyResponse {
+  createdAt: string | null;
+}
+
+// the only answer that has the key itself
+export interface NewApiKeyResponse {
+  key: string;
+  createdAt: string;
+}
+
 export interface ApiErrorResponse {
   error: string;
   code: string;

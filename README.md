@@ -135,6 +135,7 @@ config:
 %%{init: {"er": {"layoutDirection": "LR"}}}%%
 erDiagram
     users ||--o{ user_recovery_codes : "user_id"
+    users ||--o| api_keys : "user_id"
     users ||--o{ friendships : "requester_id"
     users ||--o{ friendships : "addressee_id"
     matches ||--o{ match_players : "match_id"
@@ -162,6 +163,11 @@ erDiagram
         integer user_id FK
         text code_hash "HMAC-SHA256 hash of a one-time recovery code"
         timestamptz used_at "set when the code is consumed"
+        timestamptz created_at
+    }
+    api_keys {
+        integer user_id PK, FK
+        text key_hash UK "SHA-256 of the key, the key itself is never stored"
         timestamptz created_at
     }
     friendships {
