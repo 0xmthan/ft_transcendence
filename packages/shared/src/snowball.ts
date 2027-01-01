@@ -23,7 +23,7 @@ export const STONE = {
 
 export const projectileKindSchema = zod.enum(['snowball', 'stone']);
 export type PlayerProjectileKind = zod.infer<typeof projectileKindSchema>;
-export type ProjectileKind = PlayerProjectileKind | 'frostbolt';
+export type ProjectileKind = PlayerProjectileKind | 'frostbolt' | 'frostfire';
 
 export const SNOWBALL_MODES: Record<RoomMode, SnowballModeConfig> = {
   coop: {

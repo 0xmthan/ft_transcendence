@@ -152,8 +152,10 @@ export type ResourceKind = 'wood' | 'stone';
 export const RESOURCES = {
   maxOnMap: {
     wood: 16,
-    stone: 11,
+    stone: 16,
   },
+  // extra ground stones per player above 2 (2p -> 16, 3p -> 20, 4p -> 24)
+  stonePerExtraPlayer: 4,
   // how many pieces a player can carry at fire level 1
   carryLimit: {
     wood: 4,
@@ -173,8 +175,11 @@ export const RESOURCES = {
   snowReach: 400,
   // probability (0..1) of placing a new piece in the snow zone instead of between fire and snow
   snowSpawnChance: 0.9,
+  // stones spawn slightly closer to players/campfire so teams can gather defensive rocks more reliably
+  stoneSnowSpawnChance: 0.72,
 } as const satisfies {
   maxOnMap: Record<ResourceKind, number>;
+  stonePerExtraPlayer: number;
   carryLimit: Record<ResourceKind, number>;
   carryLimitPerLevel: Record<ResourceKind, number>;
   respawnSeconds: number;
@@ -182,7 +187,16 @@ export const RESOURCES = {
   minSpacing: number;
   snowReach: number;
   snowSpawnChance: number;
+  stoneSnowSpawnChance: number;
 };
+
+export function getMaxResourceOnMap(kind: ResourceKind, playerCount: number = 2): number {
+  if (kind === 'stone') {
+    const extraPlayers = Math.max(Math.round(playerCount) - 2, 0);
+    return RESOURCES.maxOnMap.stone + extraPlayers * RESOURCES.stonePerExtraPlayer;
+  }
+  return RESOURCES.maxOnMap[kind];
+}
 
 // a shrinking fire lowers the limit too: players keep what they already carry but can't pick up more
 export function getCarryLimit(kind: ResourceKind, fireLevel: number): number {
