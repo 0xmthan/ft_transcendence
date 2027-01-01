@@ -11,6 +11,8 @@ export const en: LegalDocuments = {
         items: [
           'Email address and chosen username (3 to 20 characters) submitted during sign up.',
           'Your password stored strictly as an argon2 salted hash (plain-text passwords are never saved or returned by the API).',
+          'If you sign in with GitHub (OAuth 2.0), we request read:user and user:email scopes and receive your GitHub numeric user ID, GitHub username (used as your initial username or starting suggestion), and verified primary email address. We do not store your GitHub access token after sign-in finishes.',
+          'If you enable two-factor authentication (2FA), we store your TOTP secret encrypted at rest (AES-256-GCM), the last accepted 30-second verification step to block code reuse, and HMAC-SHA256 hashes of your one-time recovery codes.',
           'Account creation timestamp, the look of your character and, as features are added, optional profile details, avatar uploads, and friend relationships.',
         ],
       },
@@ -24,7 +26,8 @@ export const en: LegalDocuments = {
       {
         heading: 'Cookies and Browser Storage',
         paragraphs: [
-          'We use a single strictly necessary session cookie named "session" to keep you signed in across page reloads. It stores a signed JWT valid for 7 days and is configured with HttpOnly and SameSite=Lax (plus Secure over HTTPS) so page scripts cannot read it.',
+          'We use a strictly necessary session cookie named "session" to keep you signed in across page reloads. It stores a signed JWT valid for 7 days and is configured with HttpOnly and SameSite=Lax (plus Secure over HTTPS) so page scripts cannot read it.',
+          'During GitHub sign-in and 2FA verification, we also use short-lived HttpOnly, SameSite=Lax cookies ("oauth_state" for CSRF protection, "oauth_pending" while you pick a username, and "pending_2fa" before the second factor is verified). They are cleared as soon as the step completes or expires.',
           'Your browser also remembers your language, your sound setting, the code of the game you are in and, if you play without an account, your character. These stay in the local storage of your browser and are used only to run the site.',
           'No advertising, marketing, or third-party tracking cookies are used.',
         ],

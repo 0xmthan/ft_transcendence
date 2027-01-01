@@ -14,7 +14,9 @@ export type ValidationCode =
   | 'PASSWORD_TOO_LONG'
   | 'PASSWORD_BLANK'
   | 'ROOM_CODE_LENGTH'
-  | 'ROOM_CODE_CHARACTERS';
+  | 'ROOM_CODE_CHARACTERS'
+  | 'TWO_FACTOR_CODE_REQUIRED'
+  | 'TWO_FACTOR_CODE_INVALID';
 
 export const validationCode = (code: ValidationCode) => code;
 
@@ -58,6 +60,24 @@ export const loginSchema = zod.object({
 
 export const updateUsernameSchema = zod.object({ username: usernameSchema });
 
+export const totpCodeSchema = zod
+  .string()
+  .transform((value) => value.replace(/\s+/g, ''))
+  .refine((value) => value.length > 0, validationCode('TWO_FACTOR_CODE_REQUIRED'))
+  .refine((value) => /^\d{6}$/.test(value), validationCode('TWO_FACTOR_CODE_INVALID'));
+
+// accepts either a 6-digit TOTP code or an 8-character recovery code (hyphens and spaces ignored)
+export const twoFactorChallengeCodeSchema = zod
+  .string()
+  .transform((value) => value.replace(/[\s-]+/g, '').toUpperCase())
+  .refine((value) => value.length > 0, validationCode('TWO_FACTOR_CODE_REQUIRED'))
+  .refine((value) => /^\d{6}$/.test(value) || /^[A-Z0-9]{8}$/.test(value), validationCode('TWO_FACTOR_CODE_INVALID'));
+
+export const enableTwoFactorSchema = zod.object({ code: totpCodeSchema });
+export const verifyTwoFactorSchema = zod.object({ code: twoFactorChallengeCodeSchema });
+export const disableTwoFactorSchema = zod.object({ code: twoFactorChallengeCodeSchema });
+export const completeOAuthSignupSchema = zod.object({ username: usernameSchema });
+
 export const updateCharacterSchema = zod.object({
   characterHash: zod
     .string()
@@ -74,6 +94,10 @@ export type SignupInput = zod.infer<typeof signupSchema>;
 export type LoginInput = zod.infer<typeof loginSchema>;
 export type UpdateUsernameInput = zod.infer<typeof updateUsernameSchema>;
 export type UpdateCharacterInput = zod.infer<typeof updateCharacterSchema>;
+export type EnableTwoFactorInput = zod.infer<typeof enableTwoFactorSchema>;
+export type VerifyTwoFactorInput = zod.infer<typeof verifyTwoFactorSchema>;
+export type DisableTwoFactorInput = zod.infer<typeof disableTwoFactorSchema>;
+export type CompleteOAuthSignupInput = zod.infer<typeof completeOAuthSignupSchema>;
 
 export interface AuthUser {
   id: number;
@@ -82,11 +106,32 @@ export interface AuthUser {
   // file name under /api/avatars
   avatar: string | null;
   characterHash: string | null;
+  twoFactorEnabled: boolean;
   createdAt: string;
 }
 
 export interface AuthResponse {
   user: AuthUser;
+}
+
+export type LoginResponse = { user: AuthUser; requiresTwoFactor?: false } | { requiresTwoFactor: true };
+
+export interface TwoFactorSetupResponse {
+  secret: string;
+  otpauthUrl: string;
+  qrDataUrl: string;
+}
+
+export interface TwoFactorEnableResponse {
+  user: AuthUser;
+  recoveryCodes: string[];
+}
+
+export type OAuthUsernameReason = 'taken' | 'invalid';
+
+export interface OAuthPendingResponse {
+  suggestedUsername: string;
+  reason: OAuthUsernameReason;
 }
 
 export interface PublicProfile {

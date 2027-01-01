@@ -45,7 +45,7 @@ Letter spacing: `tracking-menu` (menu buttons), `tracking-label` (text buttons, 
 
 ## Icons
 
-`<Icon name="copy" />` from [`Icon.tsx`](../apps/client/src/ui/Icon.tsx). Our own set on a 24×24 grid with 2px round strokes, drawn in `currentColor`: `arrowLeft`, `chevronLeft`, `chevronRight`, `turnLeft`, `turnRight`, `close`, `copy`, `check`, `logOut`, `logIn`, `tent`, `shirt`, `bug`, `user`, `users`, `signal`, `alert`, `flame`, `crown`, `plug`, `sun`, `moon`, `volume`, `volumeOff`, `snowflake`. Icons are hidden from screen readers unless you pass `label`, which you need when the icon is the only content of a button.
+`<Icon name="copy" />` from [`Icon.tsx`](../apps/client/src/ui/Icon.tsx). Our own set on a 24×24 grid with 2px round strokes, drawn in `currentColor`: `arrowLeft`, `chevronLeft`, `chevronRight`, `turnLeft`, `turnRight`, `close`, `copy`, `check`, `logOut`, `logIn`, `tent`, `shirt`, `bug`, `user`, `users`, `github`, `shield`, `signal`, `alert`, `flame`, `crown`, `plug`, `sun`, `moon`, `volume`, `volumeOff`, `snowflake`. Icons are hidden from screen readers unless you pass `label`, which you need when the icon is the only content of a control.
 
 To add one, draw it on a 24×24 grid and add its path to `PATHS`.
 
@@ -53,7 +53,7 @@ To add one, draw it on a 24×24 grid and add its path to `PATHS`.
 
 | Component | Where it is used | Notes |
 | --- | --- | --- |
-| `Button` | every menu | `variant="menu"` big entry, `variant="text"` small action; `hint` shows a key, `icon` adds an icon |
+| `Button` | every menu | `variant="menu"` big entry, `variant="text"` small action, `variant="provider"` third-party sign-in; `hint` shows a key, `icon` adds an icon |
 | `Kbd` | inside `Button` | hidden on touch screens |
 | `Input` | login, sign up, join game | label and error are wired with `aria-describedby`; `error={true}` marks it invalid when the caller shows the message |
 | `Tabs` | log in / sign up | arrow keys, Home and End move between tabs; the caller renders the `role="tabpanel"` with `tabId()` |

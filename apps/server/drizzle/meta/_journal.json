@@ -29,6 +29,13 @@
       "when": 1798668452339,
       "tag": "0003_username_ignore_case",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798737218834,
+      "tag": "0004_add_2fa_and_github_oauth",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,8 @@ export const fr: LegalDocuments = {
         items: [
           'L’adresse e-mail et le nom d’utilisateur choisi (3 à 20 caractères) fournis lors de l’inscription.',
           'Votre mot de passe, conservé uniquement sous forme de hachage argon2 salé (le mot de passe en clair n’est jamais enregistré ni renvoyé par l’API).',
+          'Si vous vous connectez avec GitHub (OAuth 2.0), nous demandons les portées read:user et user:email et recevons votre identifiant numérique GitHub, votre nom d’utilisateur GitHub (utilisé comme nom initial ou suggestion) et votre adresse e-mail principale vérifiée. Nous ne conservons pas votre jeton d’accès GitHub une fois la connexion terminée.',
+          'Si vous activez l’authentification à deux facteurs (2FA), nous conservons votre secret TOTP chiffré au repos (AES-256-GCM), le dernier intervalle de 30 secondes accepté pour empêcher la réutilisation d’un code et les empreintes HMAC-SHA256 de vos codes de récupération à usage unique.',
           'La date de création du compte, l’apparence de votre personnage et, au fur et à mesure de l’ajout de fonctionnalités, des détails de profil facultatifs, des avatars envoyés et des relations d’amitié.',
         ],
       },
@@ -26,7 +28,8 @@ export const fr: LegalDocuments = {
       {
         heading: 'Cookies et stockage du navigateur',
         paragraphs: [
-          'Nous utilisons un seul cookie de session strictement nécessaire, nommé « session », pour que vous restiez connecté lorsque la page est rechargée. Il contient un JWT signé valable 7 jours et est configuré avec HttpOnly et SameSite=Lax (ainsi que Secure en HTTPS) afin que les scripts de la page ne puissent pas le lire.',
+          'Nous utilisons un cookie de session strictement nécessaire, nommé « session », pour que vous restiez connecté lorsque la page est rechargée. Il contient un JWT signé valable 7 jours et est configuré avec HttpOnly et SameSite=Lax (ainsi que Secure en HTTPS) afin que les scripts de la page ne puissent pas le lire.',
+          'Lors de la connexion GitHub et de la vérification 2FA, nous utilisons également des cookies temporaires HttpOnly et SameSite=Lax (« oauth_state » pour la protection CSRF, « oauth_pending » pendant le choix du nom d’utilisateur et « pending_2fa » avant la validation du second facteur). Ils sont supprimés dès que l’étape est terminée ou expirée.',
           'Votre navigateur mémorise aussi votre langue, votre réglage du son, le code de la partie en cours et, si vous jouez sans compte, votre personnage. Ces informations restent dans le stockage local de votre navigateur et servent uniquement au fonctionnement du site.',
           'Aucun cookie publicitaire, marketing ou de suivi tiers n’est utilisé.',
         ],

@@ -9,6 +9,7 @@ export const authUserColumns = {
   username: users.username,
   avatarPath: users.avatarPath,
   characterHash: users.characterHash,
+  totpEnabled: users.totpEnabled,
   createdAt: users.createdAt,
 };
 
@@ -19,6 +20,7 @@ export interface PublicUserRow {
   username: string;
   avatarPath: string | null;
   characterHash: string | null;
+  totpEnabled: boolean;
   createdAt: Date;
 }
 
@@ -41,6 +43,7 @@ export function toAuthUser(row: PublicUserRow): AuthUser {
     username: row.username,
     avatar: row.avatarPath,
     characterHash: row.characterHash,
+    twoFactorEnabled: row.totpEnabled,
     createdAt: row.createdAt.toISOString(),
   };
 }

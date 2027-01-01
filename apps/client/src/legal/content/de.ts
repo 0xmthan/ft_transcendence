@@ -11,6 +11,8 @@ export const de: LegalDocuments = {
         items: [
           'Die bei der Registrierung angegebene E-Mail-Adresse und den gewählten Benutzernamen (3 bis 20 Zeichen).',
           'Ihr Passwort, ausschließlich als gesalzener argon2-Hash (das Passwort im Klartext wird niemals gespeichert oder von der API zurückgegeben).',
+          'Wenn Sie sich mit GitHub (OAuth 2.0) anmelden, fordern wir die Berechtigungen read:user und user:email an und erhalten Ihre numerische GitHub-Konto-ID, Ihren GitHub-Benutzernamen (als ersten Benutzernamen oder Vorschlag) sowie Ihre bestätigte primäre E-Mail-Adresse. Ihr GitHub-Zugriffstoken wird nach Abschluss der Anmeldung nicht gespeichert.',
+          'Wenn Sie die Zwei-Faktor-Authentifizierung (2FA) aktivieren, speichern wir Ihr TOTP-Geheimnis verschlüsselt (AES-256-GCM), den zuletzt akzeptierten 30-Sekunden-Schritt gegen Code-Wiederverwendung sowie HMAC-SHA256-Hashes Ihrer Einmal-Wiederherstellungscodes.',
           'Den Zeitpunkt der Kontoerstellung, das Aussehen Ihres Charakters und, sobald Funktionen hinzukommen, freiwillige Profilangaben, hochgeladene Avatare und Freundschaften.',
         ],
       },
@@ -24,7 +26,8 @@ export const de: LegalDocuments = {
       {
         heading: 'Cookies und Browserspeicher',
         paragraphs: [
-          'Wir verwenden ein einziges, unbedingt erforderliches Sitzungscookie namens „session“, damit Sie beim Neuladen der Seite angemeldet bleiben. Es enthält ein signiertes, 7 Tage gültiges JWT und ist mit HttpOnly und SameSite=Lax (sowie Secure über HTTPS) konfiguriert, sodass Skripte auf der Seite es nicht lesen können.',
+          'Wir verwenden ein unbedingt erforderliches Sitzungscookie namens „session“, damit Sie beim Neuladen der Seite angemeldet bleiben. Es enthält ein signiertes, 7 Tage gültiges JWT und ist mit HttpOnly und SameSite=Lax (sowie Secure über HTTPS) konfiguriert, sodass Skripte auf der Seite es nicht lesen können.',
+          'Während der GitHub-Anmeldung und der 2FA-Prüfung nutzen wir zusätzlich kurzlebige HttpOnly-, SameSite=Lax-Cookies („oauth_state“ zum CSRF-Schutz, „oauth_pending“ während der Wahl eines Benutzernamens und „pending_2fa“ bis zur Bestätigung des zweiten Faktors). Sie werden sofort gelöscht, sobald der Schritt abgeschlossen oder abgelaufen ist.',
           'Ihr Browser merkt sich außerdem Ihre Sprache, Ihre Toneinstellung, den Code des laufenden Spiels und, wenn Sie ohne Konto spielen, Ihren Charakter. Diese Angaben bleiben im lokalen Speicher Ihres Browsers und dienen nur dem Betrieb der Website.',
           'Es werden keine Werbe-, Marketing- oder Tracking-Cookies von Dritten verwendet.',
         ],
