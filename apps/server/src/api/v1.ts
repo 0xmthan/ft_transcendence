@@ -1,5 +1,6 @@
-// the public API
-import { Router } from 'express';
+// the public API, documented in docs.html (/api/docs).. change both together
+import { fileURLToPath } from 'node:url';
+import { Router, type Request, type Response } from 'express';
 import { eq } from 'drizzle-orm';
 import { friendRequestSchema, updateCharacterSchema, usernameSchema } from '@ft/shared';
 import { sendError, sendValidationError } from '../auth/routes/helpers.ts';
@@ -13,6 +14,7 @@ import { createRateLimit } from './rateLimit.ts';
 
 const MAX_REQUESTS = 60;
 const WINDOW_MS = 60_000;
+const DOCS_FILE = fileURLToPath(new URL('./docs.html', import.meta.url));
 
 // picked by hand, so a new column (password, 2FA..) never shows up here by itself
 const meColumns = {
@@ -23,6 +25,10 @@ const meColumns = {
   characterHash: users.characterHash,
   createdAt: users.createdAt,
 };
+
+export function sendApiDocs(_req: Request, res: Response): void {
+  res.sendFile(DOCS_FILE);
+}
 
 export function createPublicApiRouter({
   presence,
