@@ -39,10 +39,11 @@ export interface Room {
   nextEnemyId: number;
   lastEnemySpawnAt: number;
   lastNightMiteSpawnAt: number;
+  lastWispSpawnAt: number;
   lastEnemyPhase: RoundPhase | null;
   bossesSpawned: number;
   bossesDefeated: number;
-  bossPlayerCount: number;
+  matchPlayerCount: number;
   lastBossSpawnAt: number;
   tick: number;
   lastTickAt: number;

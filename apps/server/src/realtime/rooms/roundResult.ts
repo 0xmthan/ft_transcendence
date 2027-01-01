@@ -22,7 +22,7 @@ function countRoomPlayers(players: Map<number, RoomPlayer>): { totalCount: numbe
 
 // checks co-op lose and win conditions:
 // lose immediately if the fire goes out or every player in the room is frozen (HP <= 0)
-// final night stays active until all Frost Titans are defeated (no timer auto-win)
+// final night stays active until all Frost Titans and every remaining enemy are defeated (no timer auto-win)
 export function evaluateCoopMatchResult(room: Room): MatchResult | null {
   if (room.mode !== 'coop') {
     return null;
@@ -46,7 +46,7 @@ export function evaluateCoopMatchResult(room: Room): MatchResult | null {
     };
   }
 
-  if (room.bossesDefeated >= ENEMY_SPAWN.bossCount && standingCount > 0) {
+  if (room.bossesDefeated >= ENEMY_SPAWN.bossCount && room.enemies.length === 0 && standingCount > 0) {
     return {
       outcome: 'won',
       reason: 'boss_defeated',

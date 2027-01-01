@@ -160,7 +160,7 @@ export interface SnapshotRoomContext {
   enemies?: RoomEnemy[];
   bossesSpawned?: number;
   bossesDefeated?: number;
-  bossPlayerCount?: number;
+  matchPlayerCount?: number;
   fire: FireState;
 }
 
@@ -689,11 +689,11 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
     const total = ENEMY_SPAWN.bossCount;
     const spawned = room.bossesSpawned ?? 0;
     const defeated = room.bossesDefeated ?? 0;
-    let bossPlayerCount = playerList.length;
-    if (room.bossPlayerCount !== undefined && room.bossPlayerCount > 0) {
-      bossPlayerCount = room.bossPlayerCount;
+    let matchPlayerCount = playerList.length;
+    if (room.matchPlayerCount !== undefined && room.matchPlayerCount > 0) {
+      matchPlayerCount = room.matchPlayerCount;
     }
-    const singleMaxHealth = getBossMaxHealth(bossPlayerCount);
+    const singleMaxHealth = getBossMaxHealth(matchPlayerCount);
     const unspawned = Math.max(total - spawned, 0);
     const remaining = Math.max(total - defeated, 0);
     const totalHealth = Math.round((aliveBossHealth + unspawned * singleMaxHealth) * 100) / 100;
@@ -703,6 +703,7 @@ export function buildGameSnapshot(room: SnapshotRoomContext): GameSnapshot {
       total,
       health: totalHealth,
       maxHealth: totalMaxHealth,
+      remainingEnemies: enemyStates.length,
     };
   }
 

@@ -5,6 +5,7 @@ import {
   SNOWBALL,
   SNOWBALL_MODES,
   STONE,
+  WISP_THROW,
   hitsObstacle,
   isInsideMap,
   normalizeSnowballDirection,
@@ -322,6 +323,37 @@ export function spawnBossFrostboltDirection(
 // spawns a frostbolt snowball hurled by a Night 3 Frost Titan toward a target point
 export function spawnBossFrostbolt(room: Room, fromX: number, fromY: number, targetX: number, targetY: number): void {
   spawnBossFrostboltDirection(room, fromX, fromY, targetX - fromX, targetY - fromY);
+}
+
+// spawns a blue frostfire orb lobbed by a Day 2-3 Frostfire Wisp toward a player
+export function spawnWispFrostfire(room: Room, fromX: number, fromY: number, targetX: number, targetY: number): void {
+  const direction = normalizeSnowballDirection(targetX - fromX, targetY - fromY);
+  if (direction === null) {
+    return;
+  }
+
+  const projectile: RoomSnowball = {
+    id: room.nextSnowballId,
+    ownerUserId: 0,
+    kind: 'frostfire',
+    radius: WISP_THROW.radius,
+    maxRange: WISP_THROW.maxRange,
+    x: fromX,
+    y: fromY,
+    vx: direction.x * WISP_THROW.speed,
+    vy: direction.y * WISP_THROW.speed,
+    dirX: direction.x,
+    dirY: direction.y,
+    distanceTraveled: 0,
+    hitsPlayers: true,
+    playerDamage: WISP_THROW.playerDamage,
+    playerTempDrain: WISP_THROW.playerTempDrain,
+    playerKnockbackSpeed: WISP_THROW.playerKnockbackSpeed,
+    enemyDamage: 0,
+    enemyKnockbackSpeed: 0,
+  };
+  room.nextSnowballId++;
+  room.snowballs.push(projectile);
 }
 
 //answers the shared  'snowball:throw' event from the client, the payload is ThrowSnowballPayload from shared

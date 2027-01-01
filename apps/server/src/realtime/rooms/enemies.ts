@@ -6,6 +6,7 @@ import {
   HEALTH,
   ROUND,
   SNOWBALL,
+  WISP_THROW,
   fireObstacles,
   getBossMaxHealth,
   getEnemyMaxHealth,
@@ -13,6 +14,9 @@ import {
   getEnemySpeed,
   getFireRadius,
   getMaxEnemyCount,
+  getNightMiteMaxCount,
+  getNightMiteSpawnIntervalMs,
+  getStalkerDaylightBurnDamage,
   hitsObstacle,
   resolveCirclePosition,
   snowRadius,
@@ -25,7 +29,7 @@ import {
 } from '@ft/shared';
 import type { RoomPlayer } from '../simulation.ts';
 import { drainCampfireFuel, isFireLit } from './campfire.ts';
-import { spawnBossFrostbolt, spawnBossFrostboltDirection } from './snowball.ts';
+import { spawnBossFrostbolt, spawnBossFrostboltDirection, spawnWispFrostfire } from './snowball.ts';
 import type { Room } from './types.ts';
 
 const MAX_SPAWN_ATTEMPTS = 40;
@@ -48,6 +52,7 @@ export interface RoomEnemy {
   attackingFire: boolean;
   lastAttackAt: number;
   lastThrowAt: number;
+  lastDaylightBurnAt: number;
   knockbackVx: number;
   knockbackVy: number;
   knockbackRemainingMs: number;
@@ -73,10 +78,11 @@ export function clearRoomEnemies(room: Room): void {
   room.nextEnemyId = 1;
   room.lastEnemySpawnAt = 0;
   room.lastNightMiteSpawnAt = 0;
+  room.lastWispSpawnAt = 0;
   room.lastEnemyPhase = null;
   room.bossesSpawned = 0;
   room.bossesDefeated = 0;
-  room.bossPlayerCount = 0;
+  room.matchPlayerCount = 0;
   room.lastBossSpawnAt = 0;
 }
 
@@ -131,6 +137,13 @@ function getStalkerRingBounds(fireLevel: number): { minRadius: number; maxRadius
   return { minRadius, maxRadius };
 }
 
+function getWispRingBounds(fireLevel: number): { minRadius: number; maxRadius: number } {
+  const fireEdge = getFireRadius(fireLevel);
+  const minRadius = fireEdge + ENEMY_SPAWN.wispInnerMargin;
+  const maxRadius = fireEdge + ENEMY_SPAWN.wispOuterMargin;
+  return { minRadius, maxRadius };
+}
+
 function getBossRingBounds(fireLevel: number): { minRadius: number; maxRadius: number } {
   const fireEdge = getFireRadius(fireLevel);
   const minRadius = fireEdge + ENEMY_SPAWN.bossInnerMargin;
@@ -147,6 +160,8 @@ function pickSpawnPosition(
   let bounds = getMiteRingBounds(fireLevel);
   if (kind === 'stalker') {
     bounds = getStalkerRingBounds(fireLevel);
+  } else if (kind === 'wisp') {
+    bounds = getWispRingBounds(fireLevel);
   } else if (kind === 'boss') {
     bounds = getBossRingBounds(fireLevel);
   }
@@ -202,22 +217,24 @@ function spawnEnemy(
   room: Room,
   kind: EnemyKind,
   dayNumber: number,
+  matchPlayerCount: number,
   playerList: RoomPlayer[],
   obstacles: readonly Obstacle[],
   now: number,
 ): void {
   const config = ENEMIES[kind];
-  let maxHealth = getEnemyMaxHealth(kind, dayNumber);
+  let maxHealth = getEnemyMaxHealth(kind, dayNumber, matchPlayerCount);
   if (kind === 'boss') {
-    let bossPlayerCount = playerList.length;
-    if (room.bossPlayerCount > 0) {
-      bossPlayerCount = room.bossPlayerCount;
-    }
-    maxHealth = getBossMaxHealth(bossPlayerCount);
+    maxHealth = getBossMaxHealth(matchPlayerCount);
   }
   const spawn = pickSpawnPosition(kind, room.fire.level, playerList, obstacles);
   const wanderBounds = getMiteRingBounds(room.fire.level);
   const wanderTarget = pickPointInRing(wanderBounds.minRadius, wanderBounds.maxRadius);
+
+  let initialThrowDelayMs = BOSS_THROW.cooldownMs * 0.5;
+  if (kind === 'wisp') {
+    initialThrowDelayMs = WISP_THROW.cooldownMs * 0.5;
+  }
 
   const enemy: RoomEnemy = {
     id: room.nextEnemyId,
@@ -230,7 +247,8 @@ function spawnEnemy(
     maxHealth,
     attackingFire: false,
     lastAttackAt: 0,
-    lastThrowAt: now - BOSS_THROW.cooldownMs * 0.5,
+    lastThrowAt: now - initialThrowDelayMs,
+    lastDaylightBurnAt: 0,
     knockbackVx: 0,
     knockbackVy: 0,
     knockbackRemainingMs: 0,
@@ -447,6 +465,63 @@ function stepStalker(
   moveEnemyToward(enemy, FIRE.x, FIRE.y, getEnemySpeed('stalker', dayNumber), deltaSeconds, obstacles);
 }
 
+// Frostfire Wisps spawn across Day 2-3 (day and night), kite at medium range, and hurl blue frostfire bolts at players
+function stepWisp(
+  room: Room,
+  enemy: RoomEnemy,
+  playerList: RoomPlayer[],
+  obstacles: readonly Obstacle[],
+  deltaSeconds: number,
+  now: number,
+): void {
+  enemy.attackingFire = false;
+  const config = ENEMIES.wisp;
+  const target = findClosestLivingPlayer(enemy, playerList, Number.POSITIVE_INFINITY);
+  if (target === null) {
+    return;
+  }
+
+  if (target.distance <= config.attackRange) {
+    tryAttackPlayer(enemy, target.player, now);
+  }
+
+  if (target.distance <= WISP_THROW.range && now - enemy.lastThrowAt >= WISP_THROW.cooldownMs) {
+    enemy.lastThrowAt = now;
+    spawnWispFrostfire(room, enemy.x, enemy.y, target.player.x, target.player.y);
+  }
+
+  if (target.distance > WISP_THROW.preferredMaxRange) {
+    moveEnemyToward(enemy, target.player.x, target.player.y, config.speed, deltaSeconds, obstacles);
+    return;
+  }
+
+  const deltaX = target.player.x - enemy.x;
+  const deltaY = target.player.y - enemy.y;
+  if (target.distance > 1e-4) {
+    const dirX = deltaX / target.distance;
+    const dirY = deltaY / target.distance;
+    if (target.distance < WISP_THROW.preferredMinRange) {
+      moveEnemyToward(enemy, enemy.x - dirX * 140, enemy.y - dirY * 140, config.speed * 0.9, deltaSeconds, obstacles);
+      return;
+    }
+
+    let orbitSign = -1;
+    if (enemy.id % 2 === 0) {
+      orbitSign = 1;
+    }
+    const tangentX = -dirY * orbitSign;
+    const tangentY = dirX * orbitSign;
+    moveEnemyToward(
+      enemy,
+      enemy.x + tangentX * 120,
+      enemy.y + tangentY * 120,
+      config.speed * 0.55,
+      deltaSeconds,
+      obstacles,
+    );
+  }
+}
+
 function tryBossAttackAndThrow(room: Room, enemy: RoomEnemy, playerList: RoomPlayer[], now: number): void {
   const config = ENEMIES.boss;
   const closest = findClosestLivingPlayer(enemy, playerList, config.attackRange);
@@ -577,64 +652,126 @@ export function damageEnemy(
   return false;
 }
 
+// night stalkers take periodic sunlight damage at dawn instead of disappearing instantly
+function applyDaylightBurnToStalkers(room: Room, matchPlayerCount: number, now: number): void {
+  const burnDamage = getStalkerDaylightBurnDamage(matchPlayerCount);
+  const remaining: RoomEnemy[] = [];
+  let index = 0;
+
+  while (index < room.enemies.length) {
+    const enemy = room.enemies[index];
+    index++;
+
+    if (enemy.kind !== 'stalker') {
+      remaining.push(enemy);
+      continue;
+    }
+
+    if (enemy.lastDaylightBurnAt === 0) {
+      enemy.lastDaylightBurnAt = now;
+    }
+
+    while (now - enemy.lastDaylightBurnAt >= ENEMY_SPAWN.stalkerDaylightBurnIntervalMs) {
+      enemy.lastDaylightBurnAt = enemy.lastDaylightBurnAt + ENEMY_SPAWN.stalkerDaylightBurnIntervalMs;
+      enemy.health = Math.max(enemy.health - burnDamage, 0);
+    }
+
+    if (enemy.health > 0) {
+      remaining.push(enemy);
+    }
+  }
+
+  room.enemies = remaining;
+}
+
 // runs once per co-op tick: handles day/night enemy spawns, final night Frost Titans, movement, attacks, and fire draining
 export function stepEnemies(room: Room, deltaSeconds: number, round: RoundState, now: number): void {
   if (room.mode !== 'coop' || deltaSeconds <= 0) {
     return;
   }
 
+  const playerList = Array.from(room.players.values());
+  if (room.matchPlayerCount <= 0) {
+    room.matchPlayerCount = Math.max(playerList.length, 1);
+  }
+  const matchPlayerCount = room.matchPlayerCount;
+
   let activeKind: EnemyKind = 'mite';
   if (round.phase === 'night') {
     activeKind = 'stalker';
   }
 
-  const activeIntervalMs = getEnemySpawnIntervalMs(activeKind, round.dayNumber);
+  const activeIntervalMs = getEnemySpawnIntervalMs(activeKind, round.dayNumber, matchPlayerCount);
   if (room.lastEnemyPhase !== round.phase) {
     if (round.phase === 'day') {
-      removeEnemiesByKind(room, 'stalker');
       removeEnemiesByKind(room, 'boss');
+      let stalkerIndex = 0;
+      while (stalkerIndex < room.enemies.length) {
+        if (room.enemies[stalkerIndex].kind === 'stalker') {
+          room.enemies[stalkerIndex].lastDaylightBurnAt = now;
+        }
+        stalkerIndex++;
+      }
     }
     room.lastEnemyPhase = round.phase;
     room.lastEnemySpawnAt = now - activeIntervalMs + ENEMY_SPAWN.initialGraceMs;
     room.lastNightMiteSpawnAt = now;
+    if (room.lastWispSpawnAt === 0 && round.dayNumber >= 2) {
+      const wispIntervalMs = getEnemySpawnIntervalMs('wisp', round.dayNumber, matchPlayerCount);
+      room.lastWispSpawnAt = now - wispIntervalMs + ENEMY_SPAWN.initialGraceMs;
+    }
     room.lastBossSpawnAt = now - ENEMY_SPAWN.bossStaggerMs + ENEMY_SPAWN.initialGraceMs;
   }
 
   const obstacles = worldObstacles(room.fire.level);
-  const playerList = Array.from(room.players.values());
 
-  // final night locks boss HP scaling to the starting player count and spawns 3 Frost Titans staggered around firelight
+  // once every Frost Titan is defeated on the final night, stop all new enemy spawns until players clear the remaining field
   const isFinalNight = round.phase === 'night' && round.dayNumber >= FINAL_DAY_NUMBER;
-  if (isFinalNight === true && room.bossPlayerCount <= 0) {
-    room.bossPlayerCount = Math.max(playerList.length, 1);
-  }
-  if (
-    isFinalNight === true &&
-    room.bossesSpawned < ENEMY_SPAWN.bossCount &&
-    now - room.lastBossSpawnAt >= ENEMY_SPAWN.bossStaggerMs
-  ) {
-    spawnEnemy(room, 'boss', round.dayNumber, playerList, obstacles, now);
-    room.bossesSpawned = room.bossesSpawned + 1;
-    room.lastBossSpawnAt = now;
-  }
+  const allBossesDefeated = isFinalNight === true && room.bossesDefeated >= ENEMY_SPAWN.bossCount;
 
-  const activeCount = countEnemiesByKind(room.enemies, activeKind);
-  const maxActive = getMaxEnemyCount(activeKind, round.dayNumber);
-  if (activeCount < maxActive && now - room.lastEnemySpawnAt >= activeIntervalMs) {
-    spawnEnemy(room, activeKind, round.dayNumber, playerList, obstacles, now);
-    room.lastEnemySpawnAt = now;
-  }
-
-  // keep a sparse mite patrol active in the outer snow ring during nights
-  if (round.phase === 'night') {
-    const nightMiteCount = countEnemiesByKind(room.enemies, 'mite');
+  if (allBossesDefeated === false) {
     if (
-      nightMiteCount < ENEMY_SPAWN.nightMiteMaxCount &&
-      now - room.lastNightMiteSpawnAt >= ENEMY_SPAWN.nightMiteSpawnIntervalMs
+      isFinalNight === true &&
+      room.bossesSpawned < ENEMY_SPAWN.bossCount &&
+      now - room.lastBossSpawnAt >= ENEMY_SPAWN.bossStaggerMs
     ) {
-      spawnEnemy(room, 'mite', round.dayNumber, playerList, obstacles, now);
-      room.lastNightMiteSpawnAt = now;
+      spawnEnemy(room, 'boss', round.dayNumber, matchPlayerCount, playerList, obstacles, now);
+      room.bossesSpawned = room.bossesSpawned + 1;
+      room.lastBossSpawnAt = now;
     }
+
+    const activeCount = countEnemiesByKind(room.enemies, activeKind);
+    const maxActive = getMaxEnemyCount(activeKind, round.dayNumber, matchPlayerCount);
+    if (activeCount < maxActive && now - room.lastEnemySpawnAt >= activeIntervalMs) {
+      spawnEnemy(room, activeKind, round.dayNumber, matchPlayerCount, playerList, obstacles, now);
+      room.lastEnemySpawnAt = now;
+    }
+
+    // keep a sparse mite patrol active in the outer snow ring during nights
+    if (round.phase === 'night') {
+      const nightMiteCount = countEnemiesByKind(room.enemies, 'mite');
+      const nightMiteMax = getNightMiteMaxCount(matchPlayerCount);
+      const nightMiteIntervalMs = getNightMiteSpawnIntervalMs(matchPlayerCount);
+      if (nightMiteCount < nightMiteMax && now - room.lastNightMiteSpawnAt >= nightMiteIntervalMs) {
+        spawnEnemy(room, 'mite', round.dayNumber, matchPlayerCount, playerList, obstacles, now);
+        room.lastNightMiteSpawnAt = now;
+      }
+    }
+
+    // Frostfire Wisps spawn across all of Day 2 and Day 3 (day and night) until all Frost Titans fall
+    if (round.dayNumber >= 2) {
+      const wispCount = countEnemiesByKind(room.enemies, 'wisp');
+      const wispMax = getMaxEnemyCount('wisp', round.dayNumber, matchPlayerCount);
+      const wispIntervalMs = getEnemySpawnIntervalMs('wisp', round.dayNumber, matchPlayerCount);
+      if (wispCount < wispMax && now - room.lastWispSpawnAt >= wispIntervalMs) {
+        spawnEnemy(room, 'wisp', round.dayNumber, matchPlayerCount, playerList, obstacles, now);
+        room.lastWispSpawnAt = now;
+      }
+    }
+  }
+
+  if (round.phase === 'day') {
+    applyDaylightBurnToStalkers(room, matchPlayerCount, now);
   }
 
   let index = 0;
@@ -656,6 +793,8 @@ export function stepEnemies(room: Room, deltaSeconds: number, round: RoundState,
       stepMite(enemy, room.fire.level, playerList, obstacles, deltaSeconds, now);
     } else if (enemy.kind === 'stalker') {
       stepStalker(room, enemy, round.dayNumber, playerList, obstacles, deltaSeconds, now);
+    } else if (enemy.kind === 'wisp') {
+      stepWisp(room, enemy, playerList, obstacles, deltaSeconds, now);
     } else {
       stepBoss(room, enemy, playerList, obstacles, deltaSeconds, now);
     }

@@ -92,7 +92,7 @@ function tickRoom(roomList: RoomStore, room: Room): void {
     roomList.socketServer.to(room.code).emit('snowball:hit', snowballHits[hitIndex]);
     hitIndex++;
   }
-  if (room.mode === 'coop' && room.bossesDefeated >= ENEMY_SPAWN.bossCount) {
+  if (room.mode === 'coop' && room.bossesDefeated >= ENEMY_SPAWN.bossCount && room.enemies.length === 0) {
     const victoryResult = evaluateCoopMatchResult(room);
     if (victoryResult !== null) {
       room.tick++;
