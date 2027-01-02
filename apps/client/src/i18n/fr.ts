@@ -80,6 +80,13 @@ export const fr: Messages = {
   'oauth.usernameInvalidHint':
     'Ton nom GitHub ne respecte pas nos règles (3 à 20 lettres sans accent, chiffres, tirets ou tirets bas). Choisis un nom d’utilisateur pour continuer.',
   'oauth.completeSignup': "Terminer l'inscription",
+  'apiKey.title': 'Clé API',
+  'apiKey.hint': 'Pour utiliser ton compte depuis tes propres scripts.',
+  'apiKey.created': 'Ta clé a été créée le {date}.',
+  'apiKey.docs': 'Lire la documentation',
+  'apiKey.once': 'Copie la clé maintenant, elle ne sera plus affichée.',
+  'apiKey.create': 'Créer une clé API',
+  'apiKey.revoke': 'Révoquer la clé API',
   'avatar.label': 'Photo de profil',
   'avatar.add': 'Ajouter une photo',
   'avatar.change': 'Changer la photo',

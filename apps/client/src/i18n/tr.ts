@@ -78,6 +78,13 @@ export const tr: Messages = {
   'oauth.usernameInvalidHint':
     'GitHub kullanıcı adın buradaki kurallara uymuyor (3–20 İngilizce harf, rakam, alt çizgi veya tire). Devam etmek için yeni bir kullanıcı adı seç.',
   'oauth.completeSignup': 'Kaydı tamamla',
+  'apiKey.title': 'API anahtarı',
+  'apiKey.hint': 'Hesabını kendi yazdığın programlardan kullanmak için.',
+  'apiKey.created': 'Anahtarın {date} tarihinde oluşturuldu.',
+  'apiKey.docs': 'Dokümanı oku',
+  'apiKey.once': 'Anahtarı şimdi kopyala, bir daha gösterilmeyecek.',
+  'apiKey.create': 'API anahtarı oluştur',
+  'apiKey.revoke': 'Anahtarı iptal et',
   'avatar.label': 'Profil fotoğrafı',
   'avatar.add': 'Fotoğraf ekle',
   'avatar.change': 'Fotoğrafı değiştir',

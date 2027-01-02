@@ -1,4 +1,4 @@
-import { Router, type Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { and, eq } from 'drizzle-orm';
 import { friendRequestSchema, type FriendsResponse } from '@ft/shared';
 import { requireAuth } from '../auth/middleware.ts';
@@ -9,10 +9,8 @@ import type { RealtimeHandle } from '../realtime/index.ts';
 import { createJoinRequests, readUserId } from './joinRequests.ts';
 import { between, findFriendships } from './queries.ts';
 
-export function createFriendsRouter({ presence, getJoinCode }: RealtimeHandle): Router {
-  const router: Router = Router();
-  router.use(requireAuth);
-
+//used by the menus and by the public API (api/v1.ts).. both set res.locals.userId first
+export function createFriendActions(presence: RealtimeHandle['presence']) {
   async function sendList(res: Response): Promise<void> {
     const rows = await findFriendships(res.locals.userId);
     const body: FriendsResponse = {
@@ -39,9 +37,7 @@ export function createFriendsRouter({ presence, getJoinCode }: RealtimeHandle): 
     return rows.length > 0;
   }
 
-  router.get('/', (_req, res) => sendList(res));
-
-  router.post('/', async (req, res) => {
+  async function sendRequest(req: Request, res: Response): Promise<void> {
     const me: number = res.locals.userId;
     const parsed = friendRequestSchema.safeParse(req.body);
     const found = parsed.success
@@ -74,7 +70,26 @@ export function createFriendsRouter({ presence, getJoinCode }: RealtimeHandle): 
     }
     presence.friendsChanged([me, other]);
     await sendList(res);
-  });
+  }
+
+  //declines, cancels or unfriends.. in every case the row is deleted
+  //returns false when there was nothing between the two
+  async function remove(me: number, other: number): Promise<boolean> {
+    const rows = await db.delete(friendships).where(between(me, other)).returning({ id: friendships.id });
+    presence.friendsChanged([me, other]);
+    return rows.length > 0;
+  }
+
+  return { sendList, accept, sendRequest, remove };
+}
+
+export function createFriendsRouter({ presence, getJoinCode }: RealtimeHandle): Router {
+  const router: Router = Router();
+  router.use(requireAuth);
+  const { sendList, accept, sendRequest, remove } = createFriendActions(presence);
+
+  router.get('/', (_req, res) => sendList(res));
+  router.post('/', sendRequest);
 
   router.post('/:userId/accept', async (req, res) => {
     const me: number = res.locals.userId;
@@ -88,13 +103,11 @@ export function createFriendsRouter({ presence, getJoinCode }: RealtimeHandle): 
     await sendList(res);
   });
 
-  //declines, cancels or unfriends.. in every case the row is deleted
   router.delete('/:userId', async (req, res) => {
     const me: number = res.locals.userId;
     const other = readUserId(req, res);
     if (other === null) return;
-    await db.delete(friendships).where(between(me, other));
-    presence.friendsChanged([me, other]);
+    await remove(me, other);
     await sendList(res);
   });
 

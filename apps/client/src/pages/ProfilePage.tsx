@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import type { PublicProfile } from '@ft/shared';
 import { formatDate, splitMessage, t } from '../i18n/index.ts';
+import ApiKeySection from '../profile/ApiKeySection.tsx';
 import AvatarForm from '../profile/AvatarForm.tsx';
 import TwoFactorSection from '../profile/TwoFactorSection.tsx';
 import UsernameForm from '../profile/UsernameForm.tsx';
@@ -50,6 +51,7 @@ function ProfileCard({
         </Button>
       )}
       {isOwn && <TwoFactorSection enabled={twoFactorEnabled} />}
+      {isOwn && <ApiKeySection />}
     </Card>
   );
 }

@@ -82,8 +82,12 @@ export const updateCharacterSchema = zod.object({
   characterHash: zod
     .string()
     .trim()
-    .min(1, 'Character hash cannot be empty')
-    .max(128, 'Character hash is too long')
+    .toUpperCase()
+    // what toCode() in the client makes: 20 characters without I, L, O and U
+    .regex(
+      /^[0-9A-HJKMNP-TV-Z]{5}(-[0-9A-HJKMNP-TV-Z]{5}){3}$/,
+      'Character hash must look like XXXXX-XXXXX-XXXXX-XXXXX',
+    )
     .nullable(),
 });
 
@@ -143,6 +147,17 @@ export interface PublicProfile {
 
 export interface ProfileResponse {
   profile: PublicProfile;
+}
+
+// createdAt is null without a key
+export interface ApiKeyResponse {
+  createdAt: string | null;
+}
+
+// the only answer that has the key itself
+export interface NewApiKeyResponse {
+  key: string;
+  createdAt: string;
 }
 
 export interface ApiErrorResponse {

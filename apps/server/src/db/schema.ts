@@ -81,6 +81,18 @@ export const userRecoveryCodes = pgTable(
   ],
 );
 
+// ---------- api keys ----------
+
+// one key per user for the public API (#129); a new key replaces the old one, revoking deletes the row
+export const apiKeys = pgTable('api_keys', {
+  userId: integer('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  /** SHA-256 of the key, the key itself is never stored */
+  keyHash: text('key_hash').notNull().unique(),
+  createdAt: timestamptz('created_at').notNull().defaultNow(),
+});
+
 // ---------- friendships ----------
 
 // a declined or cancelled request is deleted, so the pair can try again later

@@ -82,6 +82,13 @@ export const de: Messages = {
   'oauth.usernameInvalidHint':
     'Dein GitHub-Name passt nicht zu unseren Regeln (3–20 Buchstaben ohne Umlaute, Zahlen, Unterstriche oder Bindestriche). Wähle einen Benutzernamen, um fortzufahren.',
   'oauth.completeSignup': 'Registrierung abschließen',
+  'apiKey.title': 'API-Schlüssel',
+  'apiKey.hint': 'Damit du dein Konto aus eigenen Skripten nutzen kannst.',
+  'apiKey.created': 'Dein Schlüssel wurde am {date} erstellt.',
+  'apiKey.docs': 'Zur Dokumentation',
+  'apiKey.once': 'Kopiere den Schlüssel jetzt, er wird nicht noch einmal angezeigt.',
+  'apiKey.create': 'Schlüssel erstellen',
+  'apiKey.revoke': 'Schlüssel widerrufen',
   'avatar.label': 'Profilbild',
   'avatar.add': 'Bild hinzufügen',
   'avatar.change': 'Bild ändern',

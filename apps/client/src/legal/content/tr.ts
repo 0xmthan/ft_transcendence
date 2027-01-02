@@ -14,6 +14,7 @@ export const tr: LegalDocuments = {
           'GitHub (OAuth 2.0) ile giriş yaparsanız read:user ve user:email izinlerini isteriz; GitHub sayısal kullanıcı kimliğinizi, GitHub kullanıcı adınızı (ilk kullanıcı adınız veya başlangıç önerisi olarak) ve doğrulanmış birincil e-posta adresinizi alırız. Giriş tamamlandıktan sonra GitHub erişim belirtecinizi (access token) saklamayız.',
           'İki adımlı doğrulamayı (2FA) açarsanız TOTP gizli anahtarınızı şifreli olarak (AES-256-GCM), kod tekrarını engellemek için son kabul edilen 30 saniyelik adımı ve tek kullanımlık kurtarma kodlarınızın HMAC-SHA256 özetlerini saklarız.',
           'Hesabın oluşturulma zamanı, karakterinizin görünümü ve özellikler eklendikçe isteğe bağlı profil bilgileri, yüklenen avatarlar ve arkadaşlık ilişkileri.',
+          'API anahtarı oluşturursanız anahtarın SHA-256 özeti ve oluşturulma tarihi (anahtarın kendisi hiçbir zaman kaydedilmez).',
         ],
       },
       {

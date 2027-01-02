@@ -36,6 +36,13 @@
       "when": 1798737218834,
       "tag": "0004_add_2fa_and_github_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798835566364,
+      "tag": "0005_add_api_keys",
+      "breakpoints": true
     }
   ]
 }

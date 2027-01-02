@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Public API — Will Freeze Together</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      body {
+        max-width: 50rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 4rem;
+        background: #0d1117;
+        color: #f3f6fa;
+        font:
+          1rem/1.6 system-ui,
+          sans-serif;
+      }
+      a {
+        color: #4fc3f7;
+      }
+      h2 {
+        margin-top: 3rem;
+        border-bottom: 1px solid #2c3a4d;
+        padding-bottom: 0.4rem;
+      }
+      h3 {
+        margin-top: 2.5rem;
+        font-family: ui-monospace, monospace;
+      }
+      .method {
+        color: #ffa53a;
+      }
+      code,
+      pre {
+        font-family: ui-monospace, monospace;
+        font-size: 0.875rem;
+      }
+      :not(pre) > code {
+        border-radius: 4px;
+        background: #222b38;
+        padding: 0.1rem 0.35rem;
+      }
+      pre {
+        overflow-x: auto;
+        border: 1px solid #2c3a4d;
+        border-radius: 6px;
+        background: #05070a;
+        padding: 0.9rem 1rem;
+      }
+      .table {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        border-bottom: 1px solid #2c3a4d;
+        padding: 0.5rem 0.75rem 0.5rem 0;
+        text-align: left;
+        vertical-align: top;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Will Freeze Together: public API</h1>
+    <p>
+      Read your account, change your character and manage your friends from your own scripts. All addresses start with
+      <code><span class="origin">https://localhost</span>/api/v1</code>. Requests and answers are JSON.
+    </p>
+
+    <h2 id="key">API key</h2>
+    <ol>
+      <li><a href="/profile">Open your profile</a> and choose <strong>Create API key</strong>.</li>
+      <li>Copy the key. It is shown only once.</li>
+      <li>Send it with every request in the <code>Authorization</code> header.</li>
+    </ol>
+    <pre>
+export KEY="wft_your_key"
+curl -k <span class="origin">https://localhost</span>/api/v1/me -H "Authorization: Bearer $KEY"</pre>
+    <p>
+      <code>-k</code> is only needed when the server uses its own self-signed certificate. The key acts for you and only
+      for you: keep it secret. It can't change your password, two-factor settings or the key itself. If it leaks, revoke
+      it in your profile and it stops working at once.
+    </p>
+
+    <h2 id="limit">Rate limit</h2>
+    <p>
+      60 requests per minute. Every answer has <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code> and
+      <code>RateLimit-Reset</code> (seconds until the count starts again). Over the limit you get <code>429</code>, and
+      <code>Retry-After</code> says how many seconds to wait.
+    </p>
+
+    <h2 id="endpoints">Endpoints</h2>
+
+    <h3><span class="method">GET</span> /me</h3>
+    <p>Your own account.</p>
+    <pre>curl -k <span class="origin">https://localhost</span>/api/v1/me -H "Authorization: Bearer $KEY"</pre>
+    <pre>
+200
+{
+  "user": {
+    "id": 1,
+    "username": "mara",
+    "email": "mara@example.com",
+    "avatar": null,
+    "characterHash": null,
+    "createdAt": "2026-12-30T18:00:00.000Z"
+  }
+}</pre>
+    <p>
+      <code>avatar</code> is a file name under <code>/api/avatars/</code>, or <code>null</code>.
+      <code>characterHash</code> is <code>null</code> for the default character.
+    </p>
+
+    <h3><span class="method">PUT</span> /me/character</h3>
+    <p>
+      Changes your character, also in a running game. Use the character code from the Customise screen, or
+      <code>null</code> for the default character. Answers like <code>GET /me</code>.
+    </p>
+    <pre>
+curl -k -X PUT <span class="origin">https://localhost</span>/api/v1/me/character \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"characterHash": "4X56E-EQRTR-3GD0Z-TE23B"}'</pre>
+    <p>Errors: <code>400 VALIDATION_ERROR</code></p>
+
+    <h3><span class="method">GET</span> /users/:username</h3>
+    <p>The public profile of any player. Upper and lower case are the same.</p>
+    <pre>curl -k <span class="origin">https://localhost</span>/api/v1/users/bram -H "Authorization: Bearer $KEY"</pre>
+    <pre>
+200
+{
+  "profile": {
+    "id": 2,
+    "username": "bram",
+    "avatar": null,
+    "createdAt": "2026-12-30T18:05:00.000Z"
+  }
+}</pre>
+    <p>Errors: <code>404 USER_NOT_FOUND</code></p>
+
+    <h3><span class="method">GET</span> /friends</h3>
+    <p>Your friends, and the requests that are still open.</p>
+    <pre>curl -k <span class="origin">https://localhost</span>/api/v1/friends -H "Authorization: Bearer $KEY"</pre>
+    <pre>
+200
+{
+  "friends": [
+    { "id": 2, "username": "bram", "avatar": null, "status": "online", "canJoin": false }
+  ],
+  "incoming": [],
+  "outgoing": [
+    { "id": 3, "username": "elin", "avatar": null }
+  ]
+}</pre>
+    <p>
+      <code>status</code> is <code>offline</code>, <code>online</code>, <code>lobby</code> or <code>playing</code>.
+      <code>canJoin</code> is true when the friend is in a lobby with a free place.
+    </p>
+
+    <h3><span class="method">POST</span> /friends</h3>
+    <p>
+      Sends a friend request. If that player already asked you, you become friends. Answers like
+      <code>GET /friends</code>.
+    </p>
+    <pre>
+curl -k -X POST <span class="origin">https://localhost</span>/api/v1/friends \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"username": "bram"}'</pre>
+    <p>
+      Errors: <code>400 VALIDATION_ERROR</code>, <code>400 SELF_REQUEST</code>, <code>404 USER_NOT_FOUND</code>,
+      <code>409 ALREADY_REQUESTED</code>
+    </p>
+
+    <h3><span class="method">DELETE</span> /friends/:username</h3>
+    <p>
+      Removes a friend. Also cancels a request you sent, or declines one you got. Answers like
+      <code>GET /friends</code>.
+    </p>
+    <pre>
+curl -k -X DELETE <span class="origin">https://localhost</span>/api/v1/friends/bram -H "Authorization: Bearer $KEY"</pre>
+    <p>Errors: <code>404 USER_NOT_FOUND</code>, <code>404 NOT_FRIENDS</code></p>
+
+    <h2 id="errors">Errors</h2>
+    <p>
+      Every error has the same shape. Check <code>code</code> in your script, <code>error</code> is for people.
+      <code>details</code> is only there for <code>VALIDATION_ERROR</code> and lists the problems of each field.
+    </p>
+    <pre>
+400
+{
+  "error": "Invalid input",
+  "code": "VALIDATION_ERROR",
+  "details": { "username": ["USERNAME_TOO_SHORT"] }
+}</pre>
+    <div class="table">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Status</th>
+            <th scope="col">Code</th>
+            <th scope="col">Meaning</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>400</td>
+            <td><code>VALIDATION_ERROR</code></td>
+            <td>A field is missing or wrong</td>
+          </tr>
+          <tr>
+            <td>400</td>
+            <td><code>INVALID_JSON</code></td>
+            <td>The body is not valid JSON</td>
+          </tr>
+          <tr>
+            <td>400</td>
+            <td><code>SELF_REQUEST</code></td>
+            <td>You can't add yourself</td>
+          </tr>
+          <tr>
+            <td>401</td>
+            <td><code>INVALID_API_KEY</code></td>
+            <td>The key is missing, wrong or revoked</td>
+          </tr>
+          <tr>
+            <td>404</td>
+            <td><code>USER_NOT_FOUND</code></td>
+            <td>Nobody has this username</td>
+          </tr>
+          <tr>
+            <td>404</td>
+            <td><code>NOT_FRIENDS</code></td>
+            <td>There is no friendship or request with this player</td>
+          </tr>
+          <tr>
+            <td>404</td>
+            <td><code>NOT_FOUND</code></td>
+            <td>This address or method does not exist</td>
+          </tr>
+          <tr>
+            <td>409</td>
+            <td><code>ALREADY_REQUESTED</code></td>
+            <td>You are already friends, or the request is still open</td>
+          </tr>
+          <tr>
+            <td>413</td>
+            <td><code>PAYLOAD_TOO_LARGE</code></td>
+            <td>The body is larger than 16 KB</td>
+          </tr>
+          <tr>
+            <td>429</td>
+            <td><code>RATE_LIMITED</code></td>
+            <td>Too many requests, wait <code>Retry-After</code> seconds</td>
+          </tr>
+          <tr>
+            <td>500</td>
+            <td><code>INTERNAL_ERROR</code></td>
+            <td>Something broke on our side</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <script>
+      // the examples use the address this page was opened with
+      for (const element of document.querySelectorAll('.origin')) element.textContent = location.origin;
+    </script>
+  </body>
+</html>

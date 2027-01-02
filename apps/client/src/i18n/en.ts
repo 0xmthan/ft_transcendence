@@ -78,6 +78,13 @@ export const en = {
   'oauth.usernameInvalidHint':
     'Your GitHub username does not match our username rules (3–20 letters, numbers, underscores, or hyphens). Pick a username to continue.',
   'oauth.completeSignup': 'Finish sign up',
+  'apiKey.title': 'API key',
+  'apiKey.hint': 'For using your account from your own scripts.',
+  'apiKey.created': 'Your key was created on {date}.',
+  'apiKey.docs': 'Read the docs',
+  'apiKey.once': "Copy the key now. It won't be shown again.",
+  'apiKey.create': 'Create API key',
+  'apiKey.revoke': 'Revoke API key',
   'avatar.label': 'Profile picture',
   'avatar.add': 'Add picture',
   'avatar.change': 'Change picture',

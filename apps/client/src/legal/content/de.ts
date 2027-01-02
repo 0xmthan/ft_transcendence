@@ -14,6 +14,7 @@ export const de: LegalDocuments = {
           'Wenn Sie sich mit GitHub (OAuth 2.0) anmelden, fordern wir die Berechtigungen read:user und user:email an und erhalten Ihre numerische GitHub-Konto-ID, Ihren GitHub-Benutzernamen (als ersten Benutzernamen oder Vorschlag) sowie Ihre bestätigte primäre E-Mail-Adresse. Ihr GitHub-Zugriffstoken wird nach Abschluss der Anmeldung nicht gespeichert.',
           'Wenn Sie die Zwei-Faktor-Authentifizierung (2FA) aktivieren, speichern wir Ihr TOTP-Geheimnis verschlüsselt (AES-256-GCM), den zuletzt akzeptierten 30-Sekunden-Schritt gegen Code-Wiederverwendung sowie HMAC-SHA256-Hashes Ihrer Einmal-Wiederherstellungscodes.',
           'Den Zeitpunkt der Kontoerstellung, das Aussehen Ihres Charakters und, sobald Funktionen hinzukommen, freiwillige Profilangaben, hochgeladene Avatare und Freundschaften.',
+          'Wenn Sie einen API-Schlüssel erstellen, dessen SHA-256-Hash und Erstellungsdatum (der Schlüssel selbst wird niemals gespeichert).',
         ],
       },
       {

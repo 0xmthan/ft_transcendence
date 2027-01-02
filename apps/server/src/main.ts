@@ -4,6 +4,8 @@ import express, { type Express, type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
 import { sql } from 'drizzle-orm';
 import { GREETING, type HealthResponse } from '@ft/shared';
+import { createApiKeyRouter } from './api/keys.ts';
+import { createPublicApiRouter, sendApiDocs } from './api/v1.ts';
 import { createAuthRouter } from './auth/routes/index.ts';
 import { db } from './db/index.ts';
 import { runMigrations } from './db/migrate.ts';
@@ -55,6 +57,9 @@ app.use(
   ),
 );
 app.use('/api/friends', createFriendsRouter(realtime));
+app.use('/api/api-key', createApiKeyRouter());
+app.use('/api/v1', createPublicApiRouter(realtime));
+app.get('/api/docs', sendApiDocs);
 //a file never changes (a new upload gets a new name), so browsers may keep it
 app.use(
   '/api/avatars',
