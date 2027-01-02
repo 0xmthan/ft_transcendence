@@ -14,6 +14,7 @@ export const en: LegalDocuments = {
           'If you sign in with GitHub (OAuth 2.0), we request read:user and user:email scopes and receive your GitHub numeric user ID, GitHub username (used as your initial username or starting suggestion), and verified primary email address. We do not store your GitHub access token after sign-in finishes.',
           'If you enable two-factor authentication (2FA), we store your TOTP secret encrypted at rest (AES-256-GCM), the last accepted 30-second verification step to block code reuse, and HMAC-SHA256 hashes of your one-time recovery codes.',
           'Account creation timestamp, the look of your character and, as features are added, optional profile details, avatar uploads, and friend relationships.',
+          'If you create an API key, its SHA-256 hash and creation date (the key itself is never saved).',
         ],
       },
       {

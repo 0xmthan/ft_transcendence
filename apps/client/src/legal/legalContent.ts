@@ -20,6 +20,6 @@ export interface LegalDocument {
 export type LegalDocuments = Record<LegalPage, LegalDocument>;
 
 // change the date when the text changes.. in all languages
-export const LEGAL_UPDATED: Record<LegalPage, string> = { privacy: '2026-12-31', terms: '2026-12-13' };
+export const LEGAL_UPDATED: Record<LegalPage, string> = { privacy: '2027-01-01', terms: '2026-12-13' };
 
 export const LEGAL_DOCUMENTS: Record<Language, LegalDocuments> = { en, tr, fr, de };

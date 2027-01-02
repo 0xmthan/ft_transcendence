@@ -16,6 +16,7 @@ export const fr: LegalDocuments = {
           'Si vous vous connectez avec GitHub (OAuth 2.0), nous demandons les portées read:user et user:email et recevons votre identifiant numérique GitHub, votre nom d’utilisateur GitHub (utilisé comme nom initial ou suggestion) et votre adresse e-mail principale vérifiée. Nous ne conservons pas votre jeton d’accès GitHub une fois la connexion terminée.',
           'Si vous activez l’authentification à deux facteurs (2FA), nous conservons votre secret TOTP chiffré au repos (AES-256-GCM), le dernier intervalle de 30 secondes accepté pour empêcher la réutilisation d’un code et les empreintes HMAC-SHA256 de vos codes de récupération à usage unique.',
           'La date de création du compte, l’apparence de votre personnage et, au fur et à mesure de l’ajout de fonctionnalités, des détails de profil facultatifs, des avatars envoyés et des relations d’amitié.',
+          'Si vous créez une clé API, son empreinte SHA-256 et sa date de création (la clé elle-même n’est jamais enregistrée).',
         ],
       },
       {
