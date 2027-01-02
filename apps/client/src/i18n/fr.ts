@@ -232,6 +232,8 @@ export const fr: Messages = {
   'hud.night': 'Nuit {day}/{total}',
   'hud.finalNight': 'Dernière nuit',
   'hud.slayTitans': 'Tue les titans',
+  'hud.clearEnemies': 'Élimine le reste',
+  'hud.enemiesLeft': 'Ennemis restants : {count}',
   'hud.paused': 'Match en pause',
   'hud.playerDisconnected': '{name} hors ligne',
 

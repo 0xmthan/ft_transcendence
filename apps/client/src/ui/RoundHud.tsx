@@ -37,11 +37,53 @@ export default function RoundHud({
     cardAlertClass = 'border-ember-400/80 shadow-[0_0_24px_rgba(247,104,79,0.45)]';
   }
 
+  let remainingEnemies = 0;
+  if (boss !== null && boss.remainingEnemies !== undefined) {
+    remainingEnemies = boss.remainingEnemies;
+  }
+  const clearingRemaining = boss !== null && boss.remaining === 0 && remainingEnemies > 0;
+
+  let bossSection = null;
+  if (boss !== null && boss.maxHealth > 0) {
+    if (clearingRemaining === true) {
+      bossSection = (
+        <div data-testid="boss-health" className="flex flex-col gap-1 border-t border-snow/10 pt-1.5">
+          <div className="flex items-center gap-1.5">
+            <Icon name="alert" className="size-3.5 text-fire-300" />
+            <span className="font-semibold tracking-wide text-fire-300 uppercase">
+              {t('hud.enemiesLeft', { count: remainingEnemies })}
+            </span>
+          </div>
+        </div>
+      );
+    } else {
+      bossSection = (
+        <div data-testid="boss-health" className="flex flex-col gap-1 border-t border-snow/10 pt-1.5">
+          <div className="flex items-center gap-1.5">
+            <Icon name="snowflake" className="size-3.5 text-purple-300" />
+            <span className="font-semibold tracking-wide text-purple-200 uppercase">
+              {t('hud.titans')} {boss.remaining}/{boss.total}
+            </span>
+            <span className="ml-auto font-semibold text-purple-200 tabular-nums">
+              {Math.ceil(boss.health)}/{boss.maxHealth}
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-snow/10" aria-hidden>
+            <div
+              className="h-full rounded-full bg-purple-400 transition-[width] duration-150"
+              style={{ width: `${Math.min(Math.max(boss.health / boss.maxHealth, 0), 1) * 100}%` }}
+            />
+          </div>
+        </div>
+      );
+    }
+  }
+
   return (
     <Card
       className={`pointer-events-none fixed top-4 left-1/2 flex w-64 -translate-x-1/2 flex-col gap-2 px-3 py-2.5 font-sans text-caption text-snow backdrop-blur-sm select-none ${cardAlertClass}`}
     >
-      {round !== null && <RoundRow round={round} />}
+      {round !== null && <RoundRow round={round} clearingRemaining={clearingRemaining} />}
       <div className="flex items-center gap-2">
         <Icon name="flame" className={`size-3.5 ${low || urgent ? 'text-ember-400' : 'text-fire-400'}`} />
         <span data-testid="fire-level" className="text-snow/70">
@@ -60,25 +102,7 @@ export default function RoundHud({
           {Math.ceil(fire.fuel)}
         </span>
       </div>
-      {boss !== null && boss.maxHealth > 0 && (
-        <div data-testid="boss-health" className="flex flex-col gap-1 border-t border-snow/10 pt-1.5">
-          <div className="flex items-center gap-1.5">
-            <Icon name="snowflake" className="size-3.5 text-purple-300" />
-            <span className="font-semibold tracking-wide text-purple-200 uppercase">
-              {t('hud.titans')} {boss.remaining}/{boss.total}
-            </span>
-            <span className="ml-auto font-semibold text-purple-200 tabular-nums">
-              {Math.ceil(boss.health)}/{boss.maxHealth}
-            </span>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-snow/10" aria-hidden>
-            <div
-              className="h-full rounded-full bg-purple-400 transition-[width] duration-150"
-              style={{ width: `${Math.min(Math.max(boss.health / boss.maxHealth, 0), 1) * 100}%` }}
-            />
-          </div>
-        </div>
-      )}
+      {bossSection}
       {alertLabel !== null && (
         <div
           data-testid="fire-alert"
@@ -92,9 +116,13 @@ export default function RoundHud({
   );
 }
 
-function RoundRow({ round }: { round: RoundState }) {
+function RoundRow({ round, clearingRemaining }: { round: RoundState; clearingRemaining: boolean }) {
   const finalNight = isFinalBossNight(round);
   if (finalNight === true) {
+    let objectiveLabel = t('hud.slayTitans');
+    if (clearingRemaining === true) {
+      objectiveLabel = t('hud.clearEnemies');
+    }
     return (
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center gap-2">
@@ -103,7 +131,7 @@ function RoundRow({ round }: { round: RoundState }) {
             {t('hud.finalNight')}
           </span>
           <span data-testid="round-phase-left" className="ml-auto text-caption font-semibold text-purple-300 uppercase">
-            {t('hud.slayTitans')}
+            {objectiveLabel}
           </span>
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-snow/10" aria-hidden>

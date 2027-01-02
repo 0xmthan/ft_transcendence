@@ -7,6 +7,7 @@ import {
   HEALTH,
   SCENERY,
   SNOWBALL_MODES,
+  WISP_THROW,
   getFireRadius,
   getSpeedMultiplier,
   normalizeSnowballDirection,
@@ -405,6 +406,8 @@ export class MainScene extends Phaser.Scene {
     let speed: number = SNOWBALL_MODES[this.mode].playerKnockbackSpeed;
     if (kind === 'frostbolt') {
       speed = BOSS_THROW.playerKnockbackSpeed;
+    } else if (kind === 'frostfire') {
+      speed = WISP_THROW.playerKnockbackSpeed;
     }
     if (direction !== null && speed > 0) this.prediction.knockBack(direction.x * speed, direction.y * speed);
   }

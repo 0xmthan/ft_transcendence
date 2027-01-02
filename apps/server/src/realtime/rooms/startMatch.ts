@@ -67,6 +67,8 @@ export function startMatch(roomList: RoomStore, clientSocket: ClientSocket): Roo
   resetPlayersForMatch(room.players, room.mode);
   clearRoomSnowballs(room);
   clearRoomEnemies(room);
+  // lock starting player count once for the entire match so disconnects do not reshuffle enemy scaling
+  room.matchPlayerCount = Math.max(room.players.size, 1);
   clearRoomResources(room);
   if (room.mode === 'coop') {
     initializeRoomResources(room);

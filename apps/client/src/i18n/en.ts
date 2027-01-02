@@ -229,6 +229,8 @@ export const en = {
   'hud.night': 'Night {day}/{total}',
   'hud.finalNight': 'Final Night',
   'hud.slayTitans': 'Slay Titans',
+  'hud.clearEnemies': 'Clear enemies',
+  'hud.enemiesLeft': 'Enemies left: {count}',
   'hud.paused': 'Match paused',
   'hud.playerDisconnected': '{name} disconnected',
 

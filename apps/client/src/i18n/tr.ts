@@ -229,6 +229,8 @@ export const tr: Messages = {
   'hud.night': 'Gece {day}/{total}',
   'hud.finalNight': 'Son Gece',
   'hud.slayTitans': 'Titanları yen',
+  'hud.clearEnemies': 'Kalanları temizle',
+  'hud.enemiesLeft': 'Kalan düşman: {count}',
   'hud.paused': 'Maç duraklatıldı',
   'hud.playerDisconnected': '{name} oyundan koptu',
 

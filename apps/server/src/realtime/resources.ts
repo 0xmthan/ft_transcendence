@@ -6,6 +6,7 @@ import {
   TREE_TRUNK_RADIUS,
   getCarryLimit,
   getFireRadius,
+  getMaxResourceOnMap,
   snowRadius,
   type Position,
   type ResourceKind,
@@ -64,9 +65,18 @@ function isHiddenByTree(candidate: Position): boolean {
 //picks a spawn position in the forest around the fire or in the snow just past its edge, based on snowSpawnChance
 //both zones move outward as the fire grows, so there is always enough within reach
 //falls back to any position in the zone if the spacing and tree checks run out of attempts
-function pickResourcePosition(existing: WorldResource[], fireRadius: number, fireLevel: number): Position {
+function pickResourcePosition(
+  kind: ResourceKind,
+  existing: WorldResource[],
+  fireRadius: number,
+  fireLevel: number,
+): Position {
   const snowEdge = snowRadius(fireLevel);
-  const wantSnow = Math.random() < RESOURCES.snowSpawnChance;
+  let snowChance: number = RESOURCES.snowSpawnChance;
+  if (kind === 'stone') {
+    snowChance = RESOURCES.stoneSnowSpawnChance;
+  }
+  const wantSnow = Math.random() < snowChance;
   const minRadius = wantSnow ? snowEdge : fireRadius;
   const maxRadius = wantSnow ? snowEdge + RESOURCES.snowReach : snowEdge;
   let attempt = 0;
@@ -165,7 +175,7 @@ function collectResources(room: Room, now: number): void {
 
 //spawns a single resource of the given kind into room.resources with a unique monotonically increasing id
 function spawnSingleResource(room: Room, kind: ResourceKind, fireRadius: number): void {
-  const position = pickResourcePosition(room.resources, fireRadius, room.fire.level);
+  const position = pickResourcePosition(kind, room.resources, fireRadius, room.fire.level);
   const resource: WorldResource = {
     id: room.nextResourceId,
     kind,
@@ -177,12 +187,20 @@ function spawnSingleResource(room: Room, kind: ResourceKind, fireRadius: number)
   room.resources.push(resource);
 }
 
+function resolveResourcePlayerCount(room: Room): number {
+  if (room.matchPlayerCount > 0) {
+    return room.matchPlayerCount;
+  }
+  return Math.max(room.players.size, 1);
+}
+
 //spawns queued resources whose respawn timestamp has passed while respecting maxOnMap limits
 function respawnResources(room: Room, now: number, fireRadius: number = getFireRadius(room.fire.level)): void {
   if (room.pendingRespawns.length === 0) {
     return;
   }
 
+  const playerCount = resolveResourcePlayerCount(room);
   const remainingRespawns: PendingRespawn[] = [];
   let index = 0;
 
@@ -192,7 +210,8 @@ function respawnResources(room: Room, now: number, fireRadius: number = getFireR
       remainingRespawns.push(entry);
     } else {
       const currentCount = countResourcesByKind(room.resources, entry.kind);
-      if (currentCount < RESOURCES.maxOnMap[entry.kind]) {
+      const maxCount = getMaxResourceOnMap(entry.kind, playerCount);
+      if (currentCount < maxCount) {
         spawnSingleResource(room, entry.kind, fireRadius);
       }
     }
@@ -204,14 +223,18 @@ function respawnResources(room: Room, now: number, fireRadius: number = getFireR
 
 //spawns the initial wood and stone pieces when a new room is created
 export function initializeRoomResources(room: Room, fireRadius: number = getFireRadius(room.fire.level)): void {
+  const playerCount = resolveResourcePlayerCount(room);
+  const maxWood = getMaxResourceOnMap('wood', playerCount);
+  const maxStone = getMaxResourceOnMap('stone', playerCount);
+
   let woodIndex = 0;
-  while (woodIndex < RESOURCES.maxOnMap.wood) {
+  while (woodIndex < maxWood) {
     spawnSingleResource(room, 'wood', fireRadius);
     woodIndex++;
   }
 
   let stoneIndex = 0;
-  while (stoneIndex < RESOURCES.maxOnMap.stone) {
+  while (stoneIndex < maxStone) {
     spawnSingleResource(room, 'stone', fireRadius);
     stoneIndex++;
   }
